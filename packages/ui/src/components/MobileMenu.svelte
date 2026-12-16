@@ -2,7 +2,11 @@
 <script lang="ts">
   import { themeStore } from '@hcengineering/theme'
   import { location } from '../location'
+  import type { Asset } from '@hcengineering/platform'
+  import type { AnySvelteComponent } from '../types'
+  import Icon from './Icon.svelte'
 
+  export let icon: Asset | AnySvelteComponent | undefined = undefined
   export let enabled = true
   export let caption = '⋯'
   export let bottom = false
@@ -23,9 +27,10 @@
 }} />
 
 {#if enabled}
-  <button type="button" class="mobile-trigger" bind:this={trigger} aria-expanded={open}
+  <button type="button" class="mobile-trigger" class:withIcon={icon !== undefined} bind:this={trigger} aria-expanded={open}
     aria-label={caption === '⋯' ? more : caption}
     on:click={() => { top = trigger.getBoundingClientRect().bottom; open = !open }}>
+    {#if icon !== undefined}<Icon {icon} size="medium" />{/if}
     {caption}
   </button>
 {/if}
@@ -40,6 +45,10 @@
     min-width: var(--theme-control-height); min-height: var(--theme-control-height);
     color: var(--theme-text); background: transparent; font-size: var(--theme-body-size);
     border-radius: var(--theme-card-radius);
+  }
+  .mobile-trigger.withIcon {
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    gap: var(--theme-work-gap-xs); font-size: var(--theme-section-size);
   }
   .mobile-trigger[aria-expanded=true] { color: var(--theme-accent); background: var(--theme-active-surface); }
   .sheet {

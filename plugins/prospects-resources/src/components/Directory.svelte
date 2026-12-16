@@ -572,6 +572,10 @@
   .phone td { padding: 0; border: 0; white-space: normal; overflow-wrap: anywhere; }
   .phone td.contact { order: -1; }
   .phone td.card-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--theme-work-gap); }
+  td.card-actions :global(button:not(.link)) {
+    color: var(--theme-content-color); background: var(--theme-button-default);
+    border: 1px solid var(--theme-button-border); padding: 0.4rem; border-radius: 0.3rem; cursor: pointer;
+  }
   .phone td.card-actions :global(button) { color: var(--theme-text); min-height: var(--theme-control-height); }
   .phone td.card-actions button.danger { color: var(--theme-danger); }
   .phone td:has(input) { display: flex; align-items: center; gap: var(--theme-work-gap); }

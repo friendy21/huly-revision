@@ -16,7 +16,7 @@
   import { createEventDispatcher } from 'svelte'
   import core, { AccountRole, getCurrentAccount, type ModulePermissionGroup, type Ref } from '@hcengineering/core'
   import { createNotificationsQuery, createQuery, hasResource } from '@hcengineering/presentation'
-  import { MobileMenu, Icon, Label, Component, type AnyComponent, Scroller, deviceOptionsStore as deviceInfo } from '@hcengineering/ui'
+  import { MobileMenu, Icon, IconMoreH, Label, Component, type AnyComponent, Scroller, deviceOptionsStore as deviceInfo } from '@hcengineering/ui'
   import { NavLink } from '@hcengineering/view-resources'
   import type { Application } from '@hcengineering/workbench'
   import workbench from '@hcengineering/workbench'
@@ -196,7 +196,7 @@
           </AppItem>
         </NavLink>
       {/each}
-      <MobileMenu bottom bind:open caption={$deviceInfo.language === 'zh' ? '更多' : 'More'}>
+      <MobileMenu bottom bind:open icon={IconMoreH} caption={$deviceInfo.language === 'zh' ? '更多' : 'More'}>
         <div class="module-list">
           {#each visible as app}
             <NavLink app={app.alias} disabled={app._id === active}>
