@@ -464,7 +464,10 @@ export async function configurePlatform() {
   // apply branding
   window.document.title = title
 
-  const links = myBranding.links ?? []
+  // Keep the installation metadata from index.ejs on every host.
+  const links = (myBranding.links ?? []).filter(({ rel }) =>
+    rel !== 'manifest' && rel !== 'apple-touch-icon'
+  )
   if (links.length > 0) {
     // remove the default favicon
     // it's only needed for Safari which cannot use dynamically added links for favicons

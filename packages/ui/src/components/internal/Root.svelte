@@ -407,8 +407,19 @@
     }
   }
   #ui-root.phone {
-    --status-bar-height: calc(var(--theme-control-height) + var(--theme-work-gap));
-    .antiStatusBar { padding: 0; z-index: 471; }
+    --phone-safe-top: env(safe-area-inset-top, 0px);
+    --phone-safe-bottom: env(safe-area-inset-bottom, 0px);
+    --status-bar-height: calc(var(--theme-control-height) + var(--theme-work-gap) + var(--phone-safe-top));
+    --phone-bottom-bar-height: calc(var(--app-panel-width) + var(--phone-safe-bottom));
+    .antiStatusBar {
+      box-sizing: border-box;
+      padding: var(--phone-safe-top) 0 0;
+      z-index: 471;
+      background-image: linear-gradient(
+        var(--theme-phone-status-background) var(--phone-safe-top),
+        transparent var(--phone-safe-top)
+      );
+    }
     :global(.work-page .work-surface-button), :global(.work-page .work-controls button),
     :global(.antiPanel-navigator .hulyNavItem-container), :global(.hulyHeader-buttonsGroup button) {
       min-height: var(--theme-control-height);

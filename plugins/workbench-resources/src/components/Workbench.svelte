@@ -1475,6 +1475,7 @@
   .phone-header.portraitBar {
     display: flex; align-items: center; position: fixed; z-index: 472; inset: 0 calc(2 * var(--theme-control-height) + var(--theme-work-gap-lg)) auto 0;
     height: var(--status-bar-height); margin: 0;
+    box-sizing: border-box; padding-top: var(--phone-safe-top);
     .logo-container, .topmenu-container, :global(button.app), .chat-back {
       min-width: var(--theme-control-height); min-height: var(--theme-control-height); margin: 0;
     }
@@ -1487,7 +1488,12 @@
       position: static; margin: 0; display: flex; align-items: center; justify-content: center;
     }
   }
-  .apps-horizontal .cover.shown { top: var(--status-bar-height); bottom: var(--app-panel-width); height: auto; }
+  .apps-horizontal .antiPanel-application.horizontal { padding-bottom: var(--phone-safe-bottom); }
+  .apps-horizontal .cover.shown { top: var(--status-bar-height); bottom: var(--phone-bottom-bar-height); height: auto; }
+  .apps-horizontal :global(.sheet.bottom) {
+    bottom: var(--phone-bottom-bar-height);
+    max-height: calc(100dvh - var(--phone-bottom-bar-height) - var(--status-bar-height));
+  }
   .hamburger-container.portrait :global(.sheet .today-ball) { position: static; width: auto; border-radius: var(--theme-card-radius); padding-inline: var(--theme-work-gap); }
   .hamburger-container.portrait :global(#sidebar.mini) { width: 100% !important; max-width: none !important; height: auto; }
   .hamburger-container.portrait :global(#sidebar .root:has(> .block)) { width: 100%; max-width: none; }

@@ -65,8 +65,8 @@
       <audio controls preload="metadata" src={url} />
     {/if}
     {#if !sticker}
-      <div><a href={url} download={name}>{name || '—'}</a> · {Math.ceil(size / 1024)} KB</div>
-      <a href={url} download={name}><Label label={whatsapp.string.WahaAttachment} /></a>
+      <div><a href={url} download={name} target="_blank" rel="noopener noreferrer">{name || '—'}</a> · {Math.ceil(size / 1024)} KB</div>
+      <a href={url} download={name} target="_blank" rel="noopener noreferrer"><Label label={whatsapp.string.WahaAttachment} /></a>
     {/if}
   {:else if error || deferred}
     <Button label={whatsapp.string.WahaAttachment} on:click={load} />

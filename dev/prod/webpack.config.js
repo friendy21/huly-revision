@@ -436,8 +436,9 @@ module.exports = [
           ]
         : []),
       new HtmlWebpackPlugin({
+        template: path.resolve(__dirname, 'src/index.ejs'),
         meta: {
-          viewport: 'width=device-width, initial-scale=1.0'
+          viewport: 'width=device-width, initial-scale=1.0, viewport-fit=cover'
         }
       }),
       ...(prod ? [new CompressionPlugin()] : []),

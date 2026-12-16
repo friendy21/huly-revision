@@ -3,8 +3,14 @@
 
 <head>
   <meta charset="utf8">
-  <title>Huly</title>
-  <link rel="shortcut icon" data-default-href="/huly/favicon.ico" sizes="any" id="default-favicon">
+  <title>Auraplex</title>
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Auraplex">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <link rel="manifest" href="/huly/site.webmanifest">
+  <link rel="apple-touch-icon" sizes="180x180" href="/auraplex/apple-touch-icon.png">
+  <link rel="icon" type="image/png" data-default-href="/auraplex/favicon.png" sizes="32x32" id="default-favicon">
   <script id="workspace-favicon-bootstrap">
     // Run before the application (and before assigning a fallback URL) during tab restoration.
     // Keep the cache key and PNG validation in sync with presentation/workspaceIdentity.ts.
@@ -29,7 +35,7 @@
       fallback.href = fallback.dataset.defaultHref
     })()
   </script>
-  <noscript><link rel="icon" href="/huly/favicon.ico"></noscript>
+  <noscript><link rel="icon" href="/auraplex/favicon.png"></noscript>
 </head>
 
 <body style="margin: 0; overflow: hidden;">

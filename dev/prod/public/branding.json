@@ -6,27 +6,7 @@
     "defaultApplication": "tracker",
     "defaultSpace": "tracker:project:DefaultProject",
     "lastNameFirst": "true",
-    "defaultSpecial": "issues",
-    "links": [
-      {
-        "rel": "manifest",
-        "href": "/huly/site.webmanifest"
-      },
-      {
-        "rel": "icon",
-        "href": "/huly/favicon.svg",
-        "type": "image/svg+xml"
-      },
-      {
-        "rel": "shortcut icon",
-        "href": "/huly/favicon.ico",
-        "sizes": "any"
-      },
-      {
-        "rel": "apple-touch-icon",
-        "href": "/huly/apple-touch-icon.png"
-      }
-    ]
+    "defaultSpecial": "issues"
   },
   "huly.local:8087": {
     "title": "Auraplex",
@@ -35,27 +15,7 @@
     "defaultApplication": "tracker",
     "defaultSpace": "tracker:project:DefaultProject",
     "defaultSpecial": "issues",
-    "lastNameFirst": "true",
-    "links": [
-      {
-        "rel": "manifest",
-        "href": "/huly/site.webmanifest"
-      },
-      {
-        "rel": "icon",
-        "href": "/huly/favicon.svg",
-        "type": "image/svg+xml"
-      },
-      {
-        "rel": "shortcut icon",
-        "href": "/huly/favicon.ico",
-        "sizes": "any"
-      },
-      {
-        "rel": "apple-touch-icon",
-        "href": "/huly/apple-touch-icon.png"
-      }
-    ]
+    "lastNameFirst": "true"
   },
   "huly.local:8081": {
     "title": "TraceX",
