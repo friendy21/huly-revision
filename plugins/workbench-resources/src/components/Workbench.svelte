@@ -384,7 +384,11 @@
 
     await syncLoc(loc)
     await updateWindowTitle(loc)
-    checkOnHide()
+    if ($deviceInfo.isMobile && $deviceInfo.isPortrait && loc.path[2] === 'chunter' && !loc.path[3]) {
+      $deviceInfo.navigator.visible = true
+    } else {
+      checkOnHide()
+    }
   })
 
   onDestroy(
@@ -902,12 +906,16 @@
   defineSeparators('workbench', workbenchSeparators)
   defineSeparators('main', mainSeparators)
 
+  let modulesOpen = false
+  $: if ($sidebarStore.variant !== SidebarVariant.MINI) modulesOpen = false
+  $: phone = $deviceInfo.isMobile && $deviceInfo.isPortrait
   $: mainNavigator = currentApplication && navigatorModel && $deviceInfo.navigator.visible
 
   // Auraplex: on phones an app opened at its root shows an empty page; open its menu once so a page can be picked.
   let navAutoOpenedFor: string | undefined
   $: nothingSelected =
     currentApplication?.component === undefined && specialComponent === undefined && currentSpace === undefined
+  $: if (phone && !nothingSelected) navAutoOpenedFor = undefined
   $: if ($deviceInfo.navigator.float && navigatorModel !== undefined && nothingSelected && currentAppAlias !== navAutoOpenedFor) {
     navAutoOpenedFor = currentAppAlias
     setTimeout(() => {
@@ -971,6 +979,7 @@
         class:portrait={$deviceInfo.navigator.direction === 'horizontal'}
         class:landscape={$deviceInfo.navigator.direction === 'vertical'}
       >
+        <div class="phone-header" class:portraitBar={phone}>
         <!-- svelte-ignore a11y-click-events-have-key-events -->
         <!-- svelte-ignore a11y-no-static-element-interactions -->
         <div
@@ -983,6 +992,9 @@
           <Logo mini={appsMini} workspace={windowWorkspaceName ?? $resolvedLocationStore.path[1]} />
         </div>
         <div class="topmenu-container clear-mins flex-no-shrink" class:mini={appsMini}>
+          {#if phone && currentAppAlias === 'chunter' && $location.path[3] && !$deviceInfo.navigator.visible}
+            <button class="chat-back" on:click={toggleNav}>‹ {$languageStore === 'zh' ? '返回' : 'Back'}</button>
+          {:else}
           <AppItem
             icon={TopMenu}
             label={$deviceInfo.navigator.visible ? workbench.string.HideMenu : workbench.string.ShowMenu}
@@ -990,6 +1002,7 @@
             size={appsMini ? 'small' : 'medium'}
             on:click={toggleNav}
           />
+          {/if}
           {#if $deviceInfo.navigator.direction === 'vertical' && !appsMini}
             <!-- Auraplex: show or hide the names of the apps in the left bar. -->
             <AppItem
@@ -1001,6 +1014,7 @@
             />
           {/if}
         </div>
+        {#if phone}<strong class="phone-title">{#if currentApplication}<Label label={currentApplication.label} />{/if}</strong>{/if}
         {#if !isExcludedApp(activeInboxId)}
           {#if !isCommunicationEnabled}
             <NavLink
@@ -1032,14 +1046,27 @@
             </NavLink>
           {/if}
         {/if}
-        <Applications
+      </div>
+      <Applications bind:open={modulesOpen}
           {apps}
           active={currentApplication?._id}
           direction={$deviceInfo.navigator.direction}
           {customAppProps}
           on:toggleNav={toggleNav}
-        />
+        >
+        {#if moduleReady && available('tracking') !== 'none'}
+          <Component is={todayActivity} props={{ compact: true, app: $location.path[2], panelDoc }} />
+        {/if}
+        {#if phone && $sidebarStore.variant === SidebarVariant.MINI}<WidgetsBar />{/if}
+        <AppItem icon={IconSettings} label={setting.string.Customize} on:click={() => showPopup(AppSwitcher, { apps }, popupPosition)} />
+        <a href={supportLink} target="_blank" rel="noopener noreferrer"><AppItem icon={support.icon.Support} label={support.string.ContactUs} /></a>
+        <button class="mobile-account" on:click={() => showPopup(AccountPopup, {}, popupPosition)}>
+          <Component is={contact.component.Avatar} props={{ person: $myEmployeeStore, name: $myEmployeeStore?.name, size: 'small', showStatus: true }} />
+          <Label label={setting.string.Settings} />
+        </button>
+      </Applications>
       </div>
+      {#if !phone}
       <div
         class="info-box {$deviceInfo.navigator.direction}"
         class:vertical-mobile={$deviceInfo.navigator.direction === 'vertical'}
@@ -1096,6 +1123,7 @@
           </div>
         </div>
       </div>
+      {/if}
     </div>
     <ActionContext
       context={{
@@ -1237,13 +1265,13 @@
       {#if $sidebarStore.variant === SidebarVariant.EXPANDED && !$sidebarStore.float}
         <Separator name={'main'} index={0} color={'transparent'} separatorSize={0} short />
       {/if}
-      <WidgetsBar />
+      {#if !phone || $sidebarStore.variant !== SidebarVariant.MINI}<WidgetsBar />{/if}
     </div>
   </div>
   <Dock />
   <div bind:this={cover} class="cover" />
   <TooltipInstance />
-  {#if moduleReady && available('tracking') !== 'none'}
+  {#if !phone && moduleReady && available('tracking') !== 'none'}
     <!-- Auraplex tracking: what happened today in this module -->
     <Component is={todayActivity} props={{ app: $location.path[2], panelDoc }} />
   {/if}
@@ -1442,4 +1470,26 @@
       display: none;
     }
   }
+  .mobile-account { display: flex; gap: var(--theme-work-gap); align-items: center; color: var(--theme-text); }
+  .phone-header { display: contents; }
+  .phone-header.portraitBar {
+    display: flex; align-items: center; position: fixed; z-index: 472; inset: 0 calc(2 * var(--theme-control-height) + var(--theme-work-gap-lg)) auto 0;
+    height: var(--status-bar-height); margin: 0;
+    .logo-container, .topmenu-container, :global(button.app), .chat-back {
+      min-width: var(--theme-control-height); min-height: var(--theme-control-height); margin: 0;
+    }
+    .phone-title { flex: 1; min-width: 0; overflow-wrap: anywhere; line-height: 1.15; text-align: center; font-size: var(--theme-body-size); color: var(--theme-heading); }
+    .chat-back { color: var(--theme-accent); white-space: nowrap; }
+  }
+  .hamburger-container.portrait {
+    width: 100%; margin: 0; position: static; z-index: auto;
+    .phone-header .logo-container, .phone-header .topmenu-container {
+      position: static; margin: 0; display: flex; align-items: center; justify-content: center;
+    }
+  }
+  .apps-horizontal .cover.shown { top: var(--status-bar-height); bottom: var(--app-panel-width); height: auto; }
+  .hamburger-container.portrait :global(.sheet .today-ball) { position: static; width: auto; border-radius: var(--theme-card-radius); padding-inline: var(--theme-work-gap); }
+  .hamburger-container.portrait :global(#sidebar.mini) { width: 100% !important; max-width: none !important; height: auto; }
+  .hamburger-container.portrait :global(#sidebar .root:has(> .block)) { width: 100%; max-width: none; }
+  .hamburger-container.portrait :global(#sidebar .block) { flex-direction: row; flex-wrap: wrap; gap: var(--theme-work-gap); }
 </style>

@@ -19,6 +19,7 @@
   import Label from '../Label.svelte'
   import StatusComponent from '../Status.svelte'
   import Clock from './Clock.svelte'
+  import MobileMenu from '../MobileMenu.svelte'
   import RootBarExtension from './RootBarExtension.svelte'
   import Settings from './Settings.svelte'
   import { isAppFocusedStore } from '../../stores'
@@ -197,6 +198,7 @@
   }
   updateDeviceSize()
 
+  $: phone = isMobile && isPortrait
   $: secondRow = checkAdaptiveMatching($deviceInfo.size, 'xs')
   $: appsMini =
     $deviceInfo.isMobile &&
@@ -218,7 +220,7 @@
 />
 
 <Theme>
-  <div id="ui-root" class:mobile-theme={isMobile}>
+  <div id="ui-root" class:mobile-theme={isMobile} class:phone>
     <div class="antiStatusBar">
       <div class="flex-row-center h-full content-color gap-3 px-4">
         {#if desktopPlatform}
@@ -245,7 +247,7 @@
             </button>
           </div>
         {/if}
-        {#if !secondRow}
+        {#if !secondRow && !phone}
           <div
             class="flex-row-center left-items flex-gap-1"
             class:ml-14={appsMini}
@@ -277,6 +279,14 @@
           {/if}
         </div>
         <div class="flex-row-reverse flex-gap-0-5" style:-webkit-app-region={'no-drag'}>
+          {#if phone}
+            <MobileMenu>
+              <Settings />
+              <RootBarExtension position="left" />
+              <RootBarExtension position="right" filter="other" />
+            </MobileMenu>
+            <RootBarExtension position="right" filter="search" />
+          {:else}
           <Settings />
           <Clock />
           <div class="flex-row-center flex-gap-0-5">
@@ -284,9 +294,10 @@
               <RootBarExtension position="right" />
             {/if}
           </div>
+          {/if}
         </div>
       </div>
-      {#if secondRow}
+      {#if secondRow && !phone}
         <div class="flex-between h-full content-color gap-3 px-2 second-row" style:-webkit-app-region={'no-drag'}>
           <div class="flex-row-center flex-gap-0-5">
             <RootBarExtension position="left" />
@@ -393,6 +404,20 @@
       .second-row {
         display: flex;
       }
+    }
+  }
+  #ui-root.phone {
+    --status-bar-height: calc(var(--theme-control-height) + var(--theme-work-gap));
+    .antiStatusBar { padding: 0; z-index: 471; }
+    :global(.work-page .work-surface-button), :global(.work-page .work-controls button),
+    :global(.antiPanel-navigator .hulyNavItem-container), :global(.hulyHeader-buttonsGroup button) {
+      min-height: var(--theme-control-height);
+    }
+    .antiStatusBar > div { padding-inline: var(--theme-work-gap); }
+    .antiStatusBar :global(#statusbar-search) { width: var(--theme-control-height); height: var(--theme-control-height); }
+    .antiStatusBar:has(:global(.dot.pulse)) :global(.mobile-trigger)::after {
+      content: ''; display: inline-block; width: var(--theme-work-gap); height: var(--theme-work-gap);
+      border-radius: 50%; background: var(--theme-danger);
     }
   }
 </style>

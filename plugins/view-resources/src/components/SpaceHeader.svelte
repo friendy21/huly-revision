@@ -1,6 +1,6 @@
 <script lang="ts">
   import { Class, Doc, DocumentQuery, Ref, Space, WithLookup } from '@hcengineering/core'
-  import { IModeSelector, ModeSelector, SearchInput, Header, Breadcrumb, HeaderAdaptive } from '@hcengineering/ui'
+  import { MobileMenu, deviceOptionsStore, IModeSelector, ModeSelector, SearchInput, Header, Breadcrumb, HeaderAdaptive } from '@hcengineering/ui'
   import type { Asset } from '@hcengineering/platform'
   import { ComponentExtensions, getClient } from '@hcengineering/presentation'
   import view, { Viewlet, type ViewletViewAction } from '@hcengineering/view'
@@ -8,6 +8,7 @@
   import ViewletSelector from './ViewletSelector.svelte'
   import FilterButton from './filter/FilterButton.svelte'
 
+  export let mobileTools = false
   export let space: Ref<Space> | undefined = undefined
   export let _class: Ref<Class<Doc>>
   export let icon: Asset | undefined = undefined
@@ -62,6 +63,23 @@
   inside the fragment below) always registers `extra` on the Header call
   site, independently of what the outer consumer passes.
 -->
+{#if mobileTools && $deviceOptionsStore.isMobile && $deviceOptionsStore.isPortrait}
+  <div class="phone-issues">
+    {#if showLabelSelector}<slot name="label_selector" />{:else}<strong>{label}</strong>{/if}
+    <MobileMenu>
+      <ViewletSelector bind:viewlet bind:viewlets ignoreFragment viewletQuery={viewletQuery ?? { attachTo: _class }} />
+      <slot name="header-tools" />
+      <slot name="type_selector" />
+      {#each viewletActions as action (action._id)}
+        <ComponentExtensions extension={action.extension} props={{ _class, query: resultQuery, config: action.config ?? {} }} />
+      {/each}
+      <slot name="actions" />
+      <slot name="extra-trailing" />
+    </MobileMenu>
+    <div class="phone-search"><slot name="search" {search} setSearch={setSearchProp} /></div>
+    {#if modeSelectorProps !== undefined}<ModeSelector kind="subtle" props={modeSelectorProps} />{/if}
+  </div>
+{:else}
 <Header
   {adaptive}
   overflowExtra
@@ -123,3 +141,15 @@
     <slot name="extra-trailing" />
   </svelte:fragment>
 </Header>
+{/if}
+
+<style>
+  .phone-issues, .phone-search {
+    display: flex; align-items: center; flex-wrap: wrap; gap: var(--theme-work-gap);
+  }
+  .phone-issues { flex: none; padding: var(--theme-work-gap); }
+  strong { flex: 1; font-size: var(--theme-subtitle-size); overflow-wrap: anywhere; }
+  .phone-search { flex-basis: 100%; }
+  .phone-issues :global(.switcher-container) { flex-wrap: wrap; max-width: 100%; }
+  .phone-issues :global(.switcher-container > *), .phone-issues :global(button) { min-height: var(--theme-control-height); min-width: var(--theme-control-height); }
+</style>

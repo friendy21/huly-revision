@@ -144,6 +144,7 @@
 </script>
 
 <SpaceHeader
+  mobileTools
   _class={tracker.class.Issue}
   {icon}
   bind:viewlet

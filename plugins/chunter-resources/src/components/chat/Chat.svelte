@@ -106,6 +106,7 @@
       currentSpecial = undefined
       selectedData = undefined
       object = undefined
+      if ($deviceInfo.isMobile && $deviceInfo.isPortrait) return
       if (needRestoreLoc) {
         needRestoreLoc = false
         restoreLocation(loc, chunterId)
@@ -149,6 +150,7 @@
       object = detail.object
     }
 
+    if ($deviceInfo.isMobile && $deviceInfo.isPortrait) $deviceInfo.navigator.visible = false
     openChannel(selectedData.id, selectedData._class, undefined, true)
   }
 

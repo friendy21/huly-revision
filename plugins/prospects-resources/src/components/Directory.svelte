@@ -1,7 +1,7 @@
 <script lang="ts">
   import { chinese, t } from '../trStore'
   import { translate, translateCB, type IntlString } from '@hcengineering/platform'
-  import { languageStore } from '@hcengineering/ui'
+  import { MobileMenu, deviceOptionsStore, languageStore } from '@hcengineering/ui'
   import { getCurrentLocation, Label, location, navigate } from '@hcengineering/ui'
 
   import { clearDashboardListFilter, dashboardListFilter, departmentModuleLevel } from '@hcengineering/presentation'
@@ -272,11 +272,13 @@
     )
     void recordExport(($chinese ? `导出名片 Excel（${visible.length} 条）` : `Export cards Excel (${visible.length})`))
   }
+  $: phone = $deviceOptionsStore.isMobile && $deviceOptionsStore.isPortrait
+  let actionsOpen = false
 </script>
 
-<div class="page work-page">
+<div class="page work-page" class:phone>
   <header class="work-controls">
-    <h1><Label label={prospects.string.PageLibrary} /></h1>
+    <h1>{#if phone}{$chinese ? '名片库' : 'Business cards'}{:else}<Label label={prospects.string.PageLibrary} />{/if}</h1>
     {#if $dashboardList.active}
       <button on:click={clearDashboardListFilter}>{$chinese ? '来自仪表板的筛选' : 'Dashboard filters'} ×</button>
       {#if $dashboardList.failed}<span role="alert">{$chinese ? '筛选加载失败' : 'Could not load filters'}</span>{/if}
@@ -285,24 +287,35 @@
       <button on:click={clearStats}>{$chinese ? '来自名片统计的筛选' : 'Card statistics filter'}
         {statsFilter.field === 'period' ? '' : ' · ' + statsValueLabel} ×</button>
     {/if}
-    {#if moduleCanEdit}<button
+    {#if moduleCanEdit}<button class="add"
       on:click={() => {
         edit()
-      }}><Label label={prospects.string.PageAdd} /></button
-    ><label class="upload"
+      }}>{#if phone}{$chinese ? '新增' : 'Add'}{:else}<Label label={prospects.string.PageAdd} />{/if}</button
+    >{/if}
+    <MobileMenu enabled={phone} bind:open={actionsOpen}>
+    {#if moduleCanEdit}<label class="upload"
       ><Label label={prospects.string.PageUpload} /><input
         disabled={autoBusy}
         type="file"
         accept="image/*"
         multiple
         on:change={(e) => {
+          actionsOpen = false
           addFiles(e.currentTarget.files)
           e.currentTarget.value = ''
         }}
       /></label
-    ><button on:click={() => { importing = true }}>{$t('导入 Excel')}</button>{/if}<button on:click={exportList}><Label label={prospects.string.PageExport} /></button>
+    ><button on:click={() => { actionsOpen = false; importing = true }}>{$t('导入 Excel')}</button>{/if}<button on:click={() => { actionsOpen = false; exportList() }}><Label label={prospects.string.PageExport} /></button>
+  {#if moduleCanEdit && phone}<div class="auto">
+      <label class="switch" title={aiReady ? '' : $t('要先在 设置 → 集成 → 名片 AI 填好服务地址，才能自动识别。')}
+        ><input type="checkbox" disabled={!aiReady || autoBusy} bind:checked={autoSave} />{$t('批量上传后自动识别并存入（不用一张张核对，只用正面）')}</label
+      >
+      {#if !aiReady}<span class="hint">{$t('名片 AI 还没接，暂时不能用')}</span>{/if}
+      {#if autoBusy}<span>{$t('正在自动存入')} {autoDone} / {autoTotal}…</span>{:else if autoReport}<span>{autoReport}</span>{/if}
+    </div>{/if}
+    </MobileMenu>
   </header>
-  {#if moduleCanEdit}<div class="auto">
+  {#if moduleCanEdit && !phone}<div class="auto">
       <label class="switch" title={aiReady ? '' : $t('要先在 设置 → 集成 → 名片 AI 填好服务地址，才能自动识别。')}
         ><input type="checkbox" disabled={!aiReady || autoBusy} bind:checked={autoSave} />{$t('批量上传后自动识别并存入（不用一张张核对，只用正面）')}</label
       >
@@ -310,7 +323,7 @@
       {#if autoBusy}<span>{$t('正在自动存入')} {autoDone} / {autoTotal}…</span>{:else if autoReport}<span>{autoReport}</span>{/if}
     </div>{/if}
   {#if moduleCanEdit && queue.length > 0}<section>
-      <p>待处理照片 {queue.length} 张；选择正面和可选背面进行配对。</p>
+      <p>{#if $chinese}待处理照片 {queue.length} 张；选择正面和可选背面进行配对。{:else}{queue.length} photos pending. Select a front and an optional back.{/if}</p>
       <label
         ><Label label={prospects.string.PageFront} /><select bind:value={frontIndex}
           >{#each queue as file, i}<option value={i}>{file.name}</option>{/each}</select
@@ -330,13 +343,15 @@
     </section>{/if}
   <div class="filters">
     {#if canOpenWhatsApp}<button on:click={openWhatsApp}>{$chinese ? '在 WhatsApp 打开' : 'Open in WhatsApp'}{#if whatsappSelection.size} · {whatsappSelection.size}{/if}</button>{/if}
+    {#if phone}<input placeholder={local(prospects.string.PageSearch)} bind:value={search} />{/if}
+    <MobileMenu enabled={phone} caption={$chinese ? '筛选' : 'Filters'}>
     <label>WhatsApp <select bind:value={whatsappFilter}>
       <option value="">{$chinese ? '全部' : 'All'}</option>
       <option value="yes">{$chinese ? '有' : 'Yes'}</option>
       <option value="no">{$chinese ? '没有' : 'No'}</option>
       <option value="unchecked">{$chinese ? '未查询' : 'Unchecked'}</option>
     </select></label>
-    <input placeholder={local(prospects.string.PageSearch)} bind:value={search} /><label
+    {#if !phone}<input placeholder={local(prospects.string.PageSearch)} bind:value={search} />{/if}<label
       ><Label label={prospects.string.PageStatus} /><select bind:value={status}
         ><option value="">{local(prospects.string.PageAll)}</option>
         <option value="reply-pending">{local(prospects.string.AutoMailReplyPending)}</option>{#each Object.entries(statuses) as [key, label]}<option value={key}
@@ -374,7 +389,12 @@
         industry = ''
         period = ''
       }}><Label label={prospects.string.PageClearFilters} /></button
-    >{#if period}<span>筛选：{period === 'week' ? local(prospects.string.PageWeek) : local(prospects.string.PageMonth)}</span>{/if}
+    >{#if period}<span>{$chinese ? '筛选：' : 'Filter: '}{period === 'week' ? local(prospects.string.PageWeek) : local(prospects.string.PageMonth)}</span>{/if}
+    {#if phone}
+      {#each columns as column}<button on:click={() => order(column.field.key)}>{column.label} ↕</button>{/each}
+      <button on:click={() => order('status')}><Label label={prospects.string.PageStatus} /> ↕</button>
+    {/if}
+    </MobileMenu>
   </div>
   {#if error}<p role="alert">{error}</p>{/if}
   <p><Label label={prospects.string.PageTotal} /> {visible.length}</p>
@@ -393,9 +413,18 @@
       <tbody>
         {#each visible as item (item._id)}
           <tr>
-            {#if canOpenWhatsApp}<td><input type="checkbox" aria-label={item.name || 'WhatsApp'} checked={whatsappSelection.has(item._id)}
+            {#if canOpenWhatsApp}<td>{#if phone}WhatsApp{/if}<input type="checkbox" aria-label={item.name || 'WhatsApp'} checked={whatsappSelection.has(item._id)}
               disabled={!whatsappSelection.has(item._id) && whatsappSelection.size >= 50}
               on:change={(event) => chooseWhatsAppCard(item._id, event.currentTarget.checked)} /></td>{/if}
+            {#if phone}
+              <td class="contact">
+                <button disabled={!moduleCanEdit} on:click={() => edit(item)}>
+                  <strong>{item.name || local(prospects.string.PageMissing)}</strong>
+                  <span>{item.company}</span>
+                  <span>{[item.mobile, item.phone].filter(Boolean).join(' · ')}</span>
+                </button>
+              </td>
+            {:else}
             {#each columns as column (column.field.key)}
               <td>
                 {#if column.field.key === 'name'}
@@ -405,6 +434,7 @@
                 {/if}
               </td>
             {/each}
+            {/if}
             <td>
               {statuses[item.status] ?? item.status}
               {#if replyPending.has(item._id)}<span class="reply-pending">● <Label label={prospects.string.AutoMailReplyPending} /></span>{/if}
@@ -415,12 +445,12 @@
               {#if (item.review?.length ?? 0) > 0}<span class="reply-pending">{$chinese ? '待核对' : 'To review'}</span>{/if}
               {#if autoSent.has(item._id)}<span class="mail-state"><Label label={prospects.string.AutoMailSent} /></span>{/if}
             </td
-            ><td
+            ><td class="card-actions"
               ><button
                 on:click={() => {
                   edit(item)
                 }} disabled={!moduleCanEdit}><Label label={prospects.string.PageEdit} /></button
-              ><ProspectLeadAction value={item} templateFields={template?.fields} canEdit={moduleCanEdit} />{#if moduleCanEdit && isOwnerOrMaintainer()}<button on:click={() => remove(item)}><Label label={prospects.string.PageDelete} /></button>{/if}</td
+              ><ProspectLeadAction value={item} templateFields={template?.fields} canEdit={moduleCanEdit} />{#if moduleCanEdit && isOwnerOrMaintainer()}<button class="danger" on:click={() => remove(item)}><Label label={prospects.string.PageDelete} /></button>{/if}</td
             ></tr
           >{:else}<tr><td colspan={columns.length + (canOpenWhatsApp ? 3 : 2)}>{all.length === 0 ? $t('还没有名片。点右上角"手动新增"拍照或上传名片正面，可以一次选多张。') : $t('没有符合条件的记录。')}</td></tr>{/each}</tbody
       >
@@ -461,9 +491,14 @@
   header h1 {
     flex: 1;
   }
-  .upload input {
-    width: 12rem;
+  .upload {
+    display: inline-flex; align-items: center; position: relative; cursor: pointer;
+    min-height: var(--theme-control-height); padding-inline: var(--theme-work-gap-md);
+    border: 1px solid var(--theme-control-border); border-radius: var(--theme-card-radius);
+    color: var(--theme-text); background: var(--theme-surface);
   }
+  .upload:focus-within { outline: 2px solid var(--theme-accent); }
+  .upload input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
   section {
     margin: 1rem 0;
   }
@@ -518,4 +553,32 @@
   .page h1 { font-size: var(--theme-title-size); }
   .table-wrap { border-radius: var(--theme-card-radius); }
 
+  .phone { padding: var(--theme-work-gap-md); }
+  .phone header { display: flex; flex-wrap: wrap; align-items: center; gap: var(--theme-work-gap); }
+  .phone header h1 { font-size: var(--theme-subtitle-size); margin: 0; }
+  .phone .add { color: var(--theme-on-accent); background: var(--theme-accent); }
+  .phone .filters { margin-block: var(--theme-work-gap); }
+  .phone .filters > input { width: 100%; order: -1; }
+  .phone :is(input, button, select) { min-height: var(--theme-control-height); max-width: 100%; }
+  .phone label { min-width: 0; max-width: 100%; }
+  .phone thead { display: none; }
+  .phone .table-wrap { overflow: visible; background: transparent; border: none; }
+  .phone table, .phone tbody, .phone td, .contact span { display: block; }
+  .phone tr {
+    display: flex; flex-direction: column; padding: var(--theme-work-gap-md); gap: var(--theme-work-gap);
+    margin-bottom: var(--theme-work-gap); border-radius: var(--theme-card-radius);
+    background: var(--theme-surface); border: 1px solid var(--theme-line);
+  }
+  .phone td { padding: 0; border: 0; white-space: normal; overflow-wrap: anywhere; }
+  .phone td.contact { order: -1; }
+  .phone td.card-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--theme-work-gap); }
+  .phone td.card-actions :global(button) { color: var(--theme-text); min-height: var(--theme-control-height); }
+  .phone td.card-actions button.danger { color: var(--theme-danger); }
+  .phone td:has(input) { display: flex; align-items: center; gap: var(--theme-work-gap); }
+  .phone .contact button { display: grid; text-align: start; justify-content: stretch; gap: var(--theme-work-gap-xs); }
+  .contact button { width: 100%; text-align: start; border: none; background: transparent; color: var(--theme-text); }
+  .contact strong { font-size: var(--theme-subtitle-size); }
+  .phone input[type=checkbox] { color-scheme: light dark; accent-color: var(--theme-accent); }
+  .phone td input { vertical-align: middle; width: var(--theme-control-height); }
+  :global(.theme-dark) .phone input[type=checkbox] { color-scheme: dark; }
 </style>

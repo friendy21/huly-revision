@@ -4,6 +4,7 @@
   import Component from '../Component.svelte'
 
   export let position: 'left' | 'right'
+  export let filter: 'all' | 'search' | 'other' = 'all'
   let oldLoc: string | undefined = undefined
   locationStore.subscribe((newLocation) => {
     if (oldLoc !== undefined && oldLoc !== newLocation.path[0]) {
@@ -17,7 +18,7 @@
 
 {#key $workspaceId}
   {#each sorted as ext (ext[1].id)}
-    {#if ext[0] === position}
+    {#if ext[0] === position && (filter === 'all' || (ext[1].id === 'view:component:SearchSelector') === (filter === 'search'))}
       <div id={ext[1].id} class="clear-mins">
         <Component
           is={ext[1].component}

@@ -140,4 +140,7 @@
   summary { cursor: pointer; }
   .queue-section { margin-block-start: var(--theme-work-gap-lg); }
   .queue-toggle { white-space: normal; text-align: start; }
+  @media (orientation: portrait) {
+    :global(.mobile-theme) .overview { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  }
 </style>

@@ -38,7 +38,7 @@
       on:change
       on:keyup
       on:input
-      autocomplete="off"
+      autocomplete={name === 'current-password' ? 'current-password' : 'off'}
       placeholder=" "
       spellcheck="false"
       autocapitalize="off"
@@ -55,7 +55,7 @@
       on:change
       on:keyup
       on:input
-      autocomplete="off"
+      autocomplete={name === 'email' ? 'username' : 'off'}
       placeholder=" "
       spellcheck="false"
       autocapitalize="off"

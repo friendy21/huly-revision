@@ -23,6 +23,7 @@
   import { onDestroy } from 'svelte'
   import { peopleOf, visibleDepartments } from '../trackingScope'
 
+  export let compact = false
   /** 今天动态: a small button showing what happened today in the current module. */
   export let app: string | undefined = undefined
   export let panelDoc: { _id: Ref<Doc>, _class: Ref<Class<Doc>> } | undefined = undefined
@@ -200,7 +201,9 @@
 
 {#if allowed && shownApp !== undefined}
   <button class="today-ball" type="button" title={trackingText(departments.string.TrackingPageToday)} aria-label={trackingText(departments.string.TrackingPageToday)} on:click={() => { open = !open; if (open) void load() }}>
-    {rows.length > 0 ? (rows.length > 99 ? '99+' : rows.length) : trackingText(departments.string.TrackingPageTodayBadge)}
+    {#if compact}{trackingText(departments.string.TrackingPageToday)}{/if}
+    {#if rows.length > 0}{compact ? ' · ' : ''}{rows.length > 99 ? '99+' : rows.length}
+    {:else if !compact}{trackingText(departments.string.TrackingPageTodayBadge)}{/if}
   </button>
   {#if open}
     <aside class="today-panel" aria-label={trackingText(departments.string.TrackingPageToday)}>

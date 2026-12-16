@@ -16,7 +16,7 @@
   import { createEventDispatcher } from 'svelte'
   import core, { AccountRole, getCurrentAccount, type ModulePermissionGroup, type Ref } from '@hcengineering/core'
   import { createNotificationsQuery, createQuery, hasResource } from '@hcengineering/presentation'
-  import { Component, type AnyComponent, Scroller, deviceOptionsStore as deviceInfo } from '@hcengineering/ui'
+  import { MobileMenu, Icon, Label, Component, type AnyComponent, Scroller, deviceOptionsStore as deviceInfo } from '@hcengineering/ui'
   import { NavLink } from '@hcengineering/view-resources'
   import type { Application } from '@hcengineering/workbench'
   import workbench from '@hcengineering/workbench'
@@ -27,6 +27,7 @@
   import notification, { DocNotifyContext, InboxNotification } from '@hcengineering/notification'
   import { NotificationType } from '@hcengineering/communication-types'
 
+  import { mobileApps } from '../mobileApps'
   import AppItem from './AppItem.svelte'
   import { appBarLabels } from '../appBarLabels'
 
@@ -169,10 +170,48 @@
     }
     return false
   }
+  export let open = false
+  $: visible = [...topApps, ...midApps, ...bottomApps]
+  $: pinned = mobileApps.flatMap((alias) => visible.filter((app) => app.alias === alias))
 </script>
 
 <div class="flex-{direction === 'horizontal' ? 'row-center' : 'col-center'} clear-mins apps-{direction} relative">
   {#if loaded && permissionsLoaded}
+    {#if $deviceInfo.isMobile && $deviceInfo.isPortrait}
+      {#each pinned as app}
+        {@const customProps = customAppProps.get(app.alias) ?? {}}
+        <NavLink app={app.alias} shrink={0} disabled={app._id === active}>
+          <AppItem
+            selected={app._id === active}
+            icon={app.icon}
+            label={app.label}
+            navigator={app._id === active && $deviceInfo.navigator.visible}
+            notify={showNotify(app.alias, hasInboxNotifications, hasNewInboxNotifications, hasNewMessagesNotification)}
+            {...customProps}
+            dataId={`app-sidebar-${app.alias}`}
+            showLabel
+            on:click={getClickHandler(app, customProps)}
+          >
+            {#if app.alias === 'today-tasks' && hasResource(todayTaskBadge)}<Component is={todayTaskBadge} />{/if}
+          </AppItem>
+        </NavLink>
+      {/each}
+      <MobileMenu bottom bind:open caption={$deviceInfo.language === 'zh' ? '更多' : 'More'}>
+        <div class="module-list">
+          {#each visible as app}
+            <NavLink app={app.alias} disabled={app._id === active}>
+              <button class:active={app._id === active} on:click={() => {
+                open = false
+                getClickHandler(app, customAppProps.get(app.alias) ?? {})()
+              }}>
+                <Icon icon={app.icon} size="medium" /><Label label={app.label} />
+              </button>
+            </NavLink>
+          {/each}
+        </div>
+        <slot />
+      </MobileMenu>
+    {:else}
     <Scroller
       invertScroll
       padding={direction === 'horizontal' ? '.75rem .5rem' : '.5rem .75rem'}
@@ -239,6 +278,7 @@
       {/if}
       <div class="apps-space-{direction}" />
     </Scroller>
+    {/if}
   {/if}
 </div>
 
@@ -278,6 +318,25 @@
     &-horizontal {
       min-width: 0.5rem;
       width: 0.5rem;
+    }
+  }
+  .apps-horizontal {
+    width: 100%; margin: 0; justify-content: space-evenly;
+    :global(.app.withLabel) {
+      width: 19vw !important; height: var(--app-panel-width); padding: 0;
+      flex-direction: column; justify-content: center; gap: var(--theme-work-gap-xs);
+    }
+    :global(.app .app-label) { font-size: var(--theme-section-size); white-space: normal; line-height: 1.1; }
+    :global(.mobile-trigger) { width: 18vw; }
+  }
+  .module-list {
+    width: 100%; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: var(--theme-work-gap-xs);
+    button {
+      display: flex; width: 100%; flex-direction: column; align-items: center;
+      gap: var(--theme-work-gap-xs); padding: var(--theme-work-gap-xs);
+      color: var(--theme-text); font-size: var(--theme-section-size); overflow-wrap: anywhere;
+      &.active { color: var(--theme-accent); background: var(--theme-active-surface); }
     }
   }
 </style>

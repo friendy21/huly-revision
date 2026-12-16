@@ -118,7 +118,28 @@
       inAction = false
     })
   }
-  onMount(() => (ignoreInitialValidation = false))
+  let form: HTMLFormElement
+  function syncCredentials (): void {
+    if (!fields.some((field) => field.id === 'current-password')) return
+    let changed = false
+    for (const field of fields) {
+      if (field.id !== 'email' && field.id !== 'current-password') continue
+      const input = form.elements.namedItem(field.id)
+      if (input instanceof HTMLInputElement && !input.disabled && input.value !== object[field.name]) {
+        object[field.name] = input.value
+        changed = true
+      }
+    }
+    if (changed) invalidate()
+  }
+
+  onMount(() => {
+    ignoreInitialValidation = false
+    // Password managers can set both DOM values without dispatching any input event.
+    if (!fields.some((field) => field.id === 'current-password')) return
+    const timer = window.setInterval(syncCredentials, 500)
+    return () => window.clearInterval(timer)
+  })
 
   function trim (field: string): void {
     object[field] = (object[field] as string).trim()
@@ -130,11 +151,14 @@
 
 <!-- svelte-ignore a11y-no-noninteractive-element-interactions -->
 <form
+  bind:this={form}
+  on:change={syncCredentials}
   class="container"
   style:padding={loginFormPadding($deviceInfo.docWidth, $deviceInfo.docHeight)}
   style:min-height={loginFormMinHeight($deviceInfo.docHeight)}
   on:keydown={(evt) => {
     if (evt.key === 'Enter') {
+      syncCredentials()
       evt.preventDefault()
       evt.stopPropagation()
       if (!inAction) {
