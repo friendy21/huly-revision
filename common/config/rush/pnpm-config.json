@@ -1,0 +1,541 @@
+/**
+ * This configuration file provides settings specific to the PNPM package manager.
+ * More documentation is available on the Rush website: https://rushjs.io
+ *
+ * Rush normally looks for this file in `common/config/rush/pnpm-config.json`.  However,
+ * if `subspacesEnabled` is true in subspaces.json, then Rush will instead first look
+ * for `common/config/subspaces/<name>/pnpm-config.json`.  (If the file exists in both places,
+ * then the file under `common/config/rush` is ignored.)
+ */
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/rush/v5/pnpm-config.schema.json",
+
+  /**
+   * If true, then `rush install` and `rush update` will use the PNPM workspaces feature
+   * to perform the install, instead of the old model where Rush generated the symlinks
+   * for each projects's node_modules folder.
+   *
+   * When using workspaces, Rush will generate a `common/temp/pnpm-workspace.yaml` file referencing
+   * all local projects to install. Rush will also generate a `.pnpmfile.cjs` shim which implements
+   * Rush-specific features such as preferred versions.  The user's `common/config/rush/.pnpmfile.cjs`
+   * is invoked by the shim.
+   *
+   * This option is strongly recommended. The default value is false.
+   */
+  "useWorkspaces": true,
+
+  /**
+   * This setting determines how PNPM chooses version numbers during `rush update`.
+   * For example, suppose `lib-x@3.0.0` depends on `"lib-y": "^1.2.3"` whose latest major
+   * releases are `1.8.9` and `2.3.4`.  The resolution mode `lowest-direct` might choose
+   * `lib-y@1.2.3`, wheres `highest` will choose 1.8.9, and `time-based` will pick the
+   * highest compatible version at the time when `lib-x@3.0.0` itself was published (ensuring
+   * that the version could have been tested by the maintainer of "lib-x").  For local workspace
+   * projects, `time-based` instead works like `lowest-direct`, avoiding upgrades unless
+   * they are explicitly requested. Although `time-based` is the most robust option, it may be
+   * slightly slower with registries such as npmjs.com that have not implemented an optimization.
+   *
+   * IMPORTANT: Be aware that PNPM 8.0.0 initially defaulted to `lowest-direct` instead of
+   * `highest`, but PNPM reverted this decision in 8.6.12 because it caused confusion for users.
+   * Rush version 5.106.0 and newer avoids this confusion by consistently defaulting to
+   * `highest` when `resolutionMode` is not explicitly set in pnpm-config.json or .npmrc,
+   * regardless of your PNPM version.
+   *
+   * PNPM documentation: https://pnpm.io/npmrc#resolution-mode
+   *
+   * Possible values are: `highest`, `time-based`, and `lowest-direct`.
+   * The default is `highest`.
+   */
+  // "resolutionMode": "time-based",
+
+  /**
+   * This setting determines whether PNPM will automatically install (non-optional)
+   * missing peer dependencies instead of reporting an error.  Doing so conveniently
+   * avoids the need to specify peer versions in package.json, but in a large monorepo
+   * this often creates worse problems.  The reason is that peer dependency behavior
+   * is inherently complicated, and it is easier to troubleshoot consequences of an explicit
+   * version than an invisible heuristic.  The original NPM RFC discussion pointed out
+   * some other problems with this feature: https://github.com/npm/rfcs/pull/43
+
+   * IMPORTANT: Without Rush, the setting defaults to true for PNPM 8 and newer; however,
+   * as of Rush version 5.109.0 the default is always false unless `autoInstallPeers`
+   * is specified in pnpm-config.json or .npmrc, regardless of your PNPM version.
+
+   * PNPM documentation: https://pnpm.io/npmrc#auto-install-peers
+
+   * The default value is false.
+   */
+  // "autoInstallPeers": false,
+
+  /**
+   * If true, then Rush will add the `--strict-peer-dependencies` command-line parameter when
+   * invoking PNPM.  This causes `rush update` to fail if there are unsatisfied peer dependencies,
+   * which is an invalid state that can cause build failures or incompatible dependency versions.
+   * (For historical reasons, JavaScript package managers generally do not treat this invalid
+   * state as an error.)
+   *
+   * PNPM documentation: https://pnpm.io/npmrc#strict-peer-dependencies
+   *
+   * The default value is false to avoid legacy compatibility issues.
+   * It is strongly recommended to set `strictPeerDependencies=true`.
+   */
+  "strictPeerDependencies": false,
+
+  /**
+   * Environment variables that will be provided to PNPM.
+   */
+  // "environmentVariables": {
+  //   "NODE_OPTIONS": {
+  //     "value": "--max-old-space-size=4096",
+  //     "override": false
+  //   }
+  // },
+
+  /**
+   * Specifies the location of the PNPM store.  There are two possible values:
+   *
+   * - `local` - use the `pnpm-store` folder in the current configured temp folder:
+   *   `common/temp/pnpm-store` by default.
+   * - `global` - use PNPM's global store, which has the benefit of being shared
+   *    across multiple repo folders, but the disadvantage of less isolation for builds
+   *    (for example, bugs or incompatibilities when two repos use different releases of PNPM)
+   *
+   * In both cases, the store path can be overridden by the environment variable `RUSH_PNPM_STORE_PATH`.
+   *
+   * The default value is `local`.
+   */
+  // "pnpmStore": "global",
+
+  /**
+   * If true, then `rush install` will report an error if manual modifications
+   * were made to the PNPM shrinkwrap file without running `rush update` afterwards.
+   *
+   * This feature protects against accidental inconsistencies that may be introduced
+   * if the PNPM shrinkwrap file (`pnpm-lock.yaml`) is manually edited.  When this
+   * feature is enabled, `rush update` will append a hash to the file as a YAML comment,
+   * and then `rush update` and `rush install` will validate the hash.  Note that this
+   * does not prohibit manual modifications, but merely requires `rush update` be run
+   * afterwards, ensuring that PNPM can report or repair any potential inconsistencies.
+   *
+   * To temporarily disable this validation when invoking `rush install`, use the
+   * `--bypass-policy` command-line parameter.
+   *
+   * The default value is false.
+   */
+  // "preventManualShrinkwrapChanges": true,
+
+  /**
+   * When a project uses `workspace:` to depend on another Rush project, PNPM normally installs
+   * it by creating a symlink under `node_modules`.  This generally works well, but in certain
+   * cases such as differing `peerDependencies` versions, symlinking may cause trouble
+   * such as incorrectly satisfied versions.  For such cases, the dependency can be declared
+   * as "injected", causing PNPM to copy its built output into `node_modules` like a real
+   * install from a registry.  Details here: https://rushjs.io/pages/advanced/injected_deps/
+   *
+   * When using Rush subspaces, these sorts of versioning problems are much more likely if
+   * `workspace:` refers to a project from a different subspace.  This is because the symlink
+   * would point to a separate `node_modules` tree installed by a different PNPM lockfile.
+   * A comprehensive solution is to enable `alwaysInjectDependenciesFromOtherSubspaces`,
+   * which automatically treats all projects from other subspaces as injected dependencies
+   * without having to manually configure them.
+   *
+   * NOTE: Use carefully -- excessive file copying can slow down the `rush install` and
+   * `pnpm-sync` operations if too many dependencies become injected.
+   *
+   * The default value is false.
+   */
+  // "alwaysInjectDependenciesFromOtherSubspaces": false,
+
+  /**
+   * Defines the policies to be checked for the `pnpm-lock.yaml` file.
+   */
+  "pnpmLockfilePolicies": {
+    /**
+     * This policy will cause "rush update" to report an error if `pnpm-lock.yaml` contains
+     * any SHA1 integrity hashes.
+     *
+     * For each NPM dependency, `pnpm-lock.yaml` normally stores an `integrity` hash.  Although
+     * its main purpose is to detect corrupted or truncated network requests, this hash can also
+     * serve as a security fingerprint to protect against attacks that would substitute a
+     * malicious tarball, for example if a misconfigured .npmrc caused a machine to accidentally
+     * download a matching package name+version from npmjs.com instead of the private NPM registry.
+     * NPM originally used a SHA1 hash; this was insecure because an attacker can too easily craft
+     * a tarball with a matching fingerprint.  For this reason, NPM later deprecated SHA1 and
+     * instead adopted a cryptographically strong SHA512 hash.  Nonetheless, SHA1 hashes can
+     * occasionally reappear during "rush update", for example due to missing metadata fallbacks
+     * (https://github.com/orgs/pnpm/discussions/6194) or an incompletely migrated private registry.
+     * The `disallowInsecureSha1` policy prevents this, avoiding potential security/compliance alerts.
+     */
+    // "disallowInsecureSha1": {
+    //   /**
+    //    * Enables the "disallowInsecureSha1" policy.  The default value is false.
+    //    */
+    //   "enabled": true,
+    //
+    //   /**
+    //    * In rare cases, a private NPM registry may continue to serve SHA1 hashes for very old
+    //    * package versions, perhaps due to a caching issue or database migration glitch.  To avoid
+    //    * having to disable the "disallowInsecureSha1" policy for the entire monorepo, the problematic
+    //    * package versions can be individually ignored.  The "exemptPackageVersions" key is the
+    //    * package name, and the array value lists exact version numbers to be ignored.
+    //    */
+    //   "exemptPackageVersions": {
+    //     "example1": ["1.0.0"],
+    //     "example2": ["2.0.0", "2.0.1"]
+    //   }
+    // }
+  },
+
+  /**
+   * The "globalOverrides" setting provides a simple mechanism for overriding version selections
+   * for all dependencies of all projects in the monorepo workspace.  The settings are copied
+   * into the `pnpm.overrides` field of the `common/temp/package.json` file that is generated
+   * by Rush during installation.
+   *
+   * Order of precedence: `.pnpmfile.cjs` has the highest precedence, followed by
+   * `unsupportedPackageJsonSettings`, `globalPeerDependencyRules`, `globalPackageExtensions`,
+   * and `globalOverrides` has lowest precedence.
+   *
+   * PNPM documentation: https://pnpm.io/package_json#pnpmoverrides
+   */
+  "globalOverrides": {
+    // ╔══════════════════════════════════════════════════════════════════════╗
+    // ║ Exhaustive CVE overrides — regenerated 2026-12-20 from pnpm audit    ║
+    // ║ See docs/SECURITY_AUDIT_2026-12-19.md for projection.                ║
+    // ║ Format: "<pkg>@<TARGET": "^TARGET" where TARGET = highest patched    ║
+    // ║ version across all current advisories for that package.             ║
+    // ║ Direct-declared packages that would require a MAJOR migration are   ║
+    // ║ left out of Tier 1 and listed under Tier 2 (commented) so the file  ║
+    // ║ records the gap. Re-run pnpm audit after `rush update --full`.      ║
+    // ╚══════════════════════════════════════════════════════════════════════╝
+
+    // ── Tier 1: safe bumps (same major as direct, or transitive-only) ──
+    "fast-xml-parser@<5.12.1": "^5.12.1", // critical · 15 advisories
+    "protobufjs@<7.6.6": "^7.6.6", // critical · 14 advisories (7.x line)
+    "protobufjs@>=8.0.0 <8.8.1": "^8.8.1", // high/mod · 13 advisories (8.x line — see docs/SECURITY_AUDIT)
+    "jspdf@<4.2.1": "^4.2.1", // critical · 12 advisories
+    "handlebars@<4.7.10": "^4.7.10", // critical · 11 advisories
+    "websocket-driver@<0.8.3": "^0.8.3", // critical · 10 advisories
+    "basic-ftp@<6.2.4": "^6.2.4", // critical · 7 advisories
+    "cross-spawn@<7.1.1": "^7.1.1", // critical · 6 advisories
+    "mongodb@<7.9.0": "^7.9.0", // critical · 3 advisories
+    "shell-quote@<1.9.0": "^1.9.0", // critical · 2 advisories
+    "proxy-addr@<2.0.8": "^2.0.8", // critical · 1 advisory
+    "undici@<7.30.1": "^7.30.1", // high · 32 advisories
+    "node-forge@<1.4.4": "^1.4.4", // high · 29 advisories
+    "dompurify@<3.5.0": "^3.5.0", // high · 24 advisories
+    "@xmldom/xmldom@<0.8.15": "^0.8.15", // high · 15 advisories
+    "brace-expansion@<2.1.7": "^2.1.7", // high · 14 advisories
+    "minimatch@<11.0.8": "^11.0.8", // high · 14 advisories
+    "fast-uri@<3.1.9": "^3.1.9", // high · 12 advisories
+    "js-yaml@<4.3.2": "^4.3.2", // high · 10 advisories
+    "ip-address@<10.7.4": "^10.7.4", // high · 6 advisories
+    "markdown-it@<14.3.3": "^14.3.3", // high · 6 advisories
+    "ws@<8.23.0": "^8.23.0", // high · 5 advisories
+    "@grpc/grpc-js@<1.14.5": "^1.14.5", // high · 4 advisories
+    "launch-editor@<2.14.2": "^2.14.2", // high · 4 advisories
+    "picomatch@<4.0.4": "^4.0.4", // high · 4 advisories
+    "postcss@<8.5.23": "^8.5.23", // high · 4 advisories
+    "svgo@<2.8.4": "^2.8.4", // high · 4 advisories
+    "glob@<14.0.6": "^14.0.6", // high · 3 advisories
+    "http-proxy-middleware@<2.0.12": "^2.0.12", // high · 3 advisories
+    "immutable@<5.1.8": "^5.1.8", // high · 3 advisories
+    "multiparty@<4.3.0": "^4.3.0", // high · 3 advisories
+    "nanoid@<3.3.18": "^3.3.18", // high · 3 advisories
+    "serialize-javascript@<7.1.3": "^7.1.3", // high · 3 advisories
+    "sharp@<0.35.5": "^0.35.5", // high · 3 advisories
+    "body-parser@<1.20.9": "^1.20.9", // high · 2 advisories
+    "browserslist@<4.28.7": "^4.28.7", // high · 2 advisories
+    "decode-uri-component@<0.5.1": "^0.5.1", // high · 2 advisories
+    "flatted@<3.4.2": "^3.4.2", // high · 2 advisories
+    "form-data@<4.0.6": "^4.0.6", // high · 2 advisories
+    "image-size@<2.0.3": "^2.0.3", // high · 2 advisories
+    "jws@<3.2.3": "^3.2.3", // high · 2 advisories
+    "linkify-it@<5.0.2": "^5.0.2", // high · 2 advisories
+    "lodash@<4.18.1": "^4.18.1", // high · 2 advisories
+    "lodash-es@<4.18.1": "^4.18.1", // high · 2 advisories
+    "@isaacs/brace-expansion@<5.0.1": "^5.0.1", // high · 1 advisory
+    "@opentelemetry/auto-instrumentations-node@<0.75.0": "^0.75.0", // high · 1 advisory
+    "@opentelemetry/exporter-prometheus@<0.217.0": "^0.217.0", // high · 1 advisory
+    "@opentelemetry/propagator-jaeger@<2.12.1": "^2.12.1", // high · 1 advisory
+    "@opentelemetry/sdk-node@<0.217.0": "^0.217.0", // high · 1 advisory
+    "app-builder-lib@<26.15.0": "^26.15.0", // high · 1 advisory
+    "builder-util-runtime@<9.7.0": "^9.7.0", // high · 1 advisory
+    "compression@<1.8.2": "^1.8.2", // high · 1 advisory
+    "koa@<2.16.4": "^2.16.4", // high · 1 advisory
+    "nth-check@<2.0.1": "^2.0.1", // high · 1 advisory
+    "path-to-regexp@<0.1.13": "^0.1.13", // high · 1 advisory
+    "prosemirror-view@<1.42.3": "^1.42.3", // high · 1 advisory
+    "source-map-js@<1.2.2": "^1.2.2", // high · 1 advisory
+    "tmp@<0.2.6": "^0.2.6", // high · 1 advisory
+    "underscore@<1.13.8": "^1.13.8", // high · 1 advisory
+    "webpack-dev-middleware@<7.4.6": "^7.4.6", // high · 1 advisory
+    "zod@<4.6.6": "^4.6.6", // high · 1 advisory
+    "mermaid@<11.16.1": "^11.16.1", // moderate · 9 advisories
+    "qs@<6.16.1": "^6.16.1", // moderate · 5 advisories
+    "sanitize-html@<2.18.0": "^2.18.0", // moderate · 5 advisories
+    "postcss-selector-parser@<7.1.6": "^7.1.6", // moderate · 4 advisories
+    "css-what@<8.1.0": "^8.1.0", // moderate · 3 advisories
+    "morgan@<1.12.1": "^1.12.1", // moderate · 3 advisories
+    "semver@<7.8.6": "^7.8.6", // moderate · 3 advisories
+    "stream-json@<3.6.0": "^3.6.0", // moderate · 3 advisories
+    "ajv@<8.18.0": "^8.18.0", // moderate · 2 advisories
+    "yaml@<2.8.3": "^2.8.3", // moderate · 2 advisories
+    "@opentelemetry/core@<2.8.0": "^2.8.0", // moderate · 1 advisory
+    "@opentelemetry/instrumentation-cassandra-driver@<0.66.0": "^0.66.0", // moderate · 1 advisory
+    "@opentelemetry/instrumentation-http@<0.222.0": "^0.222.0", // moderate · 1 advisory (new since projection)
+    "@opentelemetry/instrumentation-knex@<0.65.0": "^0.65.0", // moderate · 1 advisory
+    "@opentelemetry/instrumentation-mongoose@<0.67.0": "^0.67.0", // moderate · 1 advisory
+    "@opentelemetry/instrumentation-mysql@<0.67.0": "^0.67.0", // moderate · 1 advisory
+    "@opentelemetry/instrumentation-mysql2@<0.67.0": "^0.67.0", // moderate · 1 advisory
+    "@opentelemetry/instrumentation-oracledb@<0.46.0": "^0.46.0", // moderate · 1 advisory
+    "@opentelemetry/instrumentation-pg@<0.73.0": "^0.73.0", // moderate · 1 advisory
+    "@opentelemetry/instrumentation-tedious@<0.40.0": "^0.40.0", // moderate · 1 advisory
+    "@protobufjs/utf8@<1.1.1": "^1.1.1", // moderate · 1 advisory
+    "@tiptap/core@<2.27.3": "^2.27.3", // moderate · 1 advisory
+    "baseline-browser-mapping@<2.11.0": "^2.11.0", // moderate · 1 advisory
+    "bn.js@<4.12.3": "^4.12.3", // moderate · 1 advisory
+    "fast-copy@<3.1.0": "^3.1.0", // moderate · 1 advisory
+    "file-type@<21.3.1": "^21.3.1", // moderate · 1 advisory
+    "follow-redirects@<1.16.0": "^1.16.0", // moderate · 1 advisory
+    "jszip@<3.8.0": "^3.8.0", // moderate · 1 advisory
+    "moment@<2.31.0": "^2.31.0", // moderate · 1 advisory
+    "terser@<5.51.3": "^5.51.3", // moderate · 1 advisory
+    "ua-parser-js@<2.0.10": "^2.0.10", // moderate · 1 advisory
+    "yargs-parser@<13.1.2": "^13.1.2", // moderate · 1 advisory
+    "webpack@<5.104.1": "^5.104.1", // low · 2 advisories
+    "@babel/core@<7.29.6": "^7.29.6", // low · 1 advisory
+    "@tootallnate/once@<2.0.1": "^2.0.1", // low · 1 advisory
+    "katex@<0.18.2": "^0.18.2", // low · 1 advisory
+    "nodemailer": "^10.6.0", // Phase-C-nodemailer: force ALL nodemailer to 10.x (dual CJS/ESM, Node 20+); closes 12 adv (2026-12-20)
+    "tar": "^8.1.10", // Phase-C-tar: force ALL tar to 8.x (dual CJS/ESM); direct tar dep was unused in pod-export; closes 22 adv (2026-12-20)
+    "@faker-js/faker": "^10.6.0", // Phase-C-trio: force all faker to 10.x (dev-only, Node 24 handles require(esm) of ESM-only faker 10); closes 1H adv (2026-12-21)
+    "uuid": "^11.1.1", // Phase-C-trio: force all uuid to 11.x (GHSA-w5hq-g745-h8pq; direct pins stay at ^8.3.2 — override resolves to 11.x); v4/validate APIs unchanged; closes 1M adv (2026-12-21)
+    "csv-parse": "^7.0.2", // Phase-C-trio: defensive override after removing dead ^5.1.0 pin from dev/tool (no source imports); closes 1M adv (2026-12-21)
+    "webpack-dev-server": "^5.2.6", // Phase-C-wds: force all WDS to 5.x; dev/prod webpack.config.js proxy rewritten to v5 array format; dead ^4.11.1 pin removed from desktop; closes 6 adv (2026-12-21)
+    "svelte": "^5.55.7", // Phase-C-svelte: force all svelte to 5.x; v5 compiler runs v4 components in automatic legacy mode; types retain ComponentType/SvelteComponent; only code change: packages/ui/src/index.ts new Root() → createClassComponent() from svelte/legacy; closes 6 adv (2026-12-21)
+    "svelte-preprocess": "^6.0.6", // Phase-C-svelte: v6 adds svelte 5 peer support
+    "svelte-check": "^4.8.1", // Phase-C-svelte: v4 supports svelte 5
+    "pdfjs-dist": "^4.10.38", // Phase-C-pdfjs: services/rekoni direct 2.12.313 → ^4.10.38; ESM-only but loaded via Node 22.12+ require(esm); closes 1H adv (2026-12-21)
+    // Phase-C-phin: services/rekoni swapped jimp → sharp (already a direct dep); headhunter.ts
+    //  logo-detection Jimp.diff replaced with a raw-pixel diff via sharp; dropped jimp dep removes
+    //  phin transitive and closes 1M adv (GHSA-x565-32qp-m3vf) (2026-12-21)
+    "diff@<5.2.2": "^5.2.2", // within 5.x (direct ^5.1.0); closes 1 low
+
+    // ── Tier 2: known gaps requiring MAJOR migration (NOT overridden) ──
+    //   Forcing these via override would break the direct consumer.
+    //   Each line names the current direct-major and the target major that
+    //   contains the fix. To close, bump the direct dep AND migrate consumers.
+    // (tar: moved to Tier 1 global override 2026-12-20; direct dep in pod-export was unused)
+    // (nodemailer: moved to Tier 1 global override 2026-12-20; direct bumped to ^10.6.0; only break was Node 20+ which .nvmrc already requires)
+    // (@faker-js/faker: moved to Tier 1 global override 2026-12-21; direct bumped ^8.4.1 → ^10.6.0 in 4 dev projects; Node 24 require(esm) handles ESM-only v10)
+    // (uuid: moved to Tier 1 global override 2026-12-21; direct pins stay at ^8.3.2 across 20+ consumers — override forces resolution to 11.x; source uses only v4/validate which are unchanged)
+    // (csv-parse: moved to Tier 1 global override 2026-12-21; direct ~5.1.0 pin removed from dev/tool — unused dead code, like tar)
+    // (webpack-dev-server: moved to Tier 1 global override 2026-12-21; dev/prod + templates/package bumped ^4.11.1 → ^5.2.6, dead pin removed from desktop, dev/prod proxy rewritten to v5 array format with logLevel dropped)
+    // (svelte: moved to Tier 1 global override 2026-12-21; 90+ direct pins stay at ^4.2.20 — override resolves to 5.55.7; v5 compiler runs v4 components in automatic legacy mode; see docs/migrations/svelte-4-to-5.md)
+    // (pdfjs-dist: moved to Tier 1 global override 2026-12-21; services/rekoni direct 2.12.313 → ^4.10.38; ESM-only via Node 22.12+ require(esm); see docs/migrations/pdfjs-dist-rekoni.md)
+    "electron@<42.11.18": "^42.11.18",     // Phase-C-electron: direct ^38.8.6 → 42.x (2026-12-20)
+    // "diff@<8.0.3": "^8.0.3",               // low · 4 adv — direct ^5.1.0 → 8.x
+
+    // ── Tier 3: NO FIX PUBLISHED (requires removal / replacement) ──
+    //   extract-zip           — high · 2 adv  (ships with electron-builder)
+    //   connect-multiparty    — high · 1 adv  (services/rekoni: swap for multer)
+    //   lodash.pick           — high · 1 adv  (transitive; orphaned)
+    // (phin: closed 2026-12-21 via Phase-C-phin — see note above; jimp swapped for sharp in rekoni)
+
+    // DEV: Uncomment the lines below to use local huly.core, huly.server, and huly.utils packages
+    // Then "rush update --full" to update the dependencies.
+    // NOTE:  It's configured to work if huly.core, huly.server, and huly.utils are placed adjacent to the platform. If you have them in a different location, you need to change the paths below.
+    // huly.core packages:
+    // "@hcengineering/account-client": "file:../../../huly.core/packages/account-client",
+    // "@hcengineering/analytics": "file:../../../huly.core/packages/analytics",
+    // "@hcengineering/analytics-service": "file:../../../huly.core/packages/analytics-service",
+    // "@hcengineering/api-client": "file:../../../huly.core/packages/api-client",
+    // "@hcengineering/client": "file:../../../huly.core/packages/client",
+    // "@hcengineering/client-resources": "file:../../../huly.core/packages/client-resources",
+    // "@hcengineering/collaborator-client": "file:../../../huly.core/packages/collaborator-client",
+    // "@hcengineering/core": "file:../../../huly.core/packages/core",
+    // "@hcengineering/hulylake-client": "file:../../../huly.core/packages/hulylake-client",
+    // "@hcengineering/model": "file:../../../huly.core/packages/model",
+    // "@hcengineering/platform": "file:../../../huly.core/packages/platform",
+    // "@hcengineering/query": "file:../../../huly.core/packages/query",
+    // "@hcengineering/rank": "file:../../../huly.core/packages/rank",
+    // "@hcengineering/retry": "file:../../../huly.core/packages/retry",
+    // "@hcengineering/rpc": "file:../../../huly.core/packages/rpc",
+    // "@hcengineering/storage": "file:../../../huly.core/packages/storage",
+    // "@hcengineering/text": "file:../../../huly.core/packages/text",
+    // "@hcengineering/text-core": "file:../../../huly.core/packages/text-core",
+    // "@hcengineering/text-html": "file:../../../huly.core/packages/text-html",
+    // "@hcengineering/text-markdown": "file:../../../huly.core/packages/text-markdown",
+    // "@hcengineering/text-ydoc": "file:../../../huly.core/packages/text-ydoc",
+    // "@hcengineering/token": "file:../../../huly.core/packages/token",
+    // "@hcengineering/measurements": "file:../../../huly.core/packages/measurements",
+    // "@hcengineering/measurements-otlp": "file:../../../huly.core/packages/measurements-otlp",
+    // "@hcengineering/postgres-base": "file:../../../huly.core/packages/postgres-base",
+    // huly.server packages:
+    // "@hcengineering/collaboration": "file:../../../huly.server/packages/collaboration",
+    // "@hcengineering/datalake": "file:../../../huly.server/packages/datalake",
+    // "@hcengineering/elastic": "file:../../../huly.server/packages/elastic",
+    // "@hcengineering/hulylake": "file:../../../huly.server/packages/hulylake",
+    // "@hcengineering/kafka": "file:../../../huly.server/packages/kafka",
+    // "@hcengineering/middleware": "file:../../../huly.server/packages/middleware",
+    // "@hcengineering/minio": "file:../../../huly.server/packages/minio",
+    // "@hcengineering/mongo": "file:../../../huly.server/packages/mongo",
+    // "@hcengineering/postgres": "file:../../../huly.server/packages/postgres",
+    // "@hcengineering/s3": "file:../../../huly.server/packages/s3",
+    // "@hcengineering/server": "file:../../../huly.server/packages/server",
+    // "@hcengineering/server-client": "file:../../../huly.server/packages/client",
+    // "@hcengineering/server-core": "file:../../../huly.server/packages/core",
+    // "@hcengineering/server-storage": "file:../../../huly.server/packages/server-storage"
+
+    // huly.utils packages:
+    // "@hcengineering/platform-rig": "file:../../../huly.utils/packages/platform-rig",
+    // "@hcengineering/ui-test": "file:../../../huly.utils/packages/ui-test"
+
+    // huly.communication packages
+    // "@hcengineering/communication-types": "file:../../../communication/packages/types",
+    // "@hcengineering/communication-sdk-types": "file:../../../communication/packages/sdk-types",
+    // "@hcengineering/communication-shared": "file:../../../communication/packages/shared",
+    // "@hcengineering/communication-rest-client": "file:../../../communication/packages/rest-client",
+    // "@hcengineering/communication-cockroach": "file:../../../communication/packages/cockroach",
+    // "@hcengineering/communication-server": "file:../../../communication/packages/server",
+    // "@hcengineering/communication-query": "file:../../../communication/packages/query",
+    // "@hcengineering/communication-client-query": "file:../../../communication/packages/client-query"
+  },
+
+  /**
+   * The `globalPeerDependencyRules` setting provides various settings for suppressing validation errors
+   * that are reported during installation with `strictPeerDependencies=true`.  The settings are copied
+   * into the `pnpm.peerDependencyRules` field of the `common/temp/package.json` file that is generated
+   * by Rush during installation.
+   *
+   * Order of precedence: `.pnpmfile.cjs` has the highest precedence, followed by
+   * `unsupportedPackageJsonSettings`, `globalPeerDependencyRules`, `globalPackageExtensions`,
+   * and `globalOverrides` has lowest precedence.
+   *
+   * https://pnpm.io/package_json#pnpmpeerdependencyrules
+   */
+  "globalPeerDependencyRules": {
+    // "ignoreMissing": ["@eslint/*"],
+    // "allowedVersions": { "react": "17" },
+    // "allowAny": ["@babel/*"]
+  },
+
+  /**
+   * The `globalPackageExtension` setting provides a way to patch arbitrary package.json fields
+   * for any PNPM dependency of the monorepo.  The settings are copied into the `pnpm.packageExtensions`
+   * field of the `common/temp/package.json` file that is generated by Rush during installation.
+   * The `globalPackageExtension` setting has similar capabilities as `.pnpmfile.cjs` but without
+   * the downsides of an executable script (nondeterminism, unreliable caching, performance concerns).
+   *
+   * Order of precedence: `.pnpmfile.cjs` has the highest precedence, followed by
+   * `unsupportedPackageJsonSettings`, `globalPeerDependencyRules`, `globalPackageExtensions`,
+   * and `globalOverrides` has lowest precedence.
+   *
+   * PNPM documentation: https://pnpm.io/package_json#pnpmpackageextensions
+   */
+  "globalPackageExtensions": {
+    // "fork-ts-checker-webpack-plugin": {
+    //   "dependencies": {
+    //     "@babel/core": "1"
+    //   },
+    //   "peerDependencies": {
+    //     "eslint": ">= 6"
+    //   },
+    //   "peerDependenciesMeta": {
+    //     "eslint": {
+    //       "optional": true
+    //     }
+    //   }
+    // }
+  },
+
+  /**
+   * The `globalNeverBuiltDependencies` setting suppresses the `preinstall`, `install`, and `postinstall`
+   * lifecycle events for the specified NPM dependencies.  This is useful for scripts with poor practices
+   * such as downloading large binaries without retries or attempting to invoke OS tools such as
+   * a C++ compiler.  (PNPM's terminology refers to these lifecycle events as "building" a package;
+   * it has nothing to do with build system operations such as `rush build` or `rushx build`.)
+   * The settings are copied into the `pnpm.neverBuiltDependencies` field of the `common/temp/package.json`
+   * file that is generated by Rush during installation.
+   *
+   * PNPM documentation: https://pnpm.io/package_json#pnpmneverbuiltdependencies
+   */
+  /**
+   * The `globalAllowBuilds` setting (pnpm 12+) explicitly allows the listed
+   * packages to run lifecycle scripts (preinstall/install/postinstall) during
+   * `rush update`. pnpm 12 blocks all install scripts by default as a
+   * supply-chain defense; every package added here runs its hook with full
+   * shell access. Set a value to `false` to explicitly deny.
+   * Writes to `allowBuilds` in the generated pnpm-workspace.yaml.
+   */
+  "globalAllowBuilds": {
+    "@parcel/watcher": true,
+    "bufferutil": true,
+    "core-js": true,
+    "electron": true,
+    "es5-ext": true,
+    "esbuild": true,
+    "msgpackr-extract": true,
+    "protobufjs": true,
+    "puppeteer": true,
+    "svelte-preprocess": true,
+    "utf-8-validate": true
+  },
+
+  /**
+   * The `globalIgnoredOptionalDependencies` setting suppresses the installation of optional NPM
+   * dependencies specified in the list. This is useful when certain optional dependencies are
+   * not needed in your environment, such as platform-specific packages or dependencies that
+   * fail during installation but are not critical to your project.
+   * These settings are copied into the `pnpm.overrides` field of the `common/temp/package.json`
+   * file that is generated by Rush during installation, instructing PNPM to ignore the specified
+   * optional dependencies.
+   *
+   * PNPM documentation: https://pnpm.io/package_json#pnpmignoredoptionaldependencies
+   */
+  "globalIgnoredOptionalDependencies": [
+    // "fsevents"
+  ],
+
+  /**
+   * The `globalAllowedDeprecatedVersions` setting suppresses installation warnings for package
+   * versions that the NPM registry reports as being deprecated.  This is useful if the
+   * deprecated package is an indirect dependency of an external package that has not released a fix.
+   * The settings are copied into the `pnpm.allowedDeprecatedVersions` field of the `common/temp/package.json`
+   * file that is generated by Rush during installation.
+   *
+   * PNPM documentation: https://pnpm.io/package_json#pnpmalloweddeprecatedversions
+   *
+   * If you are working to eliminate a deprecated version, it's better to specify `allowedDeprecatedVersions`
+   * in the package.json file for individual Rush projects.
+   */
+  "globalAllowedDeprecatedVersions": {
+    // "request": "*"
+  },
+
+  /**
+   * (THIS FIELD IS MACHINE GENERATED)  The "globalPatchedDependencies" field is updated automatically
+   * by the `rush-pnpm patch-commit` command.  It is a dictionary, where the key is an NPM package name
+   * and exact version, and the value is a relative path to the associated patch file.
+   *
+   * PNPM documentation: https://pnpm.io/package_json#pnpmpatcheddependencies
+   */
+  "globalPatchedDependencies": {},
+
+  /**
+   * (USE AT YOUR OWN RISK)  This is a free-form property bag that will be copied into
+   * the `common/temp/package.json` file that is generated by Rush during installation.
+   * This provides a way to experiment with new PNPM features.  These settings will override
+   * any other Rush configuration associated with a given JSON field except for `.pnpmfile.cjs`.
+   *
+   * USAGE OF THIS SETTING IS NOT SUPPORTED BY THE RUSH MAINTAINERS AND MAY CAUSE RUSH
+   * TO MALFUNCTION.  If you encounter a missing PNPM setting that you believe should
+   * be supported, please create a GitHub issue or PR.  Note that Rush does not aim to
+   * support every possible PNPM setting, but rather to promote a battle-tested installation
+   * strategy that is known to provide a good experience for large teams with lots of projects.
+   */
+  "unsupportedPackageJsonSettings": {
+    // "pnpm": { "futurePnpmFeature": true }
+  }
+}

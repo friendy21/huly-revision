@@ -1,0 +1,44 @@
+<!doctype html>
+<html>
+
+<head>
+  <meta charset="utf8">
+  <title>Auraplex</title>
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Auraplex">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <link rel="manifest" href="/huly/site.webmanifest">
+  <link rel="apple-touch-icon" sizes="180x180" href="/auraplex/apple-touch-icon.png">
+  <link rel="icon" type="image/png" data-default-href="/auraplex/favicon.png" sizes="32x32" id="default-favicon">
+  <script id="workspace-favicon-bootstrap">
+    // Run before the application (and before assigning a fallback URL) during tab restoration.
+    // Keep the cache key and PNG validation in sync with presentation/workspaceIdentity.ts.
+    ;(function () {
+      var fallback = document.getElementById('default-favicon')
+      try {
+        var workspace = location.pathname.match(/^\/workbench\/[^/]+/)
+        var icon = workspace && localStorage.getItem('huly.workspace-favicon:' + workspace[0])
+        if (icon && icon.length <= 16384 && /^data:image\/png;base64,[A-Za-z0-9+/]+=*$/.test(icon)) {
+          var link = document.createElement('link')
+          link.id = 'workspace-favicon'
+          link.rel = 'icon'
+          link.type = 'image/png'
+          link.sizes = '32x32'
+          link.href = icon
+          document.head.appendChild(link)
+          return
+        }
+      } catch (_) {
+        // Storage can be unavailable in restricted browsing contexts.
+      }
+      fallback.href = fallback.dataset.defaultHref
+    })()
+  </script>
+  <noscript><link rel="icon" href="/auraplex/favicon.png"></noscript>
+</head>
+
+<body style="margin: 0; overflow: hidden;">
+</body>
+
+</html>
