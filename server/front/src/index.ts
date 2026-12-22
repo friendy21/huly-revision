@@ -31,6 +31,7 @@ import sharp, { type Sharp } from 'sharp'
 import { canDownloadApplicationAttachment } from '@hcengineering/server-client'
 import { getClient as getAccountClient } from '@hcengineering/account-client'
 import { preConditions } from './utils'
+import { createWorkspaceCache } from './workspaceCache'
 import { downloadProblemFile, encryptProblemFile, problemFileOverhead, problemFilePrefix, problemFileType } from './problemFiles'
 
 import fs, { createReadStream, mkdtempSync } from 'fs'
@@ -514,9 +515,12 @@ export function start (
     })
   )
 
+  const getWorkspaceInfo = createWorkspaceCache(
+    async (token: string) => await getAccountClient(config.accountsUrlInternal ?? config.accountsUrl, token).getWorkspaceInfo()
+  )
+
   const getWorkspaceIds = async (ctx: MeasureContext, token: string, path?: string): Promise<WorkspaceIds | null> => {
-    const accountClient = getAccountClient(config.accountsUrlInternal ?? config.accountsUrl, token)
-    const workspaceInfo = await accountClient.getWorkspaceInfo()
+    const workspaceInfo = await getWorkspaceInfo(token)
     const wsIds = {
       uuid: workspaceInfo.uuid,
       dataId: workspaceInfo.dataId,
