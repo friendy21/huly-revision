@@ -1883,7 +1883,7 @@ export async function generate2faSecret (
   }
 
   const secret = generateTotpSecret()
-  const app = branding?.title ?? getMetadata(accountPlugin.metadata.ProductName) ?? 'Huly'
+  const app = branding?.title ?? getMetadata(accountPlugin.metadata.ProductName) ?? 'Auraplex'
   const url = getTotpUrl(emailSocialId.value, app, secret)
 
   return { secret, url }

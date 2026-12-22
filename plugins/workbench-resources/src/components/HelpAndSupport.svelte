@@ -89,7 +89,12 @@
     disabled?: boolean
   }
 
-  const cards: HelpCard[] = [
+  const docsLink = getMetadata(support.metadata.DocsLink) ?? ''
+  const privacyLink = getMetadata(support.metadata.PrivacyPolicyLink) ?? ''
+  const bugLink = getMetadata(support.metadata.ReportBugLink) ?? ''
+  const contactLink = getMetadata(support.metadata.SupportLink) ?? ''
+
+  const allCards: HelpCard[] = [
     {
       icon: DocumentationIcon,
       title: workbench.string.Documentation,
@@ -115,6 +120,7 @@
       }
     }
   ]
+  const cards = allCards.filter((card) => card.icon !== DocumentationIcon || docsLink !== '')
 </script>
 
 <div class="helpAndSupportPopup">
@@ -203,13 +209,18 @@
     </Scroller>
   {/if}
   <div class="footer">
-    <a href={getMetadata(support.metadata.PrivacyPolicyLink)} target="_blank">
+    {#if privacyLink !== ''}
+    <a href={privacyLink} target="_blank">
       <Button id="privacy-policy" kind={'ghost'} label={support.string.PrivacyPolicy} stopPropagation={false} />
     </a>
-    <a href={getMetadata(support.metadata.ReportBugLink)} target="_blank">
+    {/if}
+    {#if bugLink !== ''}
+    <a href={bugLink} target="_blank">
       <Button id="report-a-bug" kind={'primary'} label={support.string.ReportBug} stopPropagation={false} />
     </a>
-    <a href={getMetadata(support.metadata.SupportLink)} target="_blank">
+    {/if}
+    {#if contactLink !== ''}
+    <a href={contactLink} target="_blank">
       <Button
         id="contact-us"
         icon={support.icon.Support}
@@ -218,6 +229,7 @@
         stopPropagation={false}
       />
     </a>
+    {/if}
   </div>
 </div>
 

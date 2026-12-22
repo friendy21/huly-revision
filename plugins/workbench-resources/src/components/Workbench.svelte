@@ -51,7 +51,7 @@
     reduceCalls
   } from '@hcengineering/presentation'
   import setting from '@hcengineering/setting'
-  import support, { supportLink, SupportStatus } from '@hcengineering/support'
+  import support, { SupportStatus } from '@hcengineering/support'
   import {
     AnyComponent,
     areLocationsEqual,
@@ -173,6 +173,7 @@
   migrateViewOpttions()
 
   const excludedApps = getMetadata(workbench.metadata.ExcludedApplications) ?? []
+  const contactLink = getMetadata(support.metadata.SupportLink) ?? ''
   const isCommunicationEnabled = getMetadata(communication.metadata.Enabled) ?? false
 
   const client = getClient()
@@ -1059,7 +1060,7 @@
         {/if}
         {#if phone && $sidebarStore.variant === SidebarVariant.MINI}<WidgetsBar />{/if}
         <AppItem icon={IconSettings} label={setting.string.Customize} on:click={() => showPopup(AppSwitcher, { apps }, popupPosition)} />
-        <a href={supportLink} target="_blank" rel="noopener noreferrer"><AppItem icon={support.icon.Support} label={support.string.ContactUs} /></a>
+        {#if contactLink !== ''}<a href={contactLink} target="_blank" rel="noopener noreferrer"><AppItem icon={support.icon.Support} label={support.string.ContactUs} /></a>{/if}
         <button class="mobile-account" on:click={() => showPopup(AccountPopup, {}, popupPosition)}>
           <Component is={contact.component.Avatar} props={{ person: $myEmployeeStore, name: $myEmployeeStore?.name, size: 'small', showStatus: true }} />
           <Label label={setting.string.Settings} />
@@ -1079,7 +1080,8 @@
           size={appsMini ? 'small' : 'large'}
           on:click={() => showPopup(AppSwitcher, { apps }, popupPosition)}
         />
-        <a href={supportLink} target="_blank" rel="noopener noreferrer">
+        {#if contactLink !== ''}
+        <a href={contactLink} target="_blank" rel="noopener noreferrer">
           <AppItem
             icon={support.icon.Support}
             label={support.string.ContactUs}
@@ -1089,6 +1091,7 @@
             loading={supportWidgetLoading}
           />
         </a>
+        {/if}
         <!-- {#await supportClient then client}
           {#if client}
             <AppItem

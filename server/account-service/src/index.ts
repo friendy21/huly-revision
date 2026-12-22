@@ -106,7 +106,7 @@ export function serveAccount (measureCtx: MeasureContext, brandings: BrandingMap
   const mailAuthToken = process.env.MAIL_AUTH_TOKEN
 
   const frontURL = process.env.FRONT_URL
-  const productName = process.env.PRODUCT_NAME
+  const productName = process.env.PRODUCT_NAME ?? 'Auraplex'
   const lang = process.env.LANGUAGE ?? 'en'
 
   const wsLivenessDaysRaw = process.env.WS_LIVENESS_DAYS
