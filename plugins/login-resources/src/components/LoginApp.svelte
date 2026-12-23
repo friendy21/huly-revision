@@ -52,6 +52,7 @@
   import loginBack2xAvif from '../../img/login_back_2x.avif'
   import loginBackWebp from '../../img/login_back.webp'
   import loginBack2xWebp from '../../img/login_back_2x.webp'
+  import auraplexLogo from '../../img/auraplex-logo.png'
   import AdminWorkspaces from './AdminWorkspaces.svelte'
   import ChangePassword from './ChangePassword.svelte'
 
@@ -157,6 +158,7 @@
         <Scroller padding={'1rem 0'}>
           <div class="form-content">
             {#if page === 'login'}
+              <img class="auraplex-logo" src={auraplexLogo} alt="Auraplex" />
               {#if localLoginHidden}
                 <ProvidersOnlyForm />
               {:else}
@@ -287,6 +289,12 @@
   }
   .panel::after {
     border-radius: 1rem;
+  }
+  .auraplex-logo {
+    align-self: center;
+    width: 7.5rem;
+    height: auto;
+    margin-bottom: 0.5rem;
   }
   .form-content {
     display: flex;

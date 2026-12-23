@@ -25,7 +25,7 @@ export { deleteSupportConversation, updateSupportConversation } from './utils'
 export const supportLink = ''
 export const reportBugLink = ''
 export const docsLink = ''
-export const privacyPolicyLink = 'https://www.auraplex.info/en/privacy'
+export const privacyPolicyLink = ''
 
 /**
  * @public
