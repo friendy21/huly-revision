@@ -98,8 +98,7 @@ export class TTvCard extends TDoc implements TvCard {
   @Hidden() kind!: TvCard['kind']
   @Hidden() title!: string
   @Hidden() text?: string
-  @Hidden() person?: string
-  @Hidden() plate?: string
+  @Hidden() lines?: TvCard['lines']
   @Hidden() at?: number
   @Hidden() status?: TvCard['status']
 }

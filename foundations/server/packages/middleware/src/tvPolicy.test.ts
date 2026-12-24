@@ -22,6 +22,11 @@ test('pictures are small inline images only', () => {
 test('cards need a known kind and a title', () => {
   expect(validTvCard({ kind: 'notice', title: 'Safety', text: 'Wear a helmet' }, true)).toBe(true)
   expect(validTvCard({ status: 'arrived' }, false)).toBe(true)
+  const line = { label: 'In charge', value: 'Ann' }
+  expect(validTvCard({ lines: [line, { label: '', value: 'Gate 2' }] }, false)).toBe(true)
+  for (const lines of ['x', [null], [{ label: 'x' }], [{ ...line, extra: 1 }], [{ label: 'x'.repeat(21), value: '' }], Array(11).fill(line)]) {
+    expect(validTvCard({ lines }, false)).toBe(false)
+  }
   expect(validTvCard({ at: null, text: null }, false)).toBe(true)
   for (const bad of [{ title: 'x' }, { kind: 'other', title: 'x' }, { kind: 'notice', title: ' ' }, { kind: 'pickup', title: 'x', at: '10:00' },
     { kind: 'pickup', title: 'x', status: 'gone' }, { kind: 'custom', title: 'x', text: 'y'.repeat(301) }, { kind: 'custom', title: 'x', space: 'y' }]) {

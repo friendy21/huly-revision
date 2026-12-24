@@ -14,14 +14,15 @@ export interface TvSettings extends Doc {
   key?: string
 }
 
+export interface TvCardLine { label: string, value: string }
 export type TvCardKind = 'pickup' | 'delivery' | 'notice' | 'custom'
 /** A card on the right of the TV: a truck, a notice or anything else. */
 export interface TvCard extends Doc {
   kind: TvCardKind
   title: string
   text?: string
-  person?: string
-  plate?: string
+  /** Rows such as "In charge: Ann"; both sides are free text. */
+  lines?: TvCardLine[]
   /** Expected time: the card shows on that day only, with a countdown. Without a time it stays until deleted. */
   at?: number
   status?: 'waiting' | 'arrived' | 'left'

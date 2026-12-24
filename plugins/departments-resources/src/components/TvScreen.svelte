@@ -1,7 +1,7 @@
 <!-- Copyright © 2026 Auraplex. Licensed under the Eclipse Public License, Version 2.0. -->
 <script lang="ts">
   import core, { AccountRole, getCurrentAccount, type DocumentUpdate } from '@hcengineering/core'
-  import departments, { singaporeClock, taskDayMs, type DepartmentAccess, type TvCard, type TvCardKind, type TvSettings } from '@hcengineering/departments'
+  import departments, { singaporeClock, taskDayMs, type DepartmentAccess, type TvCard, type TvCardKind, type TvCardLine, type TvSettings } from '@hcengineering/departments'
   import hr from '@hcengineering/hr'
   import { getMetadata } from '@hcengineering/platform'
   import presentation, { createQuery, departmentModuleLevel, getClient } from '@hcengineering/presentation'
@@ -73,7 +73,7 @@
   }
   async function saveForm (): Promise<void> {
     const sent = JSON.stringify(form)
-    if (await run(async () => { await saveSettings({ ...form }) }, L('已保存，电视大约 10 秒后更新。', 'Saved. The TV updates in about 10 seconds.'))) baseline = sent
+    if (await run(async () => { await saveSettings({ ...form }) }, L('已保存，电视会在 20 秒内更新。', 'Saved. The TV updates within 20 seconds.'))) baseline = sent
   }
 
   // Pictures are shrunk here, so the TV needs no access to stored files.
@@ -138,7 +138,7 @@
   // Cards
   const kinds: TvCardKind[] = ['pickup', 'delivery', 'notice', 'custom']
   $: kindName = { pickup: L('来提货', 'Pickup'), delivery: L('来送货', 'Delivery'), notice: L('注意事项', 'Notice'), custom: L('自定义', 'Custom') }
-  interface Draft { doc?: TvCard, kind: TvCardKind, title: string, text: string, person: string, plate: string, date: string, time: string }
+  interface Draft { doc?: TvCard, kind: TvCardKind, title: string, text: string, lines: TvCardLine[], date: string, time: string }
   let draft: Draft | undefined
   // Times are Singapore time, like the order countdowns.
   function edit (kind: TvCardKind, doc?: TvCard): void {
@@ -149,8 +149,9 @@
       kind,
       title: doc?.title ?? (kind === 'notice' ? L('注意事项', 'Notice') : ''),
       text: doc?.text ?? '',
-      person: doc?.person ?? '',
-      plate: doc?.plate ?? '',
+      // The usual rows of a truck to start with; every row can be renamed, removed or added to.
+      lines: doc?.lines?.map((it) => ({ ...it })) ?? (doc === undefined && truck
+        ? [kindName[kind], L('负责人', 'In charge'), L('车牌', 'Plate')].map((label) => ({ label, value: '' })) : []),
       date: clock?.date ?? (doc === undefined && truck ? singaporeClock(Date.now()).date : ''),
       time: clock?.time ?? ''
     }
@@ -170,9 +171,9 @@
       return
     }
     const at = date === '' ? undefined : Date.parse(`${date}T${time}:00+08:00`)
-    const values = {
-      kind, title: draft.title.trim(), text: draft.text.trim(), person: draft.person.trim(), plate: draftTruck ? draft.plate.trim() : ''
-    }
+    // A row without a value is not shown, so it is not stored either.
+    const lines = draft.lines.map((it) => ({ label: it.label.trim(), value: it.value.trim() })).filter((it) => it.value !== '')
+    const values = { kind, title: draft.title.trim(), text: draft.text.trim(), lines }
     const saved = await run(async () => {
       if (doc === undefined) {
         await client.createDoc(departments.class.TvCard, core.space.Workspace, { ...values, ...(at !== undefined ? { at } : {}), status: 'waiting' })
@@ -180,7 +181,7 @@
         // A new time means it is expected again.
         await client.update(doc, { ...values, at: (at ?? null) as any, ...(at !== doc.at ? { status: 'waiting' } : {}) })
       }
-    }, L('已保存，电视大约 10 秒后更新。', 'Saved. The TV updates in about 10 seconds.'))
+    }, L('已保存，电视会在 20 秒内更新。', 'Saved. The TV updates within 20 seconds.'))
     if (saved) draft = undefined
   }
   async function setStatus (card: TvCard, status: TvCard['status']): Promise<void> {
@@ -267,9 +268,16 @@
       <div class="draft">
         <strong>{kindName[draft.kind]}</strong>
         <label>{draftTruck ? L('公司', 'Company') : L('标题', 'Title')}<input bind:value={draft.title} maxlength="60" /></label>
-        <label>{draftTruck ? L('带什么', 'Cargo') : L('内容', 'Text')}<textarea bind:value={draft.text} maxlength="300" rows="2" /></label>
-        <label>{L('负责人', 'In charge')}<input bind:value={draft.person} maxlength="60" /></label>
-        {#if draftTruck}<label>{L('车牌', 'Plate')}<input bind:value={draft.plate} maxlength="30" /></label>{/if}
+        {#if !draftTruck || draft.text !== ''}<label>{L('内容', 'Text')}<textarea bind:value={draft.text} maxlength="300" rows="2" /></label>{/if}
+        {#each draft.lines as line, i (i)}
+          <div class="line">
+            <input bind:value={line.label} maxlength="20" placeholder={L('左边，例如：负责人', 'Left, e.g. In charge')} aria-label={L('左边的字', 'Left text')} />
+            <input bind:value={line.value} maxlength="120" placeholder={L('右边，例如：小王', 'Right, e.g. Ann')} aria-label={L('右边的字', 'Right text')} />
+            <button aria-label={L('删除这一行', 'Remove this row')} on:click={() => { if (draft !== undefined) draft = { ...draft, lines: draft.lines.filter((_, k) => k !== i) } }}>×</button>
+          </div>
+        {/each}
+        <div class="row"><button disabled={busy || draft.lines.length >= 10}
+          on:click={() => { if (draft !== undefined) draft = { ...draft, lines: [...draft.lines, { label: '', value: '' }] } }}>＋ {L('加一行', 'Add a row')}</button></div>
         <label>{draftTruck ? L('几点到', 'Arrives at') : L('时间（可不填）', 'Time (optional)')}
           <span class="row"><input type="date" bind:value={draft.date} /><input type="time" bind:value={draft.time} /></span></label>
         {#if !draftTruck}<p class="hint">{L('填了时间：只在那天显示，并且倒计时。不填：一直显示，直到删除。', 'With a time it shows on that day only, with a countdown. Without one it stays until deleted.')}</p>{/if}
@@ -283,7 +291,7 @@
       <div class="card">
         <div><strong>{card.title}</strong> <span class="hint">{kindName[card.kind]}{#if card.at != null} · {singaporeClock(card.at).date} {singaporeClock(card.at).time}{/if} · {place(card, today, L)}</span>
           {#if card.text}<p>{card.text}</p>{/if}
-          {#if card.person || card.plate}<p class="hint">{[card.person, card.plate].filter(Boolean).join(' · ')}</p>{/if}</div>
+          {#each card.lines ?? [] as line}<p class="hint">{line.label}{line.label !== '' ? L('：', ': ') : ''}{line.value}</p>{/each}</div>
         {#if canEdit}
           <div class="row">
             {#if card.kind === 'pickup' || card.kind === 'delivery'}
@@ -312,6 +320,7 @@
   label.file { display: inline-block; width: auto; padding: 0.35rem 0.6rem; border: 1px dashed var(--theme-button-border); border-radius: 0.3rem; cursor: pointer; }
   label.file input { position: absolute; width: 1px; height: 1px; opacity: 0; }
   .row { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; }
+  .line { display: grid; grid-template-columns: 9rem minmax(0, 1fr) auto; gap: 0.5rem; width: 100%; max-width: 44rem; }
   .draft { display: grid; gap: 0.6rem; padding: 0.8rem; border: 1px solid var(--theme-accent); border-radius: 0.5rem; }
   .card { display: flex; flex-wrap: wrap; gap: 0.75rem; justify-content: space-between; align-items: center; padding-top: 0.75rem; border-top: 1px solid var(--theme-divider-color); }
   .card > div:first-child { flex: 1 1 16rem; min-width: 0; }

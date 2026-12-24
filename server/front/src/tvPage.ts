@@ -37,8 +37,8 @@ footer{position:absolute;bottom:0;left:0;right:0;height:56px;display:flex;align-
 const script = `
 (function(){
 var $=function(id){return document.getElementById(id)},data=null,skew=0,page=0,side=0,failed=0,link=null,pairId=null,timer=null
-var zh={orders:'订单进度',side:'今日安排',scan:'扫码',no:'订单号',detail:'详细',state:'状态',count:'进行中 {n} 张',step:'第 {a}/{b} 步',left:'还剩',over:'超时',days:'{n} 天',payment:'等付款',approval:'等审批',active:'进行中',none:'现在没有进行中的订单',nocard:'今天没有安排',pickup:'来提货',delivery:'来送货',cargo:'带什么',person:'负责人',plate:'车牌',arrived:'已到',late:'晚了 {n} 分钟',page:'第 {a} / {b} 页',foot:'扫二维码看订单详情，需要登录',off:'连接断开，正在重试，内容可能不是最新的',standard:'标准机',custom:'定制机',procurement:'采购销售',overhaul:'翻新机',free:'自定义'}
-var en={orders:'Order progress',side:'Today',scan:'Scan',no:'Order',detail:'Details',state:'Status',count:'{n} in progress',step:'Stage {a}/{b}',left:'Left',over:'Overdue',days:'{n} d',payment:'Awaiting payment',approval:'Awaiting approval',active:'In progress',none:'No orders in progress',nocard:'Nothing planned today',pickup:'Picking up',delivery:'Delivering',cargo:'Cargo',person:'In charge',plate:'Plate',arrived:'Arrived',late:'{n} min late',page:'Page {a} / {b}',foot:'Scan the code for order details, sign-in required',off:'Connection lost, retrying. The content may be out of date',standard:'Standard',custom:'Custom',procurement:'Procurement',overhaul:'Overhaul',free:'Custom flow'}
+var zh={orders:'订单进度',side:'今日安排',scan:'扫码',no:'订单号',detail:'详细',state:'状态',count:'进行中 {n} 张',step:'第 {a}/{b} 步',left:'还剩',over:'超时',days:'{n} 天',payment:'等付款',approval:'等审批',active:'进行中',none:'现在没有进行中的订单',nocard:'今天没有安排',arrived:'已到',late:'晚了 {n} 分钟',page:'第 {a} / {b} 页',foot:'扫二维码看订单详情，需要登录',off:'连接断开，正在重试，内容可能不是最新的',standard:'标准机',custom:'定制机',procurement:'采购销售',overhaul:'翻新机',free:'自定义'}
+var en={orders:'Order progress',side:'Today',scan:'Scan',no:'Order',detail:'Details',state:'Status',count:'{n} in progress',step:'Stage {a}/{b}',left:'Left',over:'Overdue',days:'{n} d',payment:'Awaiting payment',approval:'Awaiting approval',active:'In progress',none:'No orders in progress',nocard:'Nothing planned today',arrived:'Arrived',late:'{n} min late',page:'Page {a} / {b}',foot:'Scan the code for order details, sign-in required',off:'Connection lost, retrying. The content may be out of date',standard:'Standard',custom:'Custom',procurement:'Procurement',overhaul:'Overhaul',free:'Custom flow'}
 function L(k,v){var s=(data&&data.language==='en'?en:zh)[k];for(var x in v||{})s=s.replace('{'+x+'}',v[x]);return s}
 function el(tag,cls,text){var e=document.createElement(tag);if(cls)e.className=cls;if(text!==undefined&&text!==null)e.textContent=text;for(var i=3;i<arguments.length;i++)if(arguments[i])e.appendChild(arguments[i]);return e}
 function clear(e){while(e.firstChild)e.removeChild(e.firstChild)}
@@ -59,7 +59,7 @@ var s=status(o),st=el('div','st '+s[0],s[2],el('b','',s[1]))
 var label=o.flowName||(o.flow&&(zh[o.flow]?L(o.flow):''))||''
 list.appendChild(el('div','o',null,img,el('div','no',o.number,el('small','',label)),el('div','',null,el('div','name',o.title),now_,bar),st))})
 $('count').textContent=L('count',{n:all.length});$('page').textContent=pages>1?L('page',{a:page+1,b:pages}):''}
-function line(k,v){return v?el('p','',L(k)+(data.language==='en'?': ':'：'),el('b','',v)):null}
+function line(k,v){return k||v?el('p','',k?k+(v?(data.language==='en'?': ':'：'):''):'',el('b','',v)):null}
 function countdown(box,c){var l=Math.floor((c.at-now())/1000),h=Math.floor(l/3600),cd=box.querySelector('.cd'),cls='t'
 if(c.status==='arrived'){cls+=' here';cd.className='cd txt';cd.textContent=L('arrived')}
 else if(l<=-60){cls+=' miss';cd.className='cd txt';cd.textContent=L('late',{n:Math.floor(-l/60)})}
@@ -69,8 +69,7 @@ var live=[]
 function card(c){var truck=c.kind==='pickup'||c.kind==='delivery',time='';if(c.at){var d=sg(c.at);time=two(d.getUTCHours())+':'+two(d.getUTCMinutes())}
 var box=el('div','t'+(c.kind==='notice'?' notice':''),null,el('div','r',null,el('span','',(truck?'\\uD83D\\uDE9A ':c.kind==='notice'?'\\u26A0\\uFE0F ':'')+c.title),el('span','',time)))
 if(c.at){box.appendChild(el('div','cd'));live.push([box,c])}
-if(truck)box.appendChild(c.text?line(c.kind,c.text):el('p','',L(c.kind)));else if(c.text)box.appendChild(el('p','',c.text))
-var p=line('person',c.person);if(p){if(c.plate)p.appendChild(document.createTextNode(' · '+L('plate')+' '+c.plate));box.appendChild(p)}else if(c.plate)box.appendChild(line('plate',c.plate))
+if(c.text)box.appendChild(el('p','',c.text));(c.lines||[]).forEach(function(x){var e=line(x.label,x.value);if(e)box.appendChild(e)})
 if(c.at)countdown(box,c);return box}
 function drawCards(){var box=$('cards'),all=data.cards;live=[];clear(box);if(!all.length){box.appendChild(el('p','none',L('nocard')));return}
 if(side>=all.length)side=0;var i=side,room=770;box.next=0

@@ -16,12 +16,18 @@ export function validTvSettings (values: Record<string, unknown>, owner: boolean
     values.images.every((it) => typeof it === 'string' && it.length <= 150_000 && image.test(it)))
 }
 
+function validLines (value: unknown): boolean {
+  return value == null || (Array.isArray(value) && value.length <= 10 && value.every((it) =>
+    it != null && typeof it === 'object' && Object.keys(it).every((key) => key === 'label' || key === 'value') &&
+    typeof it.label === 'string' && it.label.length <= 20 && typeof it.value === 'string' && it.value.length <= 120))
+}
+
 /** Fields of a card; a new one needs a kind and a title. */
 export function validTvCard (values: Record<string, unknown>, create: boolean): boolean {
-  if (Object.keys(values).some((key) => !['kind', 'title', 'text', 'person', 'plate', 'at', 'status'].includes(key))) return false
+  if (Object.keys(values).some((key) => !['kind', 'title', 'text', 'lines', 'at', 'status'].includes(key))) return false
   if ((create || 'kind' in values) && !kinds.includes(values.kind as string)) return false
   if ((create || 'title' in values) && (typeof values.title !== 'string' || values.title.trim() === '' || values.title.length > 60)) return false
-  if (!text(values.text, 300) || !text(values.person, 60) || !text(values.plate, 30)) return false
+  if (!text(values.text, 300) || !validLines(values.lines)) return false
   if (values.at != null && !(Number.isSafeInteger(values.at) && (values.at as number) > 0)) return false
   return values.status == null || states.includes(values.status as string)
 }

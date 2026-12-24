@@ -53,7 +53,7 @@ export function buildBoard (data: TvData, now: number): Record<string, unknown> 
   const cards = data.cards
     .filter((it) => it.status !== 'left' && (it.at == null || singaporeClock(it.at).end === today))
     .sort((a, b) => (a.at ?? Infinity) === (b.at ?? Infinity) ? 0 : (a.at ?? Infinity) - (b.at ?? Infinity))
-    .map(({ kind, title, text, person, plate, at, status }) => ({ kind, title, text, person, plate, at, status }))
+    .map(({ kind, title, text, lines, at, status }) => ({ kind, title, text, lines: lines?.map(({ label, value }) => ({ label, value })), at, status }))
   const { welcome, subtitle, sideTitle, images, language } = data.settings ?? {}
   return { now, welcome, subtitle, sideTitle, images, language: language ?? 'zh', orders, cards }
 }

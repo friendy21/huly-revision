@@ -43,6 +43,8 @@ test('cards with a time show on their day only, others stay, trucks that left di
       card('tomorrow', { at: now + day }), card('yesterday', { at: now - day }), card('gone', { at: now, status: 'left' })]
   }), now)
   expect((board.cards as any[]).map((it) => it.title)).toEqual(['soon', 'later', 'notice'])
+  const lines = [{ label: 'In charge', value: 'Ann' }, { label: 'Gate', value: '2' }]
+  expect((buildBoard(data({ cards: [card('rows', { lines, modifiedBy: 'person' })] }), now).cards as any[])[0]).toEqual({ kind: 'pickup', title: 'rows', lines })
 })
 
 test('an empty key never opens the screen', () => {
