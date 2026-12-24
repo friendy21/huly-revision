@@ -14,7 +14,8 @@
 -->
 <script lang="ts">
   import type { IntlString, Asset } from '@hcengineering/platform'
-  import { createEventDispatcher, ComponentType, afterUpdate } from 'svelte'
+  import { createEventDispatcher, ComponentType } from 'svelte'
+  import { afterUpdate } from '../../afterUpdate'
 
   import { DateRangeMode } from '@hcengineering/core'
   import ui from '../../plugin'

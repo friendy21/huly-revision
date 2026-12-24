@@ -266,6 +266,8 @@ module.exports = [
     optimization: prod
       ? {
           minimize: true,
+          // terser 5.51 breaks the already minified @livekit/krisp-noise-filter (empty method bodies). iife keeps the helpers of each file private.
+          minimizer: [new (require('esbuild-loader').EsbuildPlugin)({ target: 'es2021', format: 'iife' })],
           splitChunks: {
             chunks: 'all'
           }

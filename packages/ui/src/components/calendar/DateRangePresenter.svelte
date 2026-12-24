@@ -15,7 +15,8 @@
 <script lang="ts">
   import { DateRangeMode } from '@hcengineering/core'
   import type { IntlString } from '@hcengineering/platform'
-  import { afterUpdate, createEventDispatcher } from 'svelte'
+  import { createEventDispatcher } from 'svelte'
+  import { afterUpdate } from '../../afterUpdate'
   import ui from '../../plugin'
   import { showPopup } from '../../popups'
   import Icon from '../Icon.svelte'

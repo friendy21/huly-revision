@@ -14,12 +14,13 @@
     // limitations under the License.
 -->
 <script lang="ts">
-  import { afterUpdate, createEventDispatcher, SvelteComponent } from 'svelte'
+  import { createEventDispatcher, SvelteComponent } from 'svelte'
   import { Writable, writable } from 'svelte/store'
 
   import activity from '@hcengineering/activity'
   import { AccountRole, Doc, getCurrentAccount } from '@hcengineering/core'
   import {
+    afterUpdate,
     Component,
     deviceOptionsStore as deviceInfo,
     printModeStore,

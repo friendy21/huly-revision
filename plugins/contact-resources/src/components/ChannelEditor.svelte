@@ -19,6 +19,7 @@
   import { translateCB } from '@hcengineering/platform'
   import { copyTextToClipboard } from '@hcengineering/presentation'
   import {
+    afterUpdate,
     Button,
     FocusHandler,
     IconArrowRight,
@@ -34,7 +35,7 @@
   } from '@hcengineering/ui'
   import view from '@hcengineering/view'
   import { ContextMenu } from '@hcengineering/view-resources'
-  import { afterUpdate, createEventDispatcher, onMount } from 'svelte'
+  import { createEventDispatcher, onMount } from 'svelte'
   import plugin from '../plugin'
   import IconCopy from './icons/Copy.svelte'
   export let value: string = ''

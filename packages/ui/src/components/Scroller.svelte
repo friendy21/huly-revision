@@ -14,7 +14,8 @@
 -->
 <script lang="ts">
   import { themeStore as themeOptions } from '@hcengineering/theme'
-  import { afterUpdate, beforeUpdate, createEventDispatcher, onDestroy, onMount } from 'svelte'
+  import { beforeUpdate, createEventDispatcher, onDestroy, onMount } from 'svelte'
+  import { afterUpdate } from '../afterUpdate'
   import { resizeObserver } from '../resize'
   import { closeTooltip, tooltipstore } from '../tooltips'
   import type { FadeOptions, ScrollParams, MouseTargetEvent } from '../types'

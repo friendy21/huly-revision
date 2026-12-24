@@ -13,7 +13,8 @@
 // limitations under the License.
 -->
 <script lang="ts">
-  import { afterUpdate, createEventDispatcher, onMount } from 'svelte'
+  import { createEventDispatcher, onMount } from 'svelte'
+  import { afterUpdate } from '../afterUpdate'
   import {
     deviceOptionsStore as deviceInfo,
     Separator,
