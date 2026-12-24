@@ -1,0 +1,27 @@
+// Copyright © 2026 Auraplex. Licensed under the Eclipse Public License, Version 2.0.
+
+export const tvSettingsId = 'departments:ids:TvSettings'
+const kinds = ['pickup', 'delivery', 'notice', 'custom']
+const states = ['waiting', 'arrived', 'left']
+const image = /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/]+=*$/
+const text = (value: unknown, max: number): boolean => value == null || (typeof value === 'string' && value.length <= max)
+
+/** Fields of the TV settings. Only super admins make, replace or switch off the link (its key). */
+export function validTvSettings (values: Record<string, unknown>, owner: boolean): boolean {
+  if (Object.keys(values).some((key) => !['welcome', 'subtitle', 'sideTitle', 'images', 'language', 'key'].includes(key))) return false
+  if ('key' in values && (!owner || !(values.key === '' || (typeof values.key === 'string' && /^[0-9a-f]{48}$/.test(values.key))))) return false
+  if (!text(values.welcome, 80) || !text(values.subtitle, 120) || !text(values.sideTitle, 40)) return false
+  if (values.language != null && values.language !== 'zh' && values.language !== 'en') return false
+  return values.images == null || (Array.isArray(values.images) && values.images.length <= 2 &&
+    values.images.every((it) => typeof it === 'string' && it.length <= 150_000 && image.test(it)))
+}
+
+/** Fields of a card; a new one needs a kind and a title. */
+export function validTvCard (values: Record<string, unknown>, create: boolean): boolean {
+  if (Object.keys(values).some((key) => !['kind', 'title', 'text', 'person', 'plate', 'at', 'status'].includes(key))) return false
+  if ((create || 'kind' in values) && !kinds.includes(values.kind as string)) return false
+  if ((create || 'title' in values) && (typeof values.title !== 'string' || values.title.trim() === '' || values.title.length > 60)) return false
+  if (!text(values.text, 300) || !text(values.person, 60) || !text(values.plate, 30)) return false
+  if (values.at != null && !(Number.isSafeInteger(values.at) && (values.at as number) > 0)) return false
+  return values.status == null || states.includes(values.status as string)
+}

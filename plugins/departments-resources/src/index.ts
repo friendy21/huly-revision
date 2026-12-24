@@ -7,6 +7,7 @@ import Dashboard from './components/Dashboard.svelte'
 import Directory from './components/Directory.svelte'
 import Orders from './components/Orders.svelte'
 import OrderFlowSettings from './components/OrderFlowSettings.svelte'
+import TvScreen from './components/TvScreen.svelte'
 import ActivityLog from './components/ActivityLog.svelte'
 import Workload from './components/Workload.svelte'
 import TrackingSettingsPage from './components/TrackingSettingsPage.svelte'
@@ -27,6 +28,6 @@ async function orderTitle (client: Client, ref: Ref<Doc>, doc?: Doc): Promise<st
 }
 
 export default async (): Promise<Resources> => ({
-  component: { Dashboard, CustomerActions, CustomerReplyQueue, WhatsAppCalls, Directory, Orders, OrderFlowSettings, ActivityLog, Workload, TrackingSettingsPage, TodayActivity, OrderPanel, TodayTasks, TaskBadge, OrderBoard, OrderTimeline, OrderRules },
+  component: { Dashboard, CustomerActions, CustomerReplyQueue, WhatsAppCalls, Directory, Orders, OrderFlowSettings, TvScreen, ActivityLog, Workload, TrackingSettingsPage, TodayActivity, OrderPanel, TodayTasks, TaskBadge, OrderBoard, OrderTimeline, OrderRules },
   function: { OrderTitle: orderTitle }
 })

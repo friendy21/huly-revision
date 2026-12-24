@@ -32,6 +32,8 @@ import departments, {
   type DashboardLayout,
   type CustomerWork,
   type OrderFlow,
+  type TvCard,
+  type TvSettings,
   type OrderRule,
   type RuleRun
 } from '@hcengineering/departments'
@@ -80,6 +82,27 @@ export class TDepartmentAccess extends TDepartment implements DepartmentAccess {
 
 // Icons of other plugins, by id, so this model does not depend on their packages.
 const icon = (id: string): any => id as any
+
+@Model(departments.class.TvSettings, core.class.Doc, DOMAIN_ORDERS)
+export class TTvSettings extends TDoc implements TvSettings {
+  @Hidden() welcome?: string
+  @Hidden() subtitle?: string
+  @Hidden() sideTitle?: string
+  @Hidden() images?: string[]
+  @Hidden() language?: TvSettings['language']
+  @Hidden() key?: string
+}
+
+@Model(departments.class.TvCard, core.class.Doc, DOMAIN_ORDERS)
+export class TTvCard extends TDoc implements TvCard {
+  @Hidden() kind!: TvCard['kind']
+  @Hidden() title!: string
+  @Hidden() text?: string
+  @Hidden() person?: string
+  @Hidden() plate?: string
+  @Hidden() at?: number
+  @Hidden() status?: TvCard['status']
+}
 
 @Model(departments.class.OrderFlow, core.class.Doc, DOMAIN_ORDERS)
 export class TOrderFlow extends TDoc implements OrderFlow {
@@ -220,7 +243,7 @@ export class TCustomerWork extends TDoc implements CustomerWork {
   @Hidden() labels?: string[]
 }
 export function createModel (builder: Builder): void {
-  builder.createModel(TProblem, TCustomerWork, TDashboardLayout, TDepartmentAccess, TDepartmentAutoMembers, TOrderFlow, TOrder, TOrderAction, TOrderRule, TRuleRun, TAuditEvent, TTrackingSettings, TModuleSettings, TModuleGrant)
+  builder.createModel(TProblem, TCustomerWork, TDashboardLayout, TDepartmentAccess, TDepartmentAutoMembers, TOrderFlow, TTvSettings, TTvCard, TOrder, TOrderAction, TOrderRule, TRuleRun, TAuditEvent, TTrackingSettings, TModuleSettings, TModuleGrant)
   builder.mixin(departments.class.Problem, core.class.Class, core.mixin.IndexConfiguration, {
     indexes: [],
     searchDisabled: true
@@ -279,6 +302,7 @@ export function createModel (builder: Builder): void {
         { id: 'board', label: departments.string.OrderBoard, icon: icon('view:icon:Table'), component: departments.component.OrderBoard },
         { id: 'timeline', label: departments.string.OrderTimeline, icon: icon('calendar:icon:Calendar'), component: departments.component.OrderTimeline },
         { id: 'flow', label: departments.string.OrderFlow, icon: icon('view:icon:Tree'), component: departments.component.OrderFlowSettings },
+        { id: 'tv', label: departments.string.TvScreen, icon: icon('view:icon:Table'), component: departments.component.TvScreen },
         { id: 'rules', label: departments.string.OrderRules, icon: icon('setting:icon:Setting'), component: departments.component.OrderRules }
       ],
       spaces: []

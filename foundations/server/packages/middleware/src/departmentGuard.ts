@@ -70,6 +70,7 @@ import {
 } from './departmentPolicy'
 import { ruleDepartments, validRule, type RuleLike } from './ruleShape'
 import { isPresetFlow, validFlowName, canChangeFlow, canCreateOrder, canEditOrder, canOrderAction, orderPaymentBlocksAction, type OrderLike, type RoleOf } from './orderPolicy'
+import { tvSettingsId, validTvCard, validTvSettings } from './tvPolicy'
 import { isOwner, isSystem } from './utils'
 import { problemClass, problemDomain, problemsRequest } from './problems'
 import { auditEventClass, materialClass, materialRemovalPermissions } from './materialRemoval'
@@ -100,6 +101,8 @@ export const departmentAccessMixin = 'departments:mixin:DepartmentAccess' as Ref
 export const orderClass = 'departments:class:Order' as Ref<Class<Doc>>
 export const orderActionClass = 'departments:class:OrderAction' as Ref<Class<Doc>>
 export const orderFlowClass = 'departments:class:OrderFlow' as Ref<Class<Doc>>
+export const tvSettingsClass = 'departments:class:TvSettings' as Ref<Class<Doc>>
+export const tvCardClass = 'departments:class:TvCard' as Ref<Class<Doc>>
 export const orderRuleClass = 'departments:class:OrderRule' as Ref<Class<Doc>>
 export const ruleRunClass = 'departments:class:RuleRun' as Ref<Class<Doc>>
 export const trackingSettingsClass = 'departments:class:TrackingSettings' as Ref<Class<Doc>>
@@ -278,7 +281,7 @@ export class DepartmentGuardMiddleware extends BaseMiddleware implements Middlew
   }
 
   private protectedModule (_class: Ref<Class<Doc>>): string | undefined {
-    if ([orderClass, orderActionClass, orderFlowClass, orderRuleClass, ruleRunClass].includes(_class)) return 'orders'
+    if ([orderClass, orderActionClass, orderFlowClass, orderRuleClass, ruleRunClass, tvSettingsClass, tvCardClass].includes(_class)) return 'orders'
     if ([auditEventClass, trackingSettingsClass].includes(_class)) return 'tracking'
     if (_class === 'whatsapp:class:Message') return 'whatsapp'
     const alias = _class.split(':')[0]
@@ -1238,6 +1241,10 @@ export class DepartmentGuardMiddleware extends BaseMiddleware implements Middlew
       await this.checkAudit(ctx, cud)
       return
     }
+    if (cud.objectClass === tvSettingsClass || cud.objectClass === tvCardClass) {
+      this.checkTv(ctx, cud)
+      return
+    }
     if (cud.objectClass === orderClass || cud.objectClass === orderActionClass || cud.objectClass === orderFlowClass) {
       await this.checkOrders(ctx, cud)
       return
@@ -1457,6 +1464,23 @@ export class DepartmentGuardMiddleware extends BaseMiddleware implements Middlew
       | undefined
     if (event === undefined || event.actor !== actor || event.kind === 'delete') forbidden()
     if (ops.count !== undefined && ops.count !== event.count + 1) forbidden()
+  }
+
+  /** The TV screen: super admins and department admins edit it; only super admins control the link. */
+  private checkTv (ctx: MeasureContext<SessionData>, tx: TxCUD<Doc>): void {
+    const account = ctx.contextData.account
+    const owner = isOwner(account, ctx)
+    if (!owner && !this.departments.some((d) => !d.archived && d.members.admin.includes(account.uuid))) forbidden()
+    const settings = tx.objectClass === tvSettingsClass
+    const valid = (values: unknown, create: boolean): boolean => settings
+      ? validTvSettings(values as Record<string, unknown>, owner) : validTvCard(values as Record<string, unknown>, create)
+    if (settings && tx.objectId !== tvSettingsId) forbidden()
+    if (tx._class === core.class.TxCreateDoc) {
+      if (tx.objectSpace !== core.space.Workspace || !valid((tx as TxCreateDoc<Doc>).attributes, true)) forbidden()
+      return
+    }
+    if (tx._class === core.class.TxRemoveDoc && !settings) return
+    if (tx._class !== core.class.TxUpdateDoc || !valid((tx as TxUpdateDoc<Doc>).operations, false)) forbidden()
   }
 
   /** Orders move only through checked OrderAction records; the system applies them. */

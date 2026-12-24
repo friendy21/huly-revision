@@ -31,6 +31,7 @@ import sharp, { type Sharp } from 'sharp'
 import { canDownloadApplicationAttachment } from '@hcengineering/server-client'
 import { getClient as getAccountClient } from '@hcengineering/account-client'
 import { preConditions } from './utils'
+import { registerTv } from './tv'
 import { createWorkspaceCache } from './workspaceCache'
 import { downloadProblemFile, encryptProblemFile, problemFileOverhead, problemFilePrefix, problemFileType } from './problemFiles'
 
@@ -411,6 +412,9 @@ export function start (
   const myStream = new MyStream()
 
   app.use(morgan('short', { stream: myStream }))
+
+  // Auraplex: the TV screen, a read-only page without sign-in.
+  registerTv(app, config.accountsUrlInternal ?? config.accountsUrl, undefined, (err) => { ctx.error('tv-screen', { message: err?.message }) })
 
   // eslint-disable-next-line @typescript-eslint/no-misused-promises
   app.get('/config.json', async (req, res) => {

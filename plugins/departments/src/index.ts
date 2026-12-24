@@ -5,6 +5,7 @@ import type { CompanyModuleDefaults, AccountUuid, Class, Client, Doc, Mixin, Mod
 import type { Department } from '@hcengineering/hr'
 import type { OrderRule, RuleRun } from './rules'
 import type { Problem } from './problems'
+import type { TvCard, TvSettings } from './tv'
 import { plugin, type IntlString, type Plugin, type Resource } from '@hcengineering/platform'
 import type { AnyComponent } from '@hcengineering/ui'
 
@@ -14,6 +15,7 @@ export * from './tasks'
 export * from './board'
 export * from './rules'
 export * from './problems'
+export * from './tv'
 
 export type DepartmentPermission = 'create' | 'update' | 'delete' | 'comment' | 'invite' | 'manageMembers'
 export interface DepartmentAccess extends Department {
@@ -237,6 +239,8 @@ export default plugin(departmentsId, {
     ModuleGrant: '' as Ref<Class<ModuleGrant>>,
     Order: '' as Ref<Class<Order>>,
     OrderFlow: '' as Ref<Class<OrderFlow>>,
+    TvSettings: '' as Ref<Class<TvSettings>>,
+    TvCard: '' as Ref<Class<TvCard>>,
     OrderAction: '' as Ref<Class<OrderAction>>,
     Problem: '' as Ref<Class<Problem>>,
     AuditEvent: '' as Ref<Class<AuditEvent>>,
@@ -244,7 +248,7 @@ export default plugin(departmentsId, {
     OrderRule: '' as Ref<Class<OrderRule>>,
     RuleRun: '' as Ref<Class<RuleRun>>
   },
-  ids: { ModuleSettings: '' as Ref<ModuleSettings>, OrderFlow: '' as Ref<OrderFlow>, TrackingSettings: '' as Ref<TrackingSettings> },
+  ids: { ModuleSettings: '' as Ref<ModuleSettings>, OrderFlow: '' as Ref<OrderFlow>, TvSettings: '' as Ref<TvSettings>, TrackingSettings: '' as Ref<TrackingSettings> },
   app: { Dashboard: '' as Ref<Doc>, Departments: '' as Ref<Doc>, Orders: '' as Ref<Doc>, Tracking: '' as Ref<Doc>, TodayTasks: '' as Ref<Doc> },
   component: {
     CustomerActions: '' as AnyComponent,
@@ -254,6 +258,7 @@ export default plugin(departmentsId, {
     Directory: '' as AnyComponent,
     Orders: '' as AnyComponent,
     OrderFlowSettings: '' as AnyComponent,
+    TvScreen: '' as AnyComponent,
     ActivityLog: '' as AnyComponent,
     Workload: '' as AnyComponent,
     TrackingSettingsPage: '' as AnyComponent,
@@ -666,6 +671,7 @@ export default plugin(departmentsId, {
     FlowArrange: '' as IntlString,
     StepFinished: '' as IntlString,
     OrderFlow: '' as IntlString,
+    TvScreen: '' as IntlString,
     Order: '' as IntlString,
     OrderNumber: '' as IntlString,
     OrderTitle: '' as IntlString,
