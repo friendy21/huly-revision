@@ -6,6 +6,13 @@
     "IncorrectValue": "不正确的值 {field}"
   },
   "string": {
+    "JoinWaiting": "已提交申请，等管理员通过",
+    "JoinDenied": "申请没有通过，请联系公司管理员",
+    "JoinRetry": "重新申请",
+    "JoinOffline": "连接失败，正在重试",
+    "JoinLogout": "退出登录",
+    "JoinChecking": "正在检查申请状态…",
+    "JoinUnconfirmed": "请先验证邮箱或联系公司管理员。",
     "ChangePassword": "更改密码",
     "CurrentPassword": "当前密码",
     "NewPassword": "新密码",

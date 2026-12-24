@@ -6,6 +6,13 @@
         "IncorrectValue": "잘못된 값: {field}"
     },
     "string": {
+    "JoinWaiting": "Request submitted. Waiting for administrator approval.",
+    "JoinDenied": "Your request was declined. Please contact your company administrator.",
+    "JoinRetry": "Apply again",
+    "JoinOffline": "Connection failed. Retrying…",
+    "JoinLogout": "Sign out",
+    "JoinChecking": "Checking your request…",
+    "JoinUnconfirmed": "Verify your email or contact your company administrator.",
         "ChangePassword": "비밀번호 변경",
         "SetPassword": "비밀번호 설정",
         "SSOPasswordDescription": "이 계정은 외부 로그인을 사용합니다. 이메일 인증으로 비밀번호를 설정하세요.",

@@ -6,6 +6,13 @@
     "IncorrectValue": "Incorrect value {field}"
   },
   "string": {
+    "JoinWaiting": "Request submitted. Waiting for administrator approval.",
+    "JoinDenied": "Your request was declined. Please contact your company administrator.",
+    "JoinRetry": "Apply again",
+    "JoinOffline": "Connection failed. Retrying…",
+    "JoinLogout": "Sign out",
+    "JoinChecking": "Checking your request…",
+    "JoinUnconfirmed": "Verify your email or contact your company administrator.",
     "ChangePassword": "Change password",
     "SetPassword": "Set a password",
     "SSOPasswordDescription": "Your account uses external login. Set up a password via email confirmation.",
