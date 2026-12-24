@@ -1,6 +1,20 @@
 /**
  * This configuration file manages Rush's build cache feature.
  * More documentation is available on the Rush website: https://rushjs.io
+ *
+ * ──────────────────────────────────────────────────────────────────────────
+ * AURAPLEX NOTE (Phase 3 — 2026-12-19)
+ *
+ * Local build cache is ON. To get CI-wide cache hits across runners you must
+ * flip cacheProvider to one of "amazon-s3" / "azure-blob-storage" / "http"
+ * and fill in the matching block below. See docs/UPGRADE_NOTES.md.
+ *
+ * Minimum required for a shared cache:
+ *   - CI service account with WRITE access to the bucket/container.
+ *   - Dev machines get READ-only by default (don't set isCacheWriteAllowed
+ *     in local .env — only CI should write).
+ *   - Expose credentials via RUSH_BUILD_CACHE_CREDENTIAL env var in CI.
+ * ──────────────────────────────────────────────────────────────────────────
  */
 {
   "$schema": "https://developer.microsoft.com/json-schemas/rush/v5/build-cache.schema.json",
@@ -15,7 +29,8 @@
   /**
    * (Required) Choose where project build outputs will be cached.
    *
-   * Possible values: "local-only", "azure-blob-storage", "amazon-s3"
+   * Possible values: "local-only", "azure-blob-storage", "amazon-s3", "http"
+   * Switch to a shared backend for CI (see header note above).
    */
   "cacheProvider": "local-only",
 

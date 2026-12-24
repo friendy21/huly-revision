@@ -581,6 +581,20 @@ services:
       - LOCAL_STT_LANGUAGE
       - LOCAL_STT_API_KEY
     restart: unless-stopped
+  geoipupdate:
+    # Populates the shared geoip volume with GeoLite2-{City,Country}.mmdb.
+    # Requires MAXMIND_ACCOUNT_ID and MAXMIND_LICENSE_KEY in the environment
+    # (free at https://www.maxmind.com/en/geolite2/signup). If unset, the
+    # analytics service still boots and just disables IP geolocation.
+    image: ghcr.io/maxmind/geoipupdate:latest
+    environment:
+      - GEOIPUPDATE_ACCOUNT_ID=${MAXMIND_ACCOUNT_ID:-}
+      - GEOIPUPDATE_LICENSE_KEY=${MAXMIND_LICENSE_KEY:-}
+      - GEOIPUPDATE_EDITION_IDS=GeoLite2-City GeoLite2-Country
+      - GEOIPUPDATE_FREQUENCY=168  # hours; 0 = run once and exit
+    volumes:
+      - geoip:/usr/share/GeoIP
+    restart: unless-stopped
   analytics:
     image: hardcoreeng/analytics-collector
     extra_hosts:
@@ -588,6 +602,11 @@ services:
     restart: unless-stopped
     ports:
       - 127.0.0.1:4017:4017
+    volumes:
+      - geoip:/usr/src/geodb:ro
+    depends_on:
+      geoipupdate:
+        condition: service_started
     environment:
       - SECRET=secret
       - PORT=4017
@@ -869,3 +888,4 @@ volumes:
   cockroach_db:
   redpanda:
   telemetry:
+  geoip:

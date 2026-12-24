@@ -14,11 +14,42 @@
 //
 
 import addrs from 'email-addresses'
-import Jimp from 'jimp'
+import sharp from 'sharp'
 import parsePhoneNumber from 'libphonenumber-js'
 import { parseSkillsRaw } from './skills'
 import { type ReconiDocument, type RekoniModel } from './types'
 import { getLineItems, handleSkills } from './utils'
+
+// Replaces Jimp.diff — fraction of pixels whose RGB Manhattan distance exceeds
+// `pixelThreshold`. Images are resized to the smaller of the two before compare.
+// phin (jimp transitive, GHSA-x565-32qp-m3vf) is why jimp was dropped.
+async function imageDiffPercent (a: Buffer, b: Buffer, pixelThreshold = 25): Promise<number> {
+  const [ma, mb] = await Promise.all([sharp(a).metadata(), sharp(b).metadata()])
+  const aw = ma.width ?? 0
+  const ah = ma.height ?? 0
+  const bw = mb.width ?? 0
+  const bh = mb.height ?? 0
+  if (aw === 0 || ah === 0 || bw === 0 || bh === 0) return 1
+
+  const w = aw * ah <= bw * bh ? aw : bw
+  const h = aw * ah <= bw * bh ? ah : bh
+
+  const [ra, rb] = await Promise.all([
+    sharp(a).resize(w, h, { fit: 'fill' }).removeAlpha().raw().toBuffer(),
+    sharp(b).resize(w, h, { fit: 'fill' }).removeAlpha().raw().toBuffer()
+  ])
+  const pixels = w * h
+  const channels = ra.length / pixels
+  let diff = 0
+  for (let i = 0; i < pixels; i++) {
+    const off = i * channels
+    const d = Math.abs(ra[off] - rb[off]) +
+              Math.abs(ra[off + 1] - rb[off + 1]) +
+              Math.abs(ra[off + 2] - rb[off + 2])
+    if (d > pixelThreshold * 3) diff++
+  }
+  return diff / pixels
+}
 
 export async function isHeadHunter (model: RekoniModel): Promise<boolean> {
   const hh1 =
@@ -26,17 +57,16 @@ export async function isHeadHunter (model: RekoniModel): Promise<boolean> {
   const hh2 =
     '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'
 
-  const hhLogo1 = await Jimp.read(Buffer.from(hh1, 'base64'))
-  const hhLogo2 = await Jimp.read(Buffer.from(hh2, 'base64'))
+  const hhLogo1 = Buffer.from(hh1, 'base64')
+  const hhLogo2 = Buffer.from(hh2, 'base64')
 
   for (const imgData of model.images) {
     if (imgData.width < 15 || imgData.height < 15) {
       continue
     }
-    const img = await Jimp.read(imgData.pngBuffer)
-    const d1 = Jimp.diff(hhLogo1, img)
-    const d2 = Jimp.diff(hhLogo2, img)
-    if (d1.percent < 0.01 || d2.percent < 0.01) {
+    const d1 = await imageDiffPercent(hhLogo1, imgData.pngBuffer)
+    const d2 = await imageDiffPercent(hhLogo2, imgData.pngBuffer)
+    if (d1 < 0.01 || d2 < 0.01) {
       imgData.potentialAvatar = false
       return true
     }

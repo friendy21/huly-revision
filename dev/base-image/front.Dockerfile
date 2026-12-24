@@ -1,13 +1,5 @@
-FROM node:22
+# Phase D (2026-12-19): pin BASE_VERSION, drop apt cache, bump sharp.
+ARG BASE_VERSION=latest
+FROM hardcoreeng/base:${BASE_VERSION}
 
-RUN apt-get update
-RUN apt-get install libjemalloc2 dumb-init
-RUN apt-get clean
-
-ENV LD_PRELOAD=libjemalloc.so.2
-ENV MALLOC_CONF=dirty_decay_ms:1000,narenas:2,background_thread:true
-
-WORKDIR /app
-ENV NODE_ENV=production
-RUN npm install --ignore-scripts=false --verbose bufferutil sharp@v0.34.3 utf-8-validate snappy --unsafe-perm
-
+RUN npm install --ignore-scripts=false --verbose bufferutil sharp@v0.35.0 utf-8-validate snappy --unsafe-perm

@@ -308,6 +308,13 @@ async function validateTSC(st) {
     mkdirSync(buildDir, { recursive: true })
   }
 
+  // Opt-in native validator (TypeScript 7 / tsgo). Keeps the default
+  // tsc path intact; set USE_TSGO=1 to exercise the Go rewrite. See
+  // docs/UPGRADE_NOTES.md for the migration plan.
+  if (process.env.USE_TSGO === '1') {
+    return validateTsgo(buildDir, typesDir)
+  }
+
   const stdoutFilePath = `${buildDir}/validate.log`
   const stderrFilePath = `${buildDir}/validate-err.log`
 
@@ -383,4 +390,40 @@ async function validateTSC(st) {
   if (exitCode !== 0) {
     process.exit(exitCode)
   }
+}
+
+async function validateTsgo(buildDir, typesDir) {
+  const configPath = join(process.cwd(), 'tsconfig.json')
+  if (!existsSync(configPath)) {
+    console.error('Could not find tsconfig.json')
+    process.exit(1)
+  }
+
+  const args = [
+    '--project', configPath,
+    '--emitDeclarationOnly',
+    '--incremental',
+    '--tsBuildInfoFile', join(buildDir, 'tsBuildInfoFile.info')
+  ]
+  if (existsSync(typesDir)) {
+    // tsgo picks up typeRoots from tsconfig; nothing to inject at the CLI.
+  }
+
+  // Resolve the tsgo binary without relying on PATH ordering.
+  let tsgoBin = 'tsgo'
+  try {
+    const pkgPath = require.resolve('@typescript/native-preview/package.json')
+    const pkg = JSON.parse(readFileSync(pkgPath, 'utf-8'))
+    const binRel = typeof pkg.bin === 'string' ? pkg.bin : (pkg.bin && pkg.bin.tsgo)
+    if (binRel) tsgoBin = join(dirname(pkgPath), binRel)
+  } catch (_) { /* fall back to PATH */ }
+
+  await new Promise((resolve, reject) => {
+    const proc = spawn(process.execPath, [tsgoBin, ...args], { stdio: 'inherit' })
+    proc.on('close', (code) => code === 0 ? resolve() : reject(new Error(`tsgo exited ${code}`)))
+    proc.on('error', reject)
+  }).catch((err) => {
+    console.error(err.message)
+    process.exit(1)
+  })
 }

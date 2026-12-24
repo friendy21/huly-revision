@@ -199,6 +199,150 @@
    * PNPM documentation: https://pnpm.io/package_json#pnpmoverrides
    */
   "globalOverrides": {
+    // ╔══════════════════════════════════════════════════════════════════════╗
+    // ║ Exhaustive CVE overrides — regenerated 2026-12-20 from pnpm audit    ║
+    // ║ See docs/SECURITY_AUDIT_2026-12-19.md for projection.                ║
+    // ║ Format: "<pkg>@<TARGET": "^TARGET" where TARGET = highest patched    ║
+    // ║ version across all current advisories for that package.             ║
+    // ║ Direct-declared packages that would require a MAJOR migration are   ║
+    // ║ left out of Tier 1 and listed under Tier 2 (commented) so the file  ║
+    // ║ records the gap. Re-run pnpm audit after `rush update --full`.      ║
+    // ╚══════════════════════════════════════════════════════════════════════╝
+
+    // ── Tier 1: safe bumps (same major as direct, or transitive-only) ──
+    "fast-xml-parser@<5.12.1": "^5.12.1", // critical · 15 advisories
+    "protobufjs@<7.6.6": "^7.6.6", // critical · 14 advisories (7.x line)
+    "protobufjs@>=8.0.0 <8.8.1": "^8.8.1", // high/mod · 13 advisories (8.x line — see docs/SECURITY_AUDIT)
+    "jspdf@<4.2.1": "^4.2.1", // critical · 12 advisories
+    "handlebars@<4.7.10": "^4.7.10", // critical · 11 advisories
+    "websocket-driver@<0.8.3": "^0.8.3", // critical · 10 advisories
+    "basic-ftp@<6.2.4": "^6.2.4", // critical · 7 advisories
+    "cross-spawn@<7.1.1": "^7.1.1", // critical · 6 advisories
+    "mongodb@<7.9.0": "^7.9.0", // critical · 3 advisories
+    "shell-quote@<1.9.0": "^1.9.0", // critical · 2 advisories
+    "proxy-addr@<2.0.8": "^2.0.8", // critical · 1 advisory
+    "undici@<7.30.1": "^7.30.1", // high · 32 advisories
+    "node-forge@<1.4.4": "^1.4.4", // high · 29 advisories
+    "dompurify@<3.5.0": "^3.5.0", // high · 24 advisories
+    "@xmldom/xmldom@<0.8.15": "^0.8.15", // high · 15 advisories
+    "brace-expansion@<2.1.7": "^2.1.7", // high · 14 advisories
+    "minimatch@<11.0.8": "^11.0.8", // high · 14 advisories
+    "fast-uri@<3.1.9": "^3.1.9", // high · 12 advisories
+    "js-yaml@<4.3.2": "^4.3.2", // high · 10 advisories
+    "ip-address@<10.7.4": "^10.7.4", // high · 6 advisories
+    "markdown-it@<14.3.3": "^14.3.3", // high · 6 advisories
+    "ws@<8.23.0": "^8.23.0", // high · 5 advisories
+    "@grpc/grpc-js@<1.14.5": "^1.14.5", // high · 4 advisories
+    "launch-editor@<2.14.2": "^2.14.2", // high · 4 advisories
+    "picomatch@<4.0.4": "^4.0.4", // high · 4 advisories
+    "postcss@<8.5.23": "^8.5.23", // high · 4 advisories
+    "svgo@<2.8.4": "^2.8.4", // high · 4 advisories
+    "glob@<14.0.6": "^14.0.6", // high · 3 advisories
+    "http-proxy-middleware@<2.0.12": "^2.0.12", // high · 3 advisories
+    "immutable@<5.1.8": "^5.1.8", // high · 3 advisories
+    "multiparty@<4.3.0": "^4.3.0", // high · 3 advisories
+    "nanoid@<3.3.18": "^3.3.18", // high · 3 advisories
+    "serialize-javascript@<7.1.3": "^7.1.3", // high · 3 advisories
+    "sharp@<0.35.5": "^0.35.5", // high · 3 advisories
+    "body-parser@<1.20.9": "^1.20.9", // high · 2 advisories
+    "browserslist@<4.28.7": "^4.28.7", // high · 2 advisories
+    "decode-uri-component@<0.5.1": "^0.5.1", // high · 2 advisories
+    "flatted@<3.4.2": "^3.4.2", // high · 2 advisories
+    "form-data@<4.0.6": "^4.0.6", // high · 2 advisories
+    "image-size@<2.0.3": "^2.0.3", // high · 2 advisories
+    "jws@<3.2.3": "^3.2.3", // high · 2 advisories
+    "linkify-it@<5.0.2": "^5.0.2", // high · 2 advisories
+    "lodash@<4.18.1": "^4.18.1", // high · 2 advisories
+    "lodash-es@<4.18.1": "^4.18.1", // high · 2 advisories
+    "@isaacs/brace-expansion@<5.0.1": "^5.0.1", // high · 1 advisory
+    "@opentelemetry/auto-instrumentations-node@<0.75.0": "^0.75.0", // high · 1 advisory
+    "@opentelemetry/exporter-prometheus@<0.217.0": "^0.217.0", // high · 1 advisory
+    "@opentelemetry/propagator-jaeger@<2.12.1": "^2.12.1", // high · 1 advisory
+    "@opentelemetry/sdk-node@<0.217.0": "^0.217.0", // high · 1 advisory
+    "app-builder-lib@<26.15.0": "^26.15.0", // high · 1 advisory
+    "builder-util-runtime@<9.7.0": "^9.7.0", // high · 1 advisory
+    "compression@<1.8.2": "^1.8.2", // high · 1 advisory
+    "koa@<2.16.4": "^2.16.4", // high · 1 advisory
+    "nth-check@<2.0.1": "^2.0.1", // high · 1 advisory
+    "path-to-regexp@<0.1.13": "^0.1.13", // high · 1 advisory
+    "prosemirror-view@<1.42.3": "^1.42.3", // high · 1 advisory
+    "source-map-js@<1.2.2": "^1.2.2", // high · 1 advisory
+    "tmp@<0.2.6": "^0.2.6", // high · 1 advisory
+    "underscore@<1.13.8": "^1.13.8", // high · 1 advisory
+    "webpack-dev-middleware@<7.4.6": "^7.4.6", // high · 1 advisory
+    "zod@<4.6.6": "^4.6.6", // high · 1 advisory
+    "mermaid@<11.16.1": "^11.16.1", // moderate · 9 advisories
+    "qs@<6.16.1": "^6.16.1", // moderate · 5 advisories
+    "sanitize-html@<2.18.0": "^2.18.0", // moderate · 5 advisories
+    "postcss-selector-parser@<7.1.6": "^7.1.6", // moderate · 4 advisories
+    "css-what@<8.1.0": "^8.1.0", // moderate · 3 advisories
+    "morgan@<1.12.1": "^1.12.1", // moderate · 3 advisories
+    "semver@<7.8.6": "^7.8.6", // moderate · 3 advisories
+    "stream-json@<3.6.0": "^3.6.0", // moderate · 3 advisories
+    "ajv@<8.18.0": "^8.18.0", // moderate · 2 advisories
+    "yaml@<2.8.3": "^2.8.3", // moderate · 2 advisories
+    "@opentelemetry/core@<2.8.0": "^2.8.0", // moderate · 1 advisory
+    "@opentelemetry/instrumentation-cassandra-driver@<0.66.0": "^0.66.0", // moderate · 1 advisory
+    "@opentelemetry/instrumentation-http@<0.222.0": "^0.222.0", // moderate · 1 advisory (new since projection)
+    "@opentelemetry/instrumentation-knex@<0.65.0": "^0.65.0", // moderate · 1 advisory
+    "@opentelemetry/instrumentation-mongoose@<0.67.0": "^0.67.0", // moderate · 1 advisory
+    "@opentelemetry/instrumentation-mysql@<0.67.0": "^0.67.0", // moderate · 1 advisory
+    "@opentelemetry/instrumentation-mysql2@<0.67.0": "^0.67.0", // moderate · 1 advisory
+    "@opentelemetry/instrumentation-oracledb@<0.46.0": "^0.46.0", // moderate · 1 advisory
+    "@opentelemetry/instrumentation-pg@<0.73.0": "^0.73.0", // moderate · 1 advisory
+    "@opentelemetry/instrumentation-tedious@<0.40.0": "^0.40.0", // moderate · 1 advisory
+    "@protobufjs/utf8@<1.1.1": "^1.1.1", // moderate · 1 advisory
+    "@tiptap/core@<2.27.3": "^2.27.3", // moderate · 1 advisory
+    "baseline-browser-mapping@<2.11.0": "^2.11.0", // moderate · 1 advisory
+    "bn.js@<4.12.3": "^4.12.3", // moderate · 1 advisory
+    "fast-copy@<3.1.0": "^3.1.0", // moderate · 1 advisory
+    "file-type@<21.3.1": "^21.3.1", // moderate · 1 advisory
+    "follow-redirects@<1.16.0": "^1.16.0", // moderate · 1 advisory
+    "jszip@<3.8.0": "^3.8.0", // moderate · 1 advisory
+    "moment@<2.31.0": "^2.31.0", // moderate · 1 advisory
+    "terser@<5.51.3": "^5.51.3", // moderate · 1 advisory
+    "ua-parser-js@<2.0.10": "^2.0.10", // moderate · 1 advisory
+    "yargs-parser@<13.1.2": "^13.1.2", // moderate · 1 advisory
+    "webpack@<5.104.1": "^5.104.1", // low · 2 advisories
+    "@babel/core@<7.29.6": "^7.29.6", // low · 1 advisory
+    "@tootallnate/once@<2.0.1": "^2.0.1", // low · 1 advisory
+    "katex@<0.18.2": "^0.18.2", // low · 1 advisory
+    "nodemailer": "^10.6.0", // Phase-C-nodemailer: force ALL nodemailer to 10.x (dual CJS/ESM, Node 20+); closes 12 adv (2026-12-20)
+    "tar": "^8.1.10", // Phase-C-tar: force ALL tar to 8.x (dual CJS/ESM); direct tar dep was unused in pod-export; closes 22 adv (2026-12-20)
+    "@faker-js/faker": "^10.6.0", // Phase-C-trio: force all faker to 10.x (dev-only, Node 24 handles require(esm) of ESM-only faker 10); closes 1H adv (2026-12-21)
+    "uuid": "^11.1.1", // Phase-C-trio: force all uuid to 11.x (GHSA-w5hq-g745-h8pq; direct pins stay at ^8.3.2 — override resolves to 11.x); v4/validate APIs unchanged; closes 1M adv (2026-12-21)
+    "csv-parse": "^7.0.2", // Phase-C-trio: defensive override after removing dead ^5.1.0 pin from dev/tool (no source imports); closes 1M adv (2026-12-21)
+    "webpack-dev-server": "^5.2.6", // Phase-C-wds: force all WDS to 5.x; dev/prod webpack.config.js proxy rewritten to v5 array format; dead ^4.11.1 pin removed from desktop; closes 6 adv (2026-12-21)
+    "svelte": "^5.55.7", // Phase-C-svelte: force all svelte to 5.x; v5 compiler runs v4 components in automatic legacy mode; types retain ComponentType/SvelteComponent; only code change: packages/ui/src/index.ts new Root() → createClassComponent() from svelte/legacy; closes 6 adv (2026-12-21)
+    "svelte-preprocess": "^6.0.6", // Phase-C-svelte: v6 adds svelte 5 peer support
+    "svelte-check": "^4.8.1", // Phase-C-svelte: v4 supports svelte 5
+    "pdfjs-dist": "^4.10.38", // Phase-C-pdfjs: services/rekoni direct 2.12.313 → ^4.10.38; ESM-only but loaded via Node 22.12+ require(esm); closes 1H adv (2026-12-21)
+    // Phase-C-phin: services/rekoni swapped jimp → sharp (already a direct dep); headhunter.ts
+    //  logo-detection Jimp.diff replaced with a raw-pixel diff via sharp; dropped jimp dep removes
+    //  phin transitive and closes 1M adv (GHSA-x565-32qp-m3vf) (2026-12-21)
+    "diff@<5.2.2": "^5.2.2", // within 5.x (direct ^5.1.0); closes 1 low
+
+    // ── Tier 2: known gaps requiring MAJOR migration (NOT overridden) ──
+    //   Forcing these via override would break the direct consumer.
+    //   Each line names the current direct-major and the target major that
+    //   contains the fix. To close, bump the direct dep AND migrate consumers.
+    // (tar: moved to Tier 1 global override 2026-12-20; direct dep in pod-export was unused)
+    // (nodemailer: moved to Tier 1 global override 2026-12-20; direct bumped to ^10.6.0; only break was Node 20+ which .nvmrc already requires)
+    // (@faker-js/faker: moved to Tier 1 global override 2026-12-21; direct bumped ^8.4.1 → ^10.6.0 in 4 dev projects; Node 24 require(esm) handles ESM-only v10)
+    // (uuid: moved to Tier 1 global override 2026-12-21; direct pins stay at ^8.3.2 across 20+ consumers — override forces resolution to 11.x; source uses only v4/validate which are unchanged)
+    // (csv-parse: moved to Tier 1 global override 2026-12-21; direct ~5.1.0 pin removed from dev/tool — unused dead code, like tar)
+    // (webpack-dev-server: moved to Tier 1 global override 2026-12-21; dev/prod + templates/package bumped ^4.11.1 → ^5.2.6, dead pin removed from desktop, dev/prod proxy rewritten to v5 array format with logLevel dropped)
+    // (svelte: moved to Tier 1 global override 2026-12-21; 90+ direct pins stay at ^4.2.20 — override resolves to 5.55.7; v5 compiler runs v4 components in automatic legacy mode; see docs/migrations/svelte-4-to-5.md)
+    // (pdfjs-dist: moved to Tier 1 global override 2026-12-21; services/rekoni direct 2.12.313 → ^4.10.38; ESM-only via Node 22.12+ require(esm); see docs/migrations/pdfjs-dist-rekoni.md)
+    "electron@<42.11.18": "^42.11.18",     // Phase-C-electron: direct ^38.8.6 → 42.x (2026-12-20)
+    // "diff@<8.0.3": "^8.0.3",               // low · 4 adv — direct ^5.1.0 → 8.x
+
+    // ── Tier 3: NO FIX PUBLISHED (requires removal / replacement) ──
+    //   extract-zip           — high · 2 adv  (ships with electron-builder)
+    //   connect-multiparty    — high · 1 adv  (services/rekoni: swap for multer)
+    //   lodash.pick           — high · 1 adv  (transitive; orphaned)
+    // (phin: closed 2026-12-21 via Phase-C-phin — see note above; jimp swapped for sharp in rekoni)
+
     // DEV: Uncomment the lines below to use local huly.core, huly.server, and huly.utils packages
     // Then "rush update --full" to update the dependencies.
     // NOTE:  It's configured to work if huly.core, huly.server, and huly.utils are placed adjacent to the platform. If you have them in a different location, you need to change the paths below.
@@ -317,9 +461,27 @@
    *
    * PNPM documentation: https://pnpm.io/package_json#pnpmneverbuiltdependencies
    */
-  "globalNeverBuiltDependencies": [
-    // "fsevents"
-  ],
+  /**
+   * The `globalAllowBuilds` setting (pnpm 12+) explicitly allows the listed
+   * packages to run lifecycle scripts (preinstall/install/postinstall) during
+   * `rush update`. pnpm 12 blocks all install scripts by default as a
+   * supply-chain defense; every package added here runs its hook with full
+   * shell access. Set a value to `false` to explicitly deny.
+   * Writes to `allowBuilds` in the generated pnpm-workspace.yaml.
+   */
+  "globalAllowBuilds": {
+    "@parcel/watcher": true,
+    "bufferutil": true,
+    "core-js": true,
+    "electron": true,
+    "es5-ext": true,
+    "esbuild": true,
+    "msgpackr-extract": true,
+    "protobufjs": true,
+    "puppeteer": true,
+    "svelte-preprocess": true,
+    "utf-8-validate": true
+  },
 
   /**
    * The `globalIgnoredOptionalDependencies` setting suppresses the installation of optional NPM
@@ -374,12 +536,6 @@
    * strategy that is known to provide a good experience for large teams with lots of projects.
    */
   "unsupportedPackageJsonSettings": {
-    // "dependencies": {
-    //   "not-a-good-practice": "*"
-    // },
-    // "scripts": {
-    //   "do-something": "echo Also not a good practice"
-    // },
     // "pnpm": { "futurePnpmFeature": true }
   }
 }

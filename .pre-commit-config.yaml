@@ -1,0 +1,20 @@
+# Repo-size guardrail. Added as part of the Phase 1 prune (2026-12-19) to
+# prevent the regression that let 68 MB of GeoLite2 binaries, 56 MB of
+# duplicated login images, and 24 MB of legacy WOFF/noto-color-emoji fonts
+# accumulate in this tree.
+#
+# Install locally once:    pip install pre-commit && pre-commit install
+# Run against all files:   pre-commit run --all-files
+# CI (recommended):        pre-commit run --all-files --show-diff-on-failure
+repos:
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v6.0.0
+    hooks:
+      - id: check-added-large-files
+        # Hard cap: no single file over 1 MB may be committed.
+        # --enforce-all also audits files already tracked (surfaces drift).
+        args: ['--maxkb=1000', '--enforce-all']
+      - id: detect-private-key
+      - id: check-merge-conflict
+      - id: end-of-file-fixer
+      - id: trailing-whitespace

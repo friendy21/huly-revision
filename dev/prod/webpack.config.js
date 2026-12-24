@@ -50,130 +50,133 @@ const useCache = process.env.USE_CACHE === 'true'
 
 const BundleAnalyzerPlugin = require('webpack-bundle-analyzer').BundleAnalyzerPlugin
 
-const devProxy = {
-  '/prospects-api': { target: 'http://huly.local:8087', changeOrigin: true, logLevel: 'error' },
-  '/prospect-mail-api': { target: 'http://huly.local:8087', changeOrigin: true, logLevel: 'error' },
-  '/account': {
+// webpack-dev-server 5 requires `proxy` as an array of { context, ...options }
+// entries. The `logLevel` key is no longer supported — http-proxy-middleware v3
+// uses a standard logger object instead; omitting it falls back to the WDS logger.
+const devProxy = [
+  { context: ['/prospects-api'], target: 'http://huly.local:8087', changeOrigin: true },
+  { context: ['/prospect-mail-api'], target: 'http://huly.local:8087', changeOrigin: true },
+  {
+    context: ['/account'],
     target: 'http://huly.local:3000',
     changeOrigin: true,
-    pathRewrite: { '^/account': '' },
-    logLevel: 'debug'
+    pathRewrite: { '^/account': '' }
   },
-  '/files': {
+  {
+    context: ['/files'],
     target: 'http://huly.local:8087',
-    changeOrigin: true,
-    logLevel: 'debug'
+    changeOrigin: true
   },
-  '/api/v1': {
+  {
+    context: ['/api/v1'],
     target: 'http://huly.local:8087',
-    changeOrigin: true,
-    logLevel: 'debug'
+    changeOrigin: true
   },
-  '/rekoni/recognize': {
+  {
+    context: ['/rekoni/recognize'],
     target: 'http://huly.local:4004',
     changeOrigin: true,
-    pathRewrite: { '^/rekoni/recognize': '/recognize' },
-    logLevel: 'debug'
+    pathRewrite: { '^/rekoni/recognize': '/recognize' }
   }
-}
+]
 
-const devProxyTest = {
-  '/account': {
+const devProxyTest = [
+  {
+    context: ['/account'],
     target: 'http://huly.local:3003',
     changeOrigin: true,
-    pathRewrite: { '^/account': '' },
-    logLevel: 'debug'
+    pathRewrite: { '^/account': '' }
   },
-  '/files': {
+  {
+    context: ['/files'],
     target: 'http://huly.local:8083',
-    changeOrigin: true,
-    logLevel: 'debug'
+    changeOrigin: true
   },
-  '/api/v1': {
+  {
+    context: ['/api/v1'],
     target: 'http://huly.local:8083',
-    changeOrigin: true,
-    logLevel: 'debug'
+    changeOrigin: true
   },
-  '/rekoni/recognize': {
+  {
+    context: ['/rekoni/recognize'],
     target: 'http://huly.local:4004',
     changeOrigin: true,
-    pathRewrite: { '^/rekoni/recognize': '/recognize' },
-    logLevel: 'debug'
+    pathRewrite: { '^/rekoni/recognize': '/recognize' }
   }
-}
+]
 
-const devHulyProxy = {
-  '/account': {
+const devHulyProxy = [
+  {
+    context: ['/account'],
     target: 'https://account.huly.app/',
     changeOrigin: true,
-    pathRewrite: { '^/account': '' },
-    logLevel: 'debug'
+    pathRewrite: { '^/account': '' }
   },
-  '/api/v1': {
+  {
+    context: ['/api/v1'],
     target: 'http://huly.app',
-    changeOrigin: true,
-    logLevel: 'debug'
+    changeOrigin: true
   },
-  '/files': {
+  {
+    context: ['/files'],
     target: 'https://huly.app/files',
     changeOrigin: true,
-    pathRewrite: { '^/files': '' },
-    logLevel: 'debug'
+    pathRewrite: { '^/files': '' }
   },
-  '/rekoni/recognize': {
+  {
+    context: ['/rekoni/recognize'],
     target: 'https://rekoni.huly.app',
     changeOrigin: true,
-    pathRewrite: { '^/rekoni/recognize': '/recognize' },
-    logLevel: 'debug'
+    pathRewrite: { '^/rekoni/recognize': '/recognize' }
   }
-}
+]
 
-const devBoldProxy = {
-  '/account': {
+const devBoldProxy = [
+  {
+    context: ['/account'],
     target: 'https://account.bold.ru/',
     changeOrigin: true,
-    pathRewrite: { '^/account': '' },
-    logLevel: 'debug'
+    pathRewrite: { '^/account': '' }
   },
-  '/files': {
+  {
+    context: ['/files'],
     target: 'https://app.bold.ru/files',
     changeOrigin: true,
-    pathRewrite: { '^/files': '' },
-    logLevel: 'debug'
+    pathRewrite: { '^/files': '' }
   },
-  '/api/v1': {
+  {
+    context: ['/api/v1'],
     target: 'http://app.bold.ru',
-    changeOrigin: true,
-    logLevel: 'debug'
+    changeOrigin: true
   },
-  '/rekoni/recognize': {
+  {
+    context: ['/rekoni/recognize'],
     target: 'https://rekoni.bold.ru',
     changeOrigin: true,
-    pathRewrite: { '^/rekoni/recognize': '/recognize' },
-    logLevel: 'debug'
+    pathRewrite: { '^/rekoni/recognize': '/recognize' }
   }
-}
+]
 
-const devFrontProxy = {
-  '/account': {
+const devFrontProxy = [
+  {
+    context: ['/account'],
     target: 'https://account.hc.engineering/',
     changeOrigin: true,
-    pathRewrite: { '^/account': '' },
-    logLevel: 'debug'
+    pathRewrite: { '^/account': '' }
   },
-  '/files': {
+  {
+    context: ['/files'],
     target: 'https://front.hc.engineering/files',
     changeOrigin: true,
-    pathRewrite: { '^/files': '' },
-    logLevel: 'debug'
+    pathRewrite: { '^/files': '' }
   },
-  '/rekoni/recognize': {
+  {
+    context: ['/rekoni/recognize'],
     target: 'https://rekoni.hc.enigneering',
     changeOrigin: true,
-    pathRewrite: { '^/rekoni/recognize': '/recognize' },
-    logLevel: 'debug'
+    pathRewrite: { '^/rekoni/recognize': '/recognize' }
   }
-}
+]
 
 const proxy = {
   'dev-worker': devProxy,

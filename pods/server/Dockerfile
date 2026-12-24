@@ -1,4 +1,4 @@
-FROM hardcoreeng/base:v20250916
+FROM hardcoreeng/base:v20261219
 WORKDIR /usr/src/app
 
 COPY bundle/model.json ./

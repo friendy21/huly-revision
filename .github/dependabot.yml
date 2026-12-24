@@ -1,22 +1,11 @@
-# Basic set up for three package managers
-
+# Dependabot is intentionally a no-op here.
+#
+# Dependency updates are now managed by Renovate (see /renovate.json),
+# which has native support for the Rush monorepo manager — Dependabot
+# does not, and leaving both enabled produces duplicate PRs.
+#
+# To re-enable Dependabot for a specific ecosystem (e.g. GitHub Actions),
+# add an entry to the `updates:` list below. See:
+#   https://docs.github.com/en/code-security/dependabot/dependabot-version-updates
 version: 2
-updates:
-
-  # Maintain dependencies for GitHub Actions
-  - package-ecosystem: "github-actions"
-    directory: "/"
-    schedule:
-      interval: "daily"
-
-  # Maintain dependencies for npm
-  - package-ecosystem: "npm"
-    directory: "/"
-    schedule:
-      interval: "daily"
-
-  # Maintain dependencies for Docker
-  - package-ecosystem: "docker"
-    directory: "/"
-    schedule:
-      interval: "daily"
+updates: []

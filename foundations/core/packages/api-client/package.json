@@ -1,6 +1,6 @@
 {
   "name": "@hcengineering/api-client",
-  "version": "0.7.19",
+  "version": "0.7.25",
   "main": "lib/index.js",
   "exports": {
     ".": {
@@ -70,6 +70,6 @@
     "access": "public"
   },
   "optionalDependencies": {
-    "ws": "^8.18.2"
+    "ws": "^8.21.0"
   }
 }

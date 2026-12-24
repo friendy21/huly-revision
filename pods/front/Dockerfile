@@ -1,4 +1,4 @@
-FROM hardcoreeng/front-base:v20250916
+FROM hardcoreeng/front-base:v20261219
 WORKDIR /app
 
 COPY bundle/bundle.js ./
