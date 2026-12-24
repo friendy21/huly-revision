@@ -4,6 +4,7 @@
   import type { WorkOrderPart } from '@hcengineering/departments'
   import { getClient, getFileUrl } from '@hcengineering/presentation'
   import { languageStore } from '@hcengineering/ui'
+  import { tick } from 'svelte'
   import { tinyPicture } from '../pictures'
 
   /** The parts used for a job. They only name the material; the stock is never changed from here. */
@@ -23,6 +24,7 @@
   let loaded = false
   let search = ''
   let open = false
+  let list: HTMLElement | undefined
   let chosen = 0
   let pictures = new Map<string, string>()
   $: if (!readonly && !loaded && !loading) void load()
@@ -43,6 +45,12 @@
   }).slice(0, 12)
   $: chosen = Math.min(chosen, Math.max(0, matches.length - 1))
   $: void loadPictures(matches)
+  /** The results open under the field, which may be at the bottom of the screen. */
+  async function showList (_matches: Material[]): Promise<void> {
+    await tick()
+    list?.scrollIntoView({ block: 'nearest' })
+  }
+  $: if (open) void showList(matches)
   async function photoOf (ids: string[]): Promise<Map<string, string>> {
     const found = await client.findAll(photoClass, { attachedTo: { $in: ids } } as any)
     return new Map(found.map((it) => [it.attachedTo, it.file]))
@@ -108,7 +116,7 @@
     <input bind:value={search} placeholder={L('快捷搜索物料：打编号或名称', 'Find a part by code or name')} aria-label={L('搜索物料', 'Find a part')}
       autocomplete="off" on:input={() => { open = true; chosen = 0 }} on:focus={() => { open = true }} on:keydown={keys} />
     {#if open && search.trim() !== ''}
-      <ul>
+      <ul bind:this={list}>
         {#each matches as item, index (item._id)}
           <li><button type="button" class:chosen={index === chosen} on:click={() => add(item)}>
             <span class="picture">{#if pictures.get(item._id)}<img src={pictures.get(item._id)} alt="" loading="lazy" />{/if}</span>
