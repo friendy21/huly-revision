@@ -34,6 +34,9 @@ import {
 } from '@hcengineering/core'
 import platform, { PlatformError, Severity, Status, unknownStatus } from '@hcengineering/platform'
 import type {
+  ApprovedMember,
+  PendingJoinRequest,
+  JoinRequestStatus,
   AccountAggregatedInfo,
   ApiTokenInfo,
   ApiTokenResult,
@@ -137,6 +140,11 @@ export interface AccountClient {
   getWorkspacesInfo: (workspaces: WorkspaceUuid[]) => Promise<WorkspaceInfoWithStatus[]>
   updateLastVisit: (workspaces: WorkspaceUuid[]) => Promise<void>
   getRegionInfo: () => Promise<RegionInfo[]>
+  getJoinRequestStatus: () => Promise<JoinRequestStatus>
+  requestJoin: () => Promise<void>
+  listJoinRequests: () => Promise<PendingJoinRequest[]>
+  approveJoinRequest: (accountUuid: AccountUuid, role: AccountRole.User | AccountRole.Maintainer) => Promise<ApprovedMember>
+  rejectJoinRequest: (accountUuid: AccountUuid) => Promise<void>
   createWorkspace: (
     name: string,
     region?: string,
@@ -677,6 +685,26 @@ class AccountClientImpl implements AccountClient {
     }
 
     return await this.rpc(request)
+  }
+
+  async getJoinRequestStatus (): Promise<JoinRequestStatus> {
+    return await this.rpc({ method: 'getJoinRequestStatus', params: {} })
+  }
+
+  async requestJoin (): Promise<void> {
+    await this.rpc({ method: 'requestJoin', params: {} })
+  }
+
+  async listJoinRequests (): Promise<PendingJoinRequest[]> {
+    return await this.rpc({ method: 'listJoinRequests', params: {} })
+  }
+
+  async approveJoinRequest (accountUuid: AccountUuid, role: AccountRole.User | AccountRole.Maintainer): Promise<ApprovedMember> {
+    return await this.rpc({ method: 'approveJoinRequest', params: { accountUuid, role } })
+  }
+
+  async rejectJoinRequest (accountUuid: AccountUuid): Promise<void> {
+    await this.rpc({ method: 'rejectJoinRequest', params: { accountUuid } })
   }
 
   async createWorkspace (

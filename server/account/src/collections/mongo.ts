@@ -38,6 +38,7 @@ import { UUID } from 'mongodb'
 import type {
   Account,
   AccountDB,
+  JoinRequest,
   AccountEvent,
   AccountAggregatedInfo,
   DbCollection,
@@ -394,6 +395,7 @@ interface MigrationInfo {
 }
 
 export class MongoAccountDB implements AccountDB {
+  joinRequest: MongoDbCollection<JoinRequest>
   migration: MongoDbCollection<MigrationInfo, 'key'>
   person: MongoDbCollection<Person, 'uuid'>
   socialId: SocialIdMongoDbCollection
@@ -415,6 +417,7 @@ export class MongoAccountDB implements AccountDB {
   apiToken: MongoDbCollection<ApiToken, 'id'>
 
   constructor (readonly db: Db) {
+    this.joinRequest = new MongoDbCollection<JoinRequest>('join_requests', db)
     this.migration = new MongoDbCollection<MigrationInfo, 'key'>('migration', db, 'key')
     this.person = new MongoDbCollection<Person, 'uuid'>('person', db, 'uuid')
     this.socialId = new SocialIdMongoDbCollection(db)
@@ -442,6 +445,9 @@ export class MongoAccountDB implements AccountDB {
       await this.migrate(migration)
     }
 
+    await this.joinRequest.ensureIndices([{
+      key: { accountUuid: 1, workspaceUuid: 1 }, options: { unique: true, name: 'join_requests_pk' }
+    }])
     await this.account.ensureIndices([
       {
         key: { uuid: 1 },
@@ -603,6 +609,43 @@ export class MongoAccountDB implements AccountDB {
           await accountCursor.close()
         }
       }
+    }
+  }
+
+  async submitJoinRequest (request: JoinRequest, cutoff: number): Promise<void> {
+    const { accountUuid, workspaceUuid } = request
+    const key = { accountUuid, workspaceUuid }
+    const rows = this.joinRequest.collection
+    await rows.updateOne(key, [{
+      $replaceWith: {
+        $cond: [
+          { $or: [
+            { $eq: [{ $type: '$status' }, 'missing'] },
+            { $eq: ['$status', 'approved'] },
+            { $and: [{ $eq: ['$status', 'rejected'] }, { $lte: ['$decidedOn', cutoff] }] }
+          ] },
+          { $literal: request }, '$$ROOT'
+        ]
+      }
+    }], { upsert: true })
+  }
+
+  async decideJoinRequest (accountUuid: AccountUuid, workspaceUuid: WorkspaceUuid, actor: AccountUuid,
+    status: 'approved' | 'rejected', role?: AccountRole): Promise<boolean> {
+    const key = { accountUuid, workspaceUuid }
+    const session = this.db.client.startSession()
+    try {
+      return await session.withTransaction(async () => {
+        const result = await this.joinRequest.collection.updateOne({ ...key, status: 'pending' },
+          { $set: { status, decidedBy: actor, decidedOn: Date.now() } }, { session })
+        if (result.modifiedCount === 0) return false
+        if (status === 'approved' && role !== undefined) {
+          await this.workspaceMembers.collection.updateOne(key, { $setOnInsert: { ...key, role } }, { session, upsert: true })
+        }
+        return true
+      })
+    } finally {
+      await session.endSession()
     }
   }
 

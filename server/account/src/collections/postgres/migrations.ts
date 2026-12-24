@@ -84,7 +84,8 @@ export function getMigrations (ns: string, flavor: DBFlavor): [string, string][]
     getV24Migration(ns, flavor),
     getV25Migration(ns, flavor),
     getV26Migration(ns, flavor),
-    getV27Migration(ns, flavor)
+    getV27Migration(ns, flavor),
+    getV28Migration(ns, flavor)
   ]
 }
 
@@ -837,6 +838,26 @@ function getV27Migration (ns: string, flavor: DBFlavor): [string, string] {
 
     CREATE INDEX IF NOT EXISTS api_tokens_expires_on_idx
     ON ${ns}.api_tokens (expires_on);
+    `
+  ]
+}
+
+function getV28Migration (ns: string, flavor: DBFlavor): [string, string] {
+  const types = dbTypes[flavor]
+  return [
+    'account_db_v28_join_requests',
+    `
+    CREATE TABLE IF NOT EXISTS ${ns}.join_requests (
+      account_uuid UUID NOT NULL REFERENCES ${ns}.account(uuid) ON DELETE CASCADE,
+      workspace_uuid UUID NOT NULL REFERENCES ${ns}.workspace(uuid) ON DELETE CASCADE,
+      status ${types.string} NOT NULL CHECK (status IN ('pending', 'approved', 'rejected')),
+      created_on ${types.int8} NOT NULL,
+      decided_on ${types.int8},
+      decided_by UUID,
+      PRIMARY KEY (account_uuid, workspace_uuid)
+    );
+    CREATE INDEX IF NOT EXISTS join_requests_pending_idx
+      ON ${ns}.join_requests (workspace_uuid, status, created_on);
     `
   ]
 }

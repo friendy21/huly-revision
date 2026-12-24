@@ -32,6 +32,7 @@ import type {
   Workspace,
   WorkspaceOperation,
   AccountDB,
+  JoinRequest,
   Account,
   OTP,
   WorkspaceInvite,
@@ -523,6 +524,7 @@ export class PostgresAccountDB implements AccountDB {
     maxDelayMs: 2000
   }
 
+  joinRequest: PostgresDbCollection<JoinRequest>
   readonly wsMembersName = 'workspace_members'
   readonly pendingWorkspaceLockName = '_pending_workspace_lock'
 
@@ -610,6 +612,9 @@ export class PostgresAccountDB implements AccountDB {
       ns,
       timestampFields: ['createdOn'],
       withRetryClient
+    })
+    this.joinRequest = new PostgresDbCollection<JoinRequest>('join_requests', client, {
+      ns, timestampFields: ['createdOn', 'decidedOn'], withRetryClient
     })
     this.apiToken = new PostgresDbCollection<ApiToken, 'id'>('api_tokens', client, {
       ns,
@@ -833,6 +838,36 @@ export class PostgresAccountDB implements AccountDB {
   async updatePasswordAgingRule (workspaceId: WorkspaceUuid, days: number | null): Promise<void> {
     await this
       .client`UPDATE ${this.client(this.workspace.getTableName())} SET password_aging_rule = ${days} WHERE uuid = ${workspaceId}`
+  }
+
+  async submitJoinRequest (request: JoinRequest, cutoff: number): Promise<void> {
+    const { accountUuid, workspaceUuid, createdOn } = request
+    await this.withRetry(async (tx) => {
+      await tx`INSERT INTO ${this.client(this.joinRequest.getTableName())} AS j
+        (account_uuid, workspace_uuid, status, created_on)
+        SELECT ${accountUuid}, ${workspaceUuid}, 'pending', ${createdOn}
+        WHERE NOT EXISTS (SELECT 1 FROM ${this.client(this.getWsMembersTableName())}
+          WHERE account_uuid = ${accountUuid} AND workspace_uuid = ${workspaceUuid})
+        ON CONFLICT (account_uuid, workspace_uuid) DO UPDATE SET
+          status = 'pending', created_on = excluded.created_on, decided_on = NULL, decided_by = NULL
+        WHERE (j.status = 'rejected' AND j.decided_on <= ${cutoff}) OR j.status = 'approved'`
+    })
+  }
+
+  async decideJoinRequest (account: AccountUuid, workspace: WorkspaceUuid, actor: AccountUuid,
+    status: 'approved' | 'rejected', role?: AccountRole): Promise<boolean> {
+    return await this.withRetry(async (tx) => {
+      const rows = await tx`UPDATE ${this.client(this.joinRequest.getTableName())}
+        SET status = ${status}, decided_on = ${Date.now()}, decided_by = ${actor}
+        WHERE account_uuid = ${account} AND workspace_uuid = ${workspace} AND status = 'pending'
+        RETURNING account_uuid`
+      if (rows.length === 0) return false
+      if (status === 'approved' && role !== undefined) {
+        await tx`INSERT INTO ${this.client(this.getWsMembersTableName())} (workspace_uuid, account_uuid, role)
+          VALUES (${workspace}, ${account}, ${role}) ON CONFLICT (workspace_uuid, account_uuid) DO NOTHING`
+      }
+      return true
+    })
   }
 
   async assignWorkspace (accountUuid: AccountUuid, workspaceUuid: WorkspaceUuid, role: AccountRole): Promise<void> {
