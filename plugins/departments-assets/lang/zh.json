@@ -207,6 +207,7 @@
     "OrderReturned": "已退回",
     "OrderAssigned": "你被指定为订单负责人",
     "OrderFinished": "订单已全部完成",
+    "OrderPrices": "订单价钱",
     "OrderPaid": "已付款",
     "OrderUnpaid": "未付款",
     "OrderMarkPaid": "标记已付款",

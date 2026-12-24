@@ -44,7 +44,7 @@ const action = { _class: core.class.TxCreateDoc, objectClass: departments.class.
 test('notifies the active designer and creates a Monday follow-up with no stage changes', async () => {
   const result: any[] = await OnOrder([action as any], fixture(true))
   expect(result.find(({ cls }) => cls === departments.class.Order).operations).toEqual({
-    $unset: { paidOn: true, paidBy: true, paidAmount: true, paidNote: true }
+    $unset: { paidOn: true, paidBy: true, paidAmount: true, paidNote: true, paidPercent: true, paymentReleased: true }
   })
   expect(result.find(({ cls }) => cls === notification.class.CommonInboxNotification).attributes).toMatchObject({ user: 'designer' })
   expect(result.find(({ cls }) => cls === 'time:class:ToDo').attributes).toMatchObject({
@@ -151,4 +151,19 @@ test('an added flow gives the order its stages and keeps its name on the order',
   expect(changed.flowName).toBe('Repair')
   expect(changed.stages.map((it: any) => it.id)).toEqual(['sales', 'design'])
   expect(flows[0].stages).toHaveLength(1)
+})
+
+test('a deposit stores only its share and starts the waiting stage when it is enough', async () => {
+  const pay = async (attributes: any): Promise<any> => {
+    const control = fixture(false)
+    const find = control.findAll
+    control.findAll = async (ctx: unknown, cls: string) => (await find(ctx, cls)).map((it: any) => cls === departments.class.Order ? { ...it, paidOn: undefined } : it)
+    return await OnOrder([{ ...action, attributes: { kind: 'paid', order: 'order', stage: 'sales', actor: 'seller', ...attributes } } as any], control)
+  }
+  const orderUpdates = (rows: any[]): any[] => rows.filter(({ cls, operations }) => cls === departments.class.Order && operations !== undefined).map((it) => it.operations)
+  expect(orderUpdates(await pay({ paidPercent: 50, paidNote: ' half ' }))).toEqual([{ paidPercent: 50, paidBy: 'seller', paidNote: 'half' }])
+  const released = orderUpdates(await pay({ paidPercent: 50, release: true }))
+  expect(released).toContainEqual({ paidPercent: 50, paidBy: 'seller', paymentReleased: true })
+  expect(released.find((it) => it.stages !== undefined).stages[1]).toMatchObject({ status: 'active' })
+  expect(orderUpdates(await pay({})).find((it) => it.paidOn !== undefined)).toMatchObject({ paidOn: now, $unset: { paidPercent: true } })
 })

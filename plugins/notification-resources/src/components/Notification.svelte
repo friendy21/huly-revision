@@ -8,7 +8,7 @@
   import { getResource } from '@hcengineering/platform'
   import activity, { ActivityMessage } from '@hcengineering/activity'
   import { getClient, playSound } from '@hcengineering/presentation'
-  import { pushAvailable, subscribePush } from '../utils'
+  import { askPopups, canAskPopups, pushAvailable } from '../utils'
   import plugin from '../plugin'
   import { onMount } from 'svelte'
   import { Person } from '@hcengineering/contact'
@@ -91,11 +91,6 @@
         }}
       />
     {/if}
-    <Button
-      label={plugin.string.EnablePush}
-      disabled={!pushAvailable()}
-      showTooltip={!pushAvailable() ? { label: plugin.string.NotificationBlockedInBrowser } : undefined}
-      on:click={subscribePush}
-    />
+    {#if canAskPopups() || pushAvailable()}<Button label={plugin.string.EnablePush} on:click={askPopups} />{/if}
   </svelte:fragment>
 </NotificationToast>

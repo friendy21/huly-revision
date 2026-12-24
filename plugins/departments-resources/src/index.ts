@@ -18,8 +18,10 @@ import OrderPanel from './components/OrderPanel.svelte'
 import OrderTimeline from './components/OrderTimeline.svelte'
 import OrderBoard from './components/OrderBoard.svelte'
 import OrderRules from './components/OrderRules.svelte'
-import departments, { type Order } from '@hcengineering/departments'
-import type { Client, Doc, Ref } from '@hcengineering/core'
+import departments, { type DepartmentAccess, type Order } from '@hcengineering/departments'
+import { AccountRole, getCurrentAccount, type Client, type Doc, type Ref } from '@hcengineering/core'
+import hr from '@hcengineering/hr'
+import { getClient } from '@hcengineering/presentation'
 
 /** Inbox and links show an order as "ORD-0001 顶部贴标机". */
 async function orderTitle (client: Client, ref: Ref<Doc>, doc?: Doc): Promise<string> {
@@ -27,7 +29,18 @@ async function orderTitle (client: Client, ref: Ref<Doc>, doc?: Doc): Promise<st
   return order === undefined ? '' : `${order.number ?? ''} ${order.title}`.trim()
 }
 
+/** Flow, TV screen and rules pages: super admins, company admins and department admins. */
+async function isOrderAdmin (): Promise<boolean> {
+  const me = getCurrentAccount()
+  if (me.role === AccountRole.Owner || me.role === AccountRole.Maintainer) return true
+  const client = getClient()
+  return (await client.findAll(hr.class.Department, {})).some((doc) => {
+    const access = client.getHierarchy().asIf(doc, departments.mixin.DepartmentAccess) as DepartmentAccess | undefined
+    return access !== undefined && !access.archived && access.administrators.includes(me.uuid)
+  })
+}
+
 export default async (): Promise<Resources> => ({
   component: { Dashboard, CustomerActions, CustomerReplyQueue, WhatsAppCalls, Directory, Orders, OrderFlowSettings, TvScreen, ActivityLog, Workload, TrackingSettingsPage, TodayActivity, OrderPanel, TodayTasks, TaskBadge, OrderBoard, OrderTimeline, OrderRules },
-  function: { OrderTitle: orderTitle }
+  function: { OrderTitle: orderTitle, IsOrderAdmin: isOrderAdmin }
 })

@@ -31,6 +31,7 @@ import departments, {
   type RuleEvent,
   type RuleRun,
   flowId,
+  paymentCleared,
   templateStages,
   defaultTrackingSettings,
   type AuditEvent,
@@ -2021,11 +2022,24 @@ async function applyOrderAction (control: TriggerControl, tx: TxCreateDoc<OrderA
     }
     case 'paid': {
       if (index !== 0 || order.paidOn !== undefined || order.state === 'cancelled') return []
+      const percent = action.paidPercent ?? 100
+      const paidNote = action.paidNote === undefined ? {} : { paidNote: action.paidNote.trim() }
+      if (percent < 100) {
+        // Only the share is kept here, never the amount: everyone who sees the order reads this.
+        results.push(control.txFactory.createTxUpdateDoc(departments.class.Order, order.space, order._id, {
+          paidPercent: percent, paidBy: action.actor, ...paidNote, ...(action.release === true ? { paymentReleased: true } : {})
+        }))
+        const next = stages[current]
+        if (action.release !== true || order.state !== 'active' || current === 0 || next?.status !== 'waiting' ||
+          !(next.waitForPayment ?? (current === 1))) return results
+        await activateNext(next, stages[current - 1])
+        break
+      }
       results.push(control.txFactory.createTxUpdateDoc(departments.class.Order, order.space, order._id, {
         paidOn: now,
         paidBy: action.actor,
-        paidAmount: action.paidAmount?.trim() ?? '',
-        paidNote: action.paidNote?.trim() ?? ''
+        ...paidNote,
+        $unset: { paidPercent: true }
       }))
       if (order.state === 'active' && current === 0 && stage.status === 'active') {
         for (const step of stage.steps) {
@@ -2042,10 +2056,13 @@ async function applyOrderAction (control: TriggerControl, tx: TxCreateDoc<OrderA
       }
       break
     }
+    case 'payNote':
+      if (index !== 0 || action.paidNote === undefined) return []
+      return [control.txFactory.createTxUpdateDoc(departments.class.Order, order.space, order._id, { paidNote: action.paidNote.trim() })]
     case 'unpaid': {
-      if (index !== 0 || order.paidOn === undefined || order.state === 'cancelled' || !action.reason?.trim()) return []
+      if (index !== 0 || (order.paidOn === undefined && order.paidPercent === undefined) || order.state === 'cancelled' || !action.reason?.trim()) return []
       results.push(control.txFactory.createTxUpdateDoc(departments.class.Order, order.space, order._id, {
-        $unset: { paidOn: true, paidBy: true, paidAmount: true, paidNote: true }
+        $unset: { paidOn: true, paidBy: true, paidAmount: true, paidNote: true, paidPercent: true, paymentReleased: true }
       }))
       const next = stages[index + 1]
       if (order.state !== 'active' || next?.startedOn === undefined || next.assignee === undefined ||
@@ -2067,7 +2084,7 @@ async function applyOrderAction (control: TriggerControl, tx: TxCreateDoc<OrderA
     }
     case 'start': {
       if (order.state !== 'pending' || index !== 0 ||
-        (stage.waitForPayment === true && order.paidOn === undefined)) return []
+        (stage.waitForPayment === true && !paymentCleared(order))) return []
       stage.status = 'active'
       stage.startedOn = now
       await startSteps(control, results, tx, order, stage)
@@ -2157,7 +2174,7 @@ async function applyOrderAction (control: TriggerControl, tx: TxCreateDoc<OrderA
           title + '\n' + stage.name + ' 等待审批', `${stage.name}: waiting for approval`)
         break
       }
-      await finishStage(order.paidOn !== undefined)
+      await finishStage(paymentCleared(order))
       break
     }
     case 'escalate': {
@@ -2168,7 +2185,7 @@ async function applyOrderAction (control: TriggerControl, tx: TxCreateDoc<OrderA
     case 'return': {
       const target = stages.findIndex((it) => it.id === action.target)
       if (target < 0 || target >= index ||
-        ((stages[target].waitForPayment ?? (target === 1)) && order.paidOn === undefined)) return []
+        ((stages[target].waitForPayment ?? (target === 1)) && !paymentCleared(order))) return []
       for (let k = target + 1; k <= index; k++) {
         stages[k].status = 'waiting'
         stages[k].doneOn = undefined
@@ -2225,7 +2242,7 @@ async function applyOrderAction (control: TriggerControl, tx: TxCreateDoc<OrderA
       events.push(orderRuleEvent('stageStart', after, i, tx.objectId))
     }
   })
-  if (action.kind === 'paid' && order.paidOn === undefined) events.push(orderRuleEvent('paid', after, 0, tx.objectId))
+  if (action.kind === 'paid' && order.paidOn === undefined && (action.paidPercent ?? 100) === 100) events.push(orderRuleEvent('paid', after, 0, tx.objectId))
   await runRules(control, results, tx, events)
   return results
 }

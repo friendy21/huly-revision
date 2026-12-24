@@ -29,6 +29,13 @@ export interface TvCard extends Doc {
   status?: 'waiting' | 'arrived' | 'left'
 }
 
+/** The price of an order; its id is the id of the order. Only super admins and chosen departments can read it. */
+export interface OrderPrice extends Doc {
+  total: string
+  paid: string
+  currency: string
+}
+
 /** A photo of finished work on an order. The TV shows the newest one that is not hidden. */
 export interface OrderPhoto extends Doc {
   order: Ref<Order>

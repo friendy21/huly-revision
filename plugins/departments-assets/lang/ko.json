@@ -158,6 +158,7 @@
     "OrderReturned": "Returned",
     "OrderAssigned": "You are in charge of an order stage",
     "OrderFinished": "Order finished",
+    "OrderPrices": "Order prices",
     "OrderPaid": "Paid",
     "OrderUnpaid": "Unpaid",
     "OrderMarkPaid": "Mark as paid",

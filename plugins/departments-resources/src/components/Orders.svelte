@@ -7,7 +7,7 @@
   import contact, { formatName, type Channel, type Employee } from '@hcengineering/contact'
   import core, { AccountRole, SortingOrder, generateId, getCurrentAccount, type AccountUuid, type Ref, type WorkPriority, type StepFields as StepData, normalizeOrderStep } from '@hcengineering/core'
   import departments, {
-    addedFlows, flowKeys, stepCountdown, type FlowChoice, type FlowKey, type OrderFlow,
+    addedFlows, flowKeys, paymentCleared, stepCountdown, type FlowChoice, type FlowKey, type OrderFlow,
     type DepartmentAccess,
     type Order,
     type OrderAction,
@@ -28,6 +28,8 @@
   import StatusTag from './StatusTag.svelte'
   import QrScanner from './QrScanner.svelte'
   import OrderLinks from './OrderLinks.svelte'
+  import OrderPayment from './OrderPayment.svelte'
+  import PaymentTag from './PaymentTag.svelte'
   import OrderPhotos from './OrderPhotos.svelte'
   import { openOrderPhoto } from '../orderPhotos'
   import QRCode from 'qrcode'
@@ -146,28 +148,7 @@
   $: canPay = moduleCanEdit && selected !== undefined && selected.state !== 'cancelled' && sales !== undefined &&
     (owner || me.role === AccountRole.Maintainer || selected.salesOwner === me.uuid ||
       depts.some((d) => d._id === sales?.department && !d.archived && d.administrators.includes(me.uuid)))
-  $: awaitingPayment = selected?.paidOn === undefined && stage?.status === 'waiting' && (stage.waitForPayment ?? (selected?.current === 1))
-  let paymentOpen = false
-  let paidAmount = ''
-  let paidNote = ''
-  let paymentReason = ''
-  $: if (selectedId !== undefined) resetPaymentForm(selectedId)
-
-  function resetPaymentForm (_id: Ref<Order>): void {
-    paymentOpen = false
-    paidAmount = ''
-    paidNote = ''
-    paymentReason = ''
-  }
-  async function savePayment (): Promise<void> {
-    if (selected === undefined || sales === undefined) return
-    if (selected.paidOn === undefined) {
-      await act('paid', { stage: sales.id, paidAmount: paidAmount.trim(), paidNote: paidNote.trim() })
-    } else if (paymentReason.trim() !== '') {
-      await act('unpaid', { stage: sales.id, reason: paymentReason.trim() })
-    }
-    if (error === '') resetPaymentForm(selected._id)
-  }
+  $: awaitingPayment = selected !== undefined && !paymentCleared(selected) && stage?.status === 'waiting' && (stage.waitForPayment ?? (selected?.current === 1))
   let cancelOpen = false
   let cancelReason = ''
   async function cancelOrder (): Promise<void> {
@@ -224,7 +205,7 @@
   $: scanNext = selected?.stages[(selected?.current ?? -1) + 1]
   $: scanCanFinish = selected?.state === 'active' && stage?.status === 'active' && (lead || inCharge) &&
     $departmentModuleLevel('orders') !== 'none'
-  $: scanNeedsPayment = selected?.paidOn === undefined && scanNext !== undefined &&
+  $: scanNeedsPayment = selected !== undefined && !paymentCleared(selected) && scanNext !== undefined &&
     (scanNext.waitForPayment ?? (selected?.current === 0))
 
   async function handleScan (number: string): Promise<void> {
@@ -243,7 +224,7 @@
       })
       // B: scanning a pending order starts its flow straight away.
       const start = found.state === 'pending' && (canScanGlobally || found.salesOwner === me.uuid) && found.stages[0] !== undefined &&
-        (found.stages[0].waitForPayment !== true || found.paidOn !== undefined)
+        (found.stages[0].waitForPayment !== true || paymentCleared(found))
       if (start) {
         await ops.createDoc(departments.class.OrderAction, core.space.Workspace, {
           order: found._id, kind: 'start', stage: found.stages[0].id, actor: me.uuid
@@ -444,6 +425,7 @@
     takeover: local(departments.string.OrderOwnerTakeover),
     paid: local(departments.string.OrderPaid),
     unpaid: local(departments.string.OrderUndoPayment),
+    payNote: L('改付款备注', 'Payment note'),
     paymentContinues: local(departments.string.OrderPaymentContinues),
     escalate: local(departments.string.OrderEscalate),
     return: local(departments.string.OrderReturn),
@@ -584,22 +566,22 @@
     photoStage = ''
     photos = []
   }
-  async function act (kind: OrderActionKind, extra: Partial<OrderAction> = {}): Promise<void> {
+  async function act (kind: OrderActionKind, extra: Partial<OrderAction> = {}): Promise<boolean> {
     const stageId = extra.stage ?? stage?.id
-    if (busy || selected === undefined || stageId === undefined) return
+    if (busy || selected === undefined || stageId === undefined) return false
     const destination = kind === 'start' ? 0 : kind === 'return'
       ? selected.stages.findIndex((item) => item.id === extra.target)
       : -1
-    if (selected.paidOn === undefined && (selected.stages[destination]?.waitForPayment ?? (destination === 1))) {
+    if (!paymentCleared(selected) && (selected.stages[destination]?.waitForPayment ?? (destination === 1))) {
       error = local(departments.string.OrderPaymentRequired)
-      return
+      return false
     }
     busy = true
     error = ''
     notice = ''
     try {
       const ops = client.apply(selected._id, 'order-action')
-      if (kind === 'paid' || kind === 'unpaid' || kind.startsWith('step')) {
+      if (kind === 'paid' || kind === 'unpaid' || kind === 'payNote' || kind.startsWith('step')) {
         ops.match(departments.class.Order, { _id: selected._id, modifiedOn: selected.modifiedOn })
       }
       await ops.createDoc(departments.class.OrderAction, core.space.Workspace, {
@@ -616,8 +598,10 @@
       reason = ''
       returnTarget = ''
       returnPerson = ''
+      return true
     } catch {
       error = local(departments.string.OrderActionDenied)
+      return false
     } finally {
       busy = false
     }
@@ -820,15 +804,14 @@
               </button>
             </td>
             <td><span class="cell-caption"><Label label={departments.string.OrderPage7} /></span>{it.customer}</td>
-            <td><span class="cell-caption"><Label label={departments.string.OrderPage8} /></span>{#if it.state === 'done'}<StatusTag status="done" label={departments.string.OrderCompleted} />{:else if it.state === 'cancelled'}<StatusTag status="muted" text={L('已取消', 'Cancelled')} />{:else if it.paidOn === undefined && cur?.status === 'waiting' && (cur.waitForPayment ?? (it.current === 1))}<StatusTag status="waiting" label={departments.string.OrderWaitingForPayment} />{:else if it.state === 'pending'}<StatusTag status="waiting" text={L('未开始', 'Not started')} />{:else}{cur?.name ?? ''}{#if cur?.status === 'approval'} <StatusTag status="approval" label={departments.string.OrderAwaitingApproval} />{/if}
+            <td><span class="cell-caption"><Label label={departments.string.OrderPage8} /></span>{#if it.state === 'done'}<StatusTag status="done" label={departments.string.OrderCompleted} />{:else if it.state === 'cancelled'}<StatusTag status="muted" text={L('已取消', 'Cancelled')} />{:else if !paymentCleared(it) && cur?.status === 'waiting' && (cur.waitForPayment ?? (it.current === 1))}<StatusTag status="waiting" label={departments.string.OrderWaitingForPayment} />{:else if it.state === 'pending'}<StatusTag status="waiting" text={L('未开始', 'Not started')} />{:else}{cur?.name ?? ''}{#if cur?.status === 'approval'} <StatusTag status="approval" label={departments.string.OrderAwaitingApproval} />{/if}
               {@const at = stepProgress(cur)}
               {#if at}<small class="at-step">{#if at.name}{at.name}{#if at.text}{' · '}<span class:late={at.late}>{at.text}</span>{/if} · {/if}{at.done}/{at.total}</small>{/if}
             {/if}</td>
             <td><span class="cell-caption"><Label label={departments.string.OrderPage9} /></span>{name(cur?.assignee)}</td>
             <td><span class="cell-caption"><Label label={departments.string.OrderPage10} /></span>{#if it.state === 'active' && (cur?.status === 'active' || cur?.status === 'approval')}{#if left !== undefined}<StatusTag status={left.late ? 'late' : 'active'} text={left.text} />{:else}{local(departments.string.OrderElapsed, { duration: days(cur?.startedOn) })}{/if}{/if}</td>
             <td><span class="cell-caption"><Label label={departments.string.OrderPage11} /></span>{name(it.salesOwner)}</td>
-            <td><span class="cell-caption"><Label label={departments.string.OrderPaid} /></span><StatusTag status={it.paidOn === undefined ? 'waiting' : 'done'}
-              label={it.paidOn === undefined ? departments.string.OrderUnpaid : departments.string.OrderPaid} /></td>
+            <td><span class="cell-caption"><Label label={departments.string.OrderPaid} /></span><PaymentTag order={it} /></td>
           </tr>
         {/each}
         {#if shown.length === 0}<tr><td colspan="7" class="hint table-empty"><Label label={orders.length === 0 ? departments.string.OrderEmptyHint : departments.string.OrderPage12} /></td></tr>{/if}
@@ -885,31 +868,9 @@
               </WorkMenu>
             {/if}
           </header>
-          <div class="pending">
-            <StatusTag status={selected.paidOn === undefined ? 'waiting' : 'done'}
-              label={selected.paidOn === undefined ? departments.string.OrderUnpaid : departments.string.OrderPaid} />
-            {#if selected.paidOn !== undefined}
-              <span class="hint">{time(selected.paidOn)} · {name(selected.paidBy)}{selected.paidAmount ? ' · ' + selected.paidAmount : ''}{selected.paidNote ? ' · ' + selected.paidNote : ''}</span>
-            {/if}
-            {#if canPay}
-              <button on:click={() => { paymentOpen = !paymentOpen }}>
-                <Label label={selected.paidOn === undefined ? departments.string.OrderMarkPaid : departments.string.OrderUndoPayment} />
-              </button>
-            {/if}
-          </div>
-          {#if paymentOpen && canPay}
-            <div class="cancel-box">
-              {#if selected.paidOn === undefined}
-                <label><Label label={departments.string.OrderPaymentAmount} /><input bind:value={paidAmount} maxlength="1000" /></label>
-                <label><Label label={departments.string.OrderPaymentNote} /><input bind:value={paidNote} maxlength="1000" /></label>
-              {:else}
-                <label><Label label={departments.string.OrderUndoPaymentReason} /><input bind:value={paymentReason} /></label>
-              {/if}
-              <button disabled={busy || (selected.paidOn !== undefined && paymentReason.trim() === '')} on:click={savePayment}>
-                <Label label={departments.string.OrderPage15} />
-              </button>
-            </div>
-          {/if}
+          {#key selected._id}
+            <OrderPayment order={selected} {canPay} {busy} person={name} {act} />
+          {/key}
           {#if awaitingPayment}<p class="hint"><Label label={departments.string.OrderPaymentRequired} /></p>{/if}
           {#if cancelOpen && canCancel}
             <div class="cancel-box">

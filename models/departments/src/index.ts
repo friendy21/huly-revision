@@ -33,6 +33,7 @@ import departments, {
   type CustomerWork,
   type OrderFlow,
   type OrderPhoto,
+  type OrderPrice,
   type TvCard,
   type TvSettings,
   type OrderRule,
@@ -42,6 +43,8 @@ import departments, {
 import { TProblem } from './problem'
 
 export const DOMAIN_ORDERS = 'orders' as Domain
+/** Prices are kept apart from the orders and are read only through checked requests. */
+export const DOMAIN_ORDER_PRICES = 'order_prices' as Domain
 /** Tracking records live in their own table so their volume never slows the rest down. */
 export const DOMAIN_AUDIT = 'audit' as Domain
 
@@ -104,6 +107,13 @@ export class TTvCard extends TDoc implements TvCard {
   @Hidden() status?: TvCard['status']
 }
 
+@Model(departments.class.OrderPrice, core.class.Doc, DOMAIN_ORDER_PRICES)
+export class TOrderPrice extends TDoc implements OrderPrice {
+  @Hidden() total!: string
+  @Hidden() paid!: string
+  @Hidden() currency!: string
+}
+
 @Model(departments.class.OrderPhoto, core.class.Doc, DOMAIN_ORDERS)
 export class TOrderPhoto extends TDoc implements OrderPhoto {
   @Hidden() order!: OrderPhoto['order']
@@ -139,6 +149,8 @@ export class TOrder extends TDoc implements Order {
   @Hidden() paidAmount?: Order['paidAmount']
   @Hidden() paidNote?: Order['paidNote']
   @Hidden() paidBy?: Order['paidBy']
+  @Hidden() paidPercent?: number
+  @Hidden() paymentReleased?: boolean
   @Hidden() channel?: Order['channel']
   @Hidden() component?: Order['component']
   @Hidden() document?: Order['document']
@@ -165,6 +177,8 @@ export class TOrderAction extends TDoc implements OrderAction {
   @Hidden() previousAssignee?: OrderAction['previousAssignee']
   @Hidden() paidAmount?: string
   @Hidden() paidNote?: string
+  @Hidden() paidPercent?: number
+  @Hidden() release?: boolean
   @Prop(TypeString(), departments.string.Note) reason?: string
 }
 
@@ -253,11 +267,10 @@ export class TCustomerWork extends TDoc implements CustomerWork {
   @Hidden() labels?: string[]
 }
 export function createModel (builder: Builder): void {
-  builder.createModel(TProblem, TCustomerWork, TDashboardLayout, TDepartmentAccess, TDepartmentAutoMembers, TOrderFlow, TTvSettings, TTvCard, TOrderPhoto, TOrder, TOrderAction, TOrderRule, TRuleRun, TAuditEvent, TTrackingSettings, TModuleSettings, TModuleGrant)
-  builder.mixin(departments.class.Problem, core.class.Class, core.mixin.IndexConfiguration, {
-    indexes: [],
-    searchDisabled: true
-  })
+  builder.createModel(TProblem, TCustomerWork, TDashboardLayout, TDepartmentAccess, TDepartmentAutoMembers, TOrderFlow, TTvSettings, TTvCard, TOrderPhoto, TOrderPrice, TOrder, TOrderAction, TOrderRule, TRuleRun, TAuditEvent, TTrackingSettings, TModuleSettings, TModuleGrant)
+  for (const cls of [departments.class.Problem, departments.class.OrderPrice]) {
+    builder.mixin(cls, core.class.Class, core.mixin.IndexConfiguration, { indexes: [], searchDisabled: true })
+  }
   // Inbox: show orders by number and title, and open them on the orders page.
   // Mixin ids are written out so this model does not need the view model package.
   builder.mixin(departments.class.Order, core.class.Class, 'view:mixin:ObjectTitle' as any, {
@@ -311,9 +324,9 @@ export function createModel (builder: Builder): void {
         { id: 'orders', label: departments.string.Orders, icon: icon('view:icon:List'), component: departments.component.Orders },
         { id: 'board', label: departments.string.OrderBoard, icon: icon('view:icon:Table'), component: departments.component.OrderBoard },
         { id: 'timeline', label: departments.string.OrderTimeline, icon: icon('calendar:icon:Calendar'), component: departments.component.OrderTimeline },
-        { id: 'flow', label: departments.string.OrderFlow, icon: icon('view:icon:Tree'), component: departments.component.OrderFlowSettings },
-        { id: 'tv', label: departments.string.TvScreen, icon: icon('view:icon:Table'), component: departments.component.TvScreen },
-        { id: 'rules', label: departments.string.OrderRules, icon: icon('setting:icon:Setting'), component: departments.component.OrderRules }
+        { id: 'flow', label: departments.string.OrderFlow, icon: icon('view:icon:Tree'), component: departments.component.OrderFlowSettings, visibleIf: departments.function.IsOrderAdmin },
+        { id: 'tv', label: departments.string.TvScreen, icon: icon('view:icon:Table'), component: departments.component.TvScreen, visibleIf: departments.function.IsOrderAdmin },
+        { id: 'rules', label: departments.string.OrderRules, icon: icon('setting:icon:Setting'), component: departments.component.OrderRules, visibleIf: departments.function.IsOrderAdmin }
       ],
       spaces: []
     }

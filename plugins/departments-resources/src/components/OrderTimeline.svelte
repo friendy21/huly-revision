@@ -2,8 +2,8 @@
 <script lang="ts">
   import { onMount } from 'svelte'
   import contact, { formatName, type Employee } from '@hcengineering/contact'
-  import { getCurrentAccount } from '@hcengineering/core'
-  import departments, { orderTimelineRange, orderTimelineStage, taskDayMs, type DepartmentAccess, type Order, type OrderStage } from '@hcengineering/departments'
+  import { AccountRole, getCurrentAccount } from '@hcengineering/core'
+  import departments, { orderTimelinePlan, orderTimelineRange, orderTimelineStage, taskDayMs, type DepartmentAccess, type Order, type OrderStage } from '@hcengineering/departments'
   import hr from '@hcengineering/hr'
   import { createQuery, getClient } from '@hcengineering/presentation'
   import { Label, languageStore, showPanel, WorkPriorityMark, WorkSurface } from '@hcengineering/ui'
@@ -46,11 +46,20 @@
   function stageMatches (stage: OrderStage, department: string, account: string, mineOnly: boolean): boolean {
     return (!department || stage.department === department) && (!account || stage.assignee === account) && (!mineOnly || stage.assignee === me)
   }
-  $: rows = orders.filter((order) => (!status || order.state === status) &&
+  // Super admins and company admins see every order; others see what they sell, work on, or what passes their departments.
+  const role = getCurrentAccount().role
+  const seesAll = role === AccountRole.Owner || role === AccountRole.Maintainer
+  $: myTeams = new Set(teams.filter((row) => [row.administrators, row.supervisors, row.employees, row.readers]
+    .some((people) => people?.includes(me))).map((row) => row._id as string))
+  $: related = (order: Order): boolean => seesAll || order.salesOwner === me || order.stages.some((stage) =>
+    stage.assignee === me || stage.steps.some((step) => step.assignee === me) || myTeams.has(stage.department ?? ''))
+  $: rows = orders.filter((order) => related(order) && (!status || order.state === status) &&
     ((!team && !employee && !mine) || order.stages.some((stage) => stageMatches(stage, team, employee, mine)) ||
       (!team && (!employee || order.salesOwner === employee) && (!mine || order.salesOwner === me))))
     .map((order) => ({
       order,
+      plan: orderTimelinePlan(order).filter((row) => row.end >= range.start && row.start < range.end),
+      planned: orderTimelinePlan(order).length > 0,
       segments: order.stages.flatMap((stage) => {
         const segment = orderTimelineStage(stage, now)
         return segment !== undefined && segment.end >= range.start && segment.start < range.end
@@ -90,6 +99,12 @@
       <label><input type="checkbox" bind:checked={mine} /> {L('只看我的', 'Only mine')}</label>
     </div>
 
+    <div class="legend">
+      <span><i class="plan"></i>{L('预计时间', 'Planned')}</span>
+      <span><i class="real"></i>{L('实际工作时间', 'Actual')}</span>
+      <span><i class="over"></i>{L('超出预计', 'Over plan')}</span>
+      {#if !seesAll}<span>{L('只显示和你有关的订单', 'Only orders that concern you')}</span>{/if}
+    </div>
     <div class="scroll work-panel">
       <div class="grid" style:--days={days.length}>
         <div class="axis row">
@@ -98,7 +113,7 @@
             {#each days as day (day)}<time class:today={day === today} title={humanDay.format(day)}>{dayFormat.format(day)}</time>{/each}
           </div>
         </div>
-        {#each rows as { order, segments } (order._id)}
+        {#each rows as { order, segments, plan, planned } (order._id)}
           <div class="row">
             <button class="order" on:click={() => open(order)}><WorkPriorityMark value={order.workPriority ?? 'normal'} />
               <strong>{order.number}</strong><span class="customer">{order.customer}</span>
@@ -107,12 +122,22 @@
               {#if today >= range.start && today < range.end}
                 <span class="today-line" style:left={percent(today, range.start, range.end) + '%'}></span>
               {/if}
-              {#each segments as segment, index (segment.stage.id)}
+              {#if !planned}<span class="no-plan">{L('还没设预计天数', 'No planned days yet')}</span>{/if}
+              {#each plan as item (item.stage.id)}
+                {@const from = percent(item.start, range.start, range.end)}
+                {@const to = percent(item.end, range.start, range.end)}
+                {@const info = L('预计', 'Planned') + ' · ' + item.stage.name + ' · ' + humanTime.format(item.start) + ' – ' + humanTime.format(item.end)}
+                <button class="segment planned" title={info} aria-label={info} style:left={from + '%'}
+                  style:width={Math.max(0.4, to - from) + '%'} style:--line={0} on:click={() => open(order)}>
+                  <span class="stage-name">{item.stage.name}</span>
+                </button>
+              {/each}
+              {#each segments as segment (segment.stage.id)}
                 {@const left = percent(segment.start, range.start, range.end)}
                 {@const right = percent(segment.end, range.start, range.end)}
-                {@const tooltip = segment.stage.name + ' · ' + humanTime.format(segment.start) + ' – ' + humanTime.format(segment.end)}
+                {@const tooltip = L('实际', 'Actual') + ' · ' + segment.stage.name + ' · ' + humanTime.format(segment.start) + ' – ' + humanTime.format(segment.end)}
                 <button class="segment" class:done={segment.stage.doneOn !== undefined} title={tooltip} aria-label={tooltip}
-                  style:left={left + '%'} style:width={Math.max(0.4, right - left) + '%'} style:--line={index % 2}
+                  style:left={left + '%'} style:width={Math.max(0.4, right - left) + '%'} style:--line={1}
                   on:click={() => open(order)}>
                   {#if segment.lateFrom !== undefined}
                     <span class="late" style:left={Math.max(0, (percent(segment.lateFrom, range.start, range.end) - left) * 100 / Math.max(.4, right - left)) + '%'}></span>
@@ -134,6 +159,13 @@
   .timeline { padding: 1rem; overflow: auto; color: var(--theme-caption-color); }
   .filters { display: flex; gap: .6rem; align-items: center; flex-wrap: wrap; margin: .65rem 0; }
   select { color: var(--theme-caption-color); background: var(--theme-button-default); border: 1px solid var(--theme-divider-color); }
+  .legend { display: flex; gap: 1rem; flex-wrap: wrap; margin-bottom: .5rem; font-size: .82rem; color: var(--theme-content-color); }
+  .legend span { display: inline-flex; align-items: center; gap: .4rem; }
+  .legend i { width: 1.4rem; height: .65rem; border-radius: .2rem; }
+  .legend .plan { background: #fde3b0; border: 1px solid #c77700; }
+  .legend .real { background: #1d5fc4; }
+  .legend .over { background: #c62828; }
+  .no-plan { position: absolute; top: .35rem; left: .5rem; font-size: .75rem; color: var(--theme-muted); }
   .scroll { overflow: auto; }
   .grid { min-width: max(100%, calc(12rem + var(--days) * 2.1rem)); }
   .row { display: grid; grid-template-columns: 12rem minmax(0, 1fr); border-bottom: 1px solid var(--theme-divider-color); }
@@ -148,9 +180,10 @@
     background-size: calc(100% / var(--days)) 100%; }
   .today-line { position: absolute; inset-block: 0; width: 2px; background: var(--theme-link-color); z-index: 1; pointer-events: none; }
   .segment { position: absolute; top: calc(.25rem + var(--line) * 1.52rem); z-index: 0; height: 1.44rem;
-    min-width: .35rem; padding: 0 .2rem; border: 1px solid var(--theme-link-color); border-radius: .3rem;
-    background: var(--theme-bg-accent-color); color: var(--theme-caption-color); overflow: hidden; text-align: start; }
-  .done { border-color: var(--theme-success-color); }
-  .late { position: absolute; inset-block: 0; right: 0; background: color-mix(in srgb, var(--theme-error-color) 25%, var(--theme-popup-color)); border-bottom: 2px solid var(--theme-error-color); }
+    min-width: .35rem; padding: 0 .2rem; border: 1px solid #1d5fc4; border-radius: .3rem;
+    background: #1d5fc4; color: #fff; overflow: hidden; text-align: start; }
+  .done { background: #4f83d1; border-color: #4f83d1; }
+  .segment.planned { background: #fde3b0; border-color: #c77700; color: #4a2c00; }
+  .late { position: absolute; inset-block: 0; right: 0; background: #c62828; }
   .stage-name { position: relative; white-space: nowrap; }
 </style>

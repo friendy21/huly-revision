@@ -469,3 +469,56 @@ test('only the number owner can confirm an incoming call, and a missed call crea
   await expect(middleware.domainRequest(ctx, domain, args)).rejects.toThrow()
   expect(tx).toHaveBeenCalledTimes(1)
 })
+
+test('order prices reach only admins and departments that were given them', async () => {
+  const price = 'departments:class:OrderPrice'
+  const domain = 'order-price' as OperationDomain
+  const people = (name: string): any => ({ administrators: name === 'accounts' ? [] : ['boss-of-production'], supervisors: [], employees: name === 'accounts' ? ['accountant'] : ['worker'], readers: [] })
+  const all = { none: {} }
+  const departments = ['accounts', 'production'].map((name) => ({
+    _id: name, _class: 'hr:class:Department', name,
+    [departmentAccessMixin]: { ...people(name), moduleAccess: {
+      orders: { admin: 'edit', supervisor: 'edit', employee: 'edit', reader: 'view' },
+      ...(name === 'accounts' ? { orderPrices: { admin: 'edit', supervisor: 'edit', employee: 'view', reader: 'none' } } : all)
+    } }
+  }))
+  const action = { _id: 'a', _class: 'departments:class:OrderAction', kind: 'paid', paidAmount: '900' }
+  const next = {
+    findAll: jest.fn(async (_ctx: unknown, cls: string) => {
+      if (cls === 'departments:class:ModuleSettings') return [{ enabled: true }]
+      if (cls === 'hr:class:Department') return departments
+      if (cls === 'departments:class:Order') return [{ _id: 'o', _class: cls, title: 'Machine', paidAmount: '900' }]
+      if (cls === 'departments:class:OrderAction') return [action]
+      if (cls === price) return [{ _id: 'o', _class: price, space: 's', total: '1800', paid: '900', currency: 'MYR', modifiedOn: 1 }]
+      if (cls === core.class.TxCreateDoc) return [{ _id: 't1', _class: cls, objectClass: price, attributes: { total: '1800' } }, { _id: 't2', _class: cls, objectClass: action._class, attributes: action }]
+      return []
+    }),
+    tx: jest.fn(async () => ({ success: true })), groupBy: jest.fn(async () => new Map([['1800', 1]]))
+  } as unknown as Middleware
+  const context = (uuid: string, role = AccountRole.User): any => ({ contextData: { account: { uuid, role, primarySocialId: uuid, socialIds: [uuid] }, broadcast: { txes: [] } } })
+  const guard = await DepartmentGuardMiddleware.create(context('x'), { hierarchy: { hasClass: () => true } } as unknown as PipelineContext, next)
+  const ask = async (who: any, args: any): Promise<any> => (await guard.domainRequest(who, domain, { order: 'o', ...args })).value
+  for (const name of ['worker', 'boss-of-production', 'stranger']) {
+    const who = context(name)
+    expect(await ask(who, { op: 'read' })).toEqual({ allowed: false })
+    expect(await ask(who, { op: 'save', total: '1', paid: '1', currency: 'MYR' })).toEqual({ allowed: false })
+    for (const cls of ['departments:class:Order', action._class, core.class.TxCreateDoc, price]) {
+      expect(JSON.stringify(await guard.findAll(who, cls as Ref<Class<Doc>>, {}))).not.toMatch(/900|1800/)
+    }
+    expect(await guard.findAll(who, action._class as Ref<Class<Doc>>, { paidAmount: '900' } as any)).toHaveLength(0)
+  }
+  expect(next.tx).not.toHaveBeenCalled()
+  const accountant = context('accountant')
+  expect(await ask(accountant, { op: 'read' })).toMatchObject({ allowed: true, canEdit: false, total: '1800' })
+  expect(await ask(accountant, { op: 'save', total: '1', paid: '1', currency: 'MYR' })).toMatchObject({ error: 'forbidden' })
+  const owner = context('owner', AccountRole.Owner)
+  expect(await ask(owner, { op: 'save', total: '12,0', paid: '', currency: 'MYR' })).toMatchObject({ error: 'invalid' })
+  expect(await ask(owner, { op: 'save', total: '2000.50', paid: '', currency: 'MYR' })).toMatchObject({ canEdit: true, total: '2000.50' })
+  const written = (next.tx as jest.Mock).mock.calls[0][1][0].txes[0]
+  expect(await owner.contextData.broadcast.targets.orderPrices(written)).toEqual({ target: [] })
+  // Not even an admin reads prices outside the checked request, or writes them directly.
+  expect(await guard.findAll(owner, price as Ref<Class<Doc>>, {})).toHaveLength(0)
+  expect(JSON.stringify(await guard.findAll(owner, core.class.TxCreateDoc, {}))).not.toContain('1800')
+  expect((await guard.groupBy(accountant, 'order_prices' as any, 'total')).size).toBe(0)
+  await expect(guard.tx(owner, [{ ...update({ total: '1' }), objectClass: price as Ref<Class<Doc>>, objectSpace: core.space.Workspace }])).rejects.toThrow()
+})

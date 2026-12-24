@@ -3,6 +3,7 @@ import type { AccountUuid, Ref } from '@hcengineering/core'
 import type { Department } from '@hcengineering/hr'
 import type { Order } from './index'
 import { boardPlace } from './board'
+import { orderTimelinePlan } from './orderTimeline'
 import { panelLink } from './tasks'
 import {
   addWorkdays, applicationRuleEvent, orderRuleEvent, ruleApplies, ruleRecipients, ruleRunId, ruleText, validRule,
@@ -100,4 +101,18 @@ test('task links name the app so the workbench opens the panel', () => {
   expect(panelLink('/workbench/ws', 'departments:component:OrderPanel', doc)).toBe(
     '/workbench/ws/orders#' + encodeURIComponent('departments:component:OrderPanel|fake-id|departments:class:Order|content'))
   expect(panelLink('/workbench/ws', 'time:component:EditToDo', doc).startsWith('/workbench/ws/time#')).toBe(true)
+})
+
+test('the plan of an order runs stage after stage and skips stages without days', () => {
+  const stage = (id: string, extra: Record<string, unknown>): any => ({ id, name: id, status: 'waiting', steps: [], ...extra })
+  const plan = orderTimelinePlan({ createdOn: 0, modifiedOn: 0, stages: [
+    stage('a', { startedOn: day, limitDays: 2 }), stage('b', {}), stage('c', { steps: [{ name: 'x', done: false, estimateDays: 1 }, { name: 'y', done: false, estimateDays: 2 }] })
+  ] })
+  expect(plan.map((row) => [row.stage.id, row.start / day, row.end / day])).toEqual([['a', 1, 3], ['c', 3, 6]])
+})
+
+test('an accepted part payment lets waiting stages go on', () => {
+  const waiting = order({ current: 1, stages: order().stages.map((s, i) => i >= 1 ? { ...s, status: 'waiting' } : s) })
+  expect(boardPlace({ ...waiting, paidPercent: 50 }, now)).toMatchObject({ blockedBy: 'payment' })
+  expect(boardPlace({ ...waiting, paidPercent: 50, paymentReleased: true }, now)?.blockedBy).toBeUndefined()
 })

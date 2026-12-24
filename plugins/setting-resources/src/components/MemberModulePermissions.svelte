@@ -31,7 +31,8 @@
   if (!apps.some(({ alias }) => alias === 'whatsapp')) {
     apps.push({ alias: 'whatsapp', label: 'whatsapp:string:Whatsapp' as IntlString })
   }
-  const ownedModules = new Set(['orders', 'tracking', 'materials', 'prospects'])
+  apps.push({ alias: 'orderPrices', label: 'departments:string:OrderPrices' as IntlString })
+  const ownedModules = new Set(['orders', 'orderPrices', 'tracking', 'materials', 'prospects'])
   let grant: Grant | undefined
   let actorGrant: Grant | undefined
   let extra: ModuleExtra = {}

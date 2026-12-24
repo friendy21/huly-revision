@@ -5,7 +5,7 @@ import type { CompanyModuleDefaults, AccountUuid, Class, Client, Doc, Mixin, Mod
 import type { Department } from '@hcengineering/hr'
 import type { OrderRule, RuleRun } from './rules'
 import type { Problem } from './problems'
-import type { OrderPhoto, TvCard, TvSettings } from './tv'
+import type { OrderPhoto, OrderPrice, TvCard, TvSettings } from './tv'
 import { plugin, type IntlString, type Plugin, type Resource } from '@hcengineering/platform'
 import type { AnyComponent } from '@hcengineering/ui'
 
@@ -99,6 +99,10 @@ export interface Order extends Doc {
   paidAmount?: string
   paidNote?: string
   paidBy?: AccountUuid
+  /** Part of the price that was received, 1 to 99; everyone who sees the order sees it. */
+  paidPercent?: number
+  /** A part payment is enough to go on: stages that wait for payment may start. */
+  paymentReleased?: boolean
   salesOwner: AccountUuid
   stages: OrderStage[]
   current: number
@@ -113,7 +117,7 @@ export interface Order extends Doc {
   linkSpaces?: Record<string, Ref<Space>>
 }
 
-export type OrderActionKind = 'assign' | 'stepAdd' | 'stepEdit' | 'stepRemove' | 'step' | 'complete' | 'escalate' | 'return' | 'insert' | 'reorder' | 'approve' | 'reject' | 'start' | 'scan' | 'cancel' | 'paid' | 'unpaid' | 'takeover' | 'paymentContinues'
+export type OrderActionKind = 'assign' | 'stepAdd' | 'stepEdit' | 'stepRemove' | 'step' | 'complete' | 'escalate' | 'return' | 'insert' | 'reorder' | 'approve' | 'reject' | 'start' | 'scan' | 'cancel' | 'paid' | 'unpaid' | 'takeover' | 'paymentContinues' | 'payNote'
 
 /** A request to move an order; checked by the server, applied by the system, kept as history. */
 export interface OrderAction extends Doc {
@@ -129,6 +133,8 @@ export interface OrderAction extends Doc {
   reason?: string
   paidAmount?: string
   paidNote?: string
+  paidPercent?: number
+  release?: boolean
   position?: number
   stageOrder?: string[]
   /** insert: name and department of the stage added right after the current one. */
@@ -242,6 +248,7 @@ export default plugin(departmentsId, {
     TvSettings: '' as Ref<Class<TvSettings>>,
     TvCard: '' as Ref<Class<TvCard>>,
     OrderPhoto: '' as Ref<Class<OrderPhoto>>,
+    OrderPrice: '' as Ref<Class<OrderPrice>>,
     OrderAction: '' as Ref<Class<OrderAction>>,
     Problem: '' as Ref<Class<Problem>>,
     AuditEvent: '' as Ref<Class<AuditEvent>>,
@@ -272,6 +279,7 @@ export default plugin(departmentsId, {
     OrderRules: '' as AnyComponent
   },
   function: {
+    IsOrderAdmin: '' as Resource<(spaces: Space[]) => Promise<boolean>>,
     OrderTitle: '' as Resource<(client: Client, ref: Ref<Doc>, doc?: Doc) => Promise<string>>
   },
   string: {
@@ -690,6 +698,7 @@ export default plugin(departmentsId, {
     OrderAssigned: '' as IntlString,
     OrderFinished: '' as IntlString,
     OrderPaid: '' as IntlString,
+    OrderPrices: '' as IntlString,
     OrderUnpaid: '' as IntlString,
     OrderMarkPaid: '' as IntlString,
     OrderPaymentContinues: '' as IntlString,

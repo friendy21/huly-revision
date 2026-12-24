@@ -50,6 +50,8 @@ export function normalizeModuleExtra (extra: DepartmentModuleException['extra'])
 
 export function defaultModuleLevel (alias: string, role: ModuleRole, modules?: readonly string[]): ModuleLevel {
   if (alias === 'whatsapp') return 'edit'
+  // Order prices stay hidden until a super admin opens them for a department.
+  if (alias === 'orderPrices') return 'none'
   return modules !== undefined && !modules.includes(alias) ? 'none' : role === 'reader' ? 'view' : 'edit'
 }
 

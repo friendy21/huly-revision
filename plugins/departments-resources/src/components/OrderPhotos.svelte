@@ -107,7 +107,7 @@
 
 <div class="photos">
   <div class="title">
-    <h4>{L('交付照片', 'Photos of the work')}{photos.length > 0 ? ` (${photos.length})` : ''}</h4>
+    <h4>{L('进展照片', 'Progress photos')}{photos.length > 0 ? ` (${photos.length})` : ''}</h4>
     {#if order.state !== 'cancelled'}
       <label class="add" class:disabled={busy}>
         {busy ? L('正在上传', 'Uploading') + progress : L('＋ 上传照片', '＋ Add photos')}
@@ -126,7 +126,7 @@
   {/if}
   {#if error !== ''}<p class="error" role="alert">{error}</p>{/if}
   {#if photos.length === 0}
-    <p class="hint">{L('还没有照片。最新一张会显示在电视上，请不要拍到价钱和客户资料。', 'No photos yet. The newest one shows on the TV, so keep prices and customer details out of the picture.')}</p>
+    <p class="hint">{L('还没有照片。上传的每一张都会留在这个订单里，最新一张会显示在电视上，请不要拍到价钱和客户资料。', 'No photos yet. Every photo stays with this order and the newest one shows on the TV, so keep prices and customer details out of the picture.')}</p>
   {:else}
     <ul>
       {#each shown as photo (photo._id)}

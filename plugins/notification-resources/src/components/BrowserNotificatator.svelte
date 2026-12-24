@@ -24,7 +24,8 @@
   import { getResource, translate, type IntlString } from '@hcengineering/platform'
   import { get } from 'svelte/store'
 
-  import { checkPermission, pushAllowed, subscribePush } from '../utils'
+  import { canAskPopups, checkPermission, pushAllowed, showPopupNotification, subscribePush } from '../utils'
+  import PopupPermission from './PopupPermission.svelte'
   import Notification from './Notification.svelte'
 
   async function check (allowed: boolean): Promise<void> {
@@ -102,18 +103,20 @@
     const getSidebarObject = await getResource(workbench.function.GetSidebarObject)
     const sidebarObjectId = getSidebarObject()?._id
 
-    if (_id && _id === sidebarObjectId) {
+    const looking = !document.hidden && document.hasFocus()
+    if (looking && _id && _id === sidebarObjectId) {
       await removeNotification(value)
       return
     }
 
     const locObjectId = await getObjectIdFromLocation(getCurrentResolvedLocation())
 
-    if (_id && _id === locObjectId) {
+    if (looking && _id && _id === locObjectId) {
       await removeNotification(value)
       return
     }
     value = { ...value, title: await localize(value.title), body: await localize(value.body) }
+    showPopupNotification(value)
     addNotification(
       value.title,
       value.body,
@@ -132,6 +135,16 @@
   }
 
   const query = createQuery()
+
+  // Ask once whether messages may pop up on the computer, also when this page is in the background.
+  const askedKey = 'auraplex.popups.asked'
+  if (canAskPopups() && account.role !== AccountRole.ReadOnlyGuest && localStorage.getItem(askedKey) === null) {
+    localStorage.setItem(askedKey, '1')
+    const zh = get(languageStore) === 'zh'
+    addNotification(zh ? '要不要打开电脑提醒？' : 'Show pop-ups on this computer?',
+      zh ? '有新消息、新任务时，电脑右下角会弹出来。这个网页要开着，可以放在后台。' : 'New messages and tasks pop up on your screen while this page is open, even in the background.',
+      PopupPermission, undefined, NotificationSeverity.Info, 'popup-permission')
+  }
 
   $: void check($pushAllowed)
 </script>

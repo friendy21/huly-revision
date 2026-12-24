@@ -4,6 +4,7 @@
     "UnknownError": "未知错误: {message}",
     "InvalidId": "无效的 Id: {id}",
     "BadRequest": "错误的请求",
+    "AccountMismatch": "登录状态已经换了，这个旧页面不能再保存。请按 F5 刷新页面。",
     "Forbidden": "禁止访问",
     "Conflict": "冲突",
     "ExpiredLink": "此邀请链接已过期",

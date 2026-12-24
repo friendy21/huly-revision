@@ -38,6 +38,7 @@ import core, {
 } from '@hcengineering/core'
 import notification, {
   type ActivityInboxNotification,
+  type BrowserNotification,
   type DisplayInboxNotification,
   type DocNotifyContext,
   type InboxNotification,
@@ -732,6 +733,32 @@ function addWorkerListener (): void {
       }
     }
   })
+}
+
+/** Auraplex: pop-ups of the computer while a page is open. They need no push server, only the person's permission. */
+export function canAskPopups (): boolean {
+  return !isDesktopClient() && 'Notification' in window && window.isSecureContext && Notification.permission === 'default'
+}
+
+export async function askPopups (): Promise<void> {
+  if (canAskPopups()) await Notification.requestPermission()
+  if (pushAvailable()) await subscribePush()
+}
+
+export function showPopupNotification (value: BrowserNotification): void {
+  if (isDesktopClient() || !('Notification' in window) || Notification.permission !== 'granted') return
+  if (!document.hidden && document.hasFocus()) return
+  try {
+    // The tag keeps several open tabs from showing the same message twice.
+    const popup = new Notification(value.title, { body: value.body, tag: value.tag })
+    popup.onclick = () => {
+      window.focus()
+      if (value.onClickLocation !== undefined) navigate(value.onClickLocation)
+      popup.close()
+    }
+  } catch {
+    // Phones allow these only through a service worker; the message still shows in the page.
+  }
 }
 
 export function pushAvailable (): boolean {

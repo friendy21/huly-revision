@@ -288,3 +288,23 @@ test('added flows need a name, presets never take one, and orders may only use a
   expect(create({ customStages: [draftStage] }, false)).toBe(false)
   expect(create({ flowName: 'Fake' }, true)).toBe(false)
 })
+
+test('part payments keep a share, never an amount, and may release the next stage', () => {
+  const value = order()
+  const can = (action: Record<string, unknown>, changed: Record<string, unknown> = {}, actor = 'wang'): boolean =>
+    canOrderAction({ ...value, ...changed }, { kind: 'paid', stage: value.stages[0].id, ...action }, actor, false, roleOf)
+  expect(can({})).toBe(true)
+  expect(can({ paidPercent: 50, release: true, paidNote: 'deposit' })).toBe(true)
+  for (const bad of [{ paidPercent: 0 }, { paidPercent: 101 }, { paidPercent: 33.3 }, { paidPercent: 100, release: true }, { release: 'yes', paidPercent: 50 }, { paidAmount: '900' }, { paidNote: 5 }]) expect(can(bad)).toBe(false)
+  expect(can({ paidPercent: 50 }, {}, 'nobody')).toBe(false)
+  expect(can({ paidPercent: 50 }, { paidOn: 1 })).toBe(false)
+  expect(can({ kind: 'payNote', paidNote: 'rest in May' }, { paidOn: 1 })).toBe(true)
+  expect(can({ kind: 'payNote', paidNote: 'x', paidPercent: 50 })).toBe(false)
+  expect(can({ kind: 'unpaid', reason: 'mistake' })).toBe(false)
+  expect(can({ kind: 'unpaid', reason: 'mistake' }, { paidPercent: 50 })).toBe(true)
+  const blocked = { ...value, stages: value.stages.map((stage) => ({ ...stage, waitForPayment: true })), state: 'pending' }
+  const start = { kind: 'start', stage: value.stages[0].id }
+  expect(canOrderAction({ ...blocked, paidPercent: 50 }, start, 'wang', false, roleOf)).toBe(false)
+  expect(canOrderAction({ ...blocked, paidPercent: 50, paymentReleased: true }, start, 'wang', false, roleOf)).toBe(true)
+  expect(canCreateOrder({ salesOwner: 'wang', paymentReleased: true }, 'wang', false, true)).toBe(false)
+})

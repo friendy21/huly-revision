@@ -43,6 +43,8 @@
     label: 'whatsapp:string:Whatsapp' as IntlString,
     icon: contact.icon.Whatsapp
   } as ModuleApplication)
+  // Who may see order prices; off for every department until a super admin opens it.
+  applications.push({ alias: 'orderPrices', label: departments.string.OrderPrices, icon: 'view:icon:Table' } as ModuleApplication)
   const selectSpacesLabel = 'setting:string:GuestSelectSpaces' as IntlString
   const me = getCurrentAccount()
   const owner = me.role === AccountRole.Owner
@@ -427,7 +429,7 @@
       [role]: list.includes(permission) ? list.filter((item) => item !== permission) : [...list, permission]
     }
   }
-  const ownModules = new Set(['orders', 'tracking', 'materials', 'prospects'])
+  const ownModules = new Set(['orders', 'orderPrices', 'tracking', 'materials', 'prospects'])
   $: roleLabels = { admin: local(departments.string.DirectoryAdministrator), supervisor: local(departments.string.DirectorySupervisor), employee: local(departments.string.DirectoryEmployee), reader: local(departments.string.DirectoryGuest) }
 
   function initialMatrix (access?: DepartmentAccess): ModuleAccess {
@@ -509,7 +511,7 @@
     if (!owner || draft === undefined) return
     const matrix = { ...initialMatrix(selected), ...draft.moduleAccess }
     const row = Object.fromEntries(moduleRoles.map((role) => [role,
-      enabled ? defaultModuleLevel(alias, role) : 'none'
+      !enabled ? 'none' : alias === 'orderPrices' ? (role === 'reader' ? 'none' : role === 'employee' ? 'view' : 'edit') : defaultModuleLevel(alias, role)
     ])) as ModuleAccess[string]
     draft = { ...draft, moduleAccess: { ...matrix, [alias]: row } }
   }

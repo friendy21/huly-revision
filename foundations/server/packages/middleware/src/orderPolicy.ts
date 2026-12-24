@@ -15,6 +15,8 @@ export interface OrderStageLike {
 export interface OrderLike {
   salesOwner: string
   paidOn?: number
+  paidPercent?: number
+  paymentReleased?: boolean
   stages: OrderStageLike[]
   current: number
   state: string
@@ -31,6 +33,8 @@ export interface OrderActionLike {
   reason?: string
   paidAmount?: string
   paidNote?: string
+  paidPercent?: number
+  release?: boolean
   name?: string
   department?: string
   position?: number
@@ -69,7 +73,7 @@ function validStep (step: StepFields, department: string | undefined, roleOf: Ro
  * Super admins may do everything; a finished order cannot change.
  */
 export function orderPaymentBlocksAction (order: OrderLike, action: OrderActionLike): boolean {
-  if (order.paidOn !== undefined) return false
+  if (order.paidOn !== undefined || order.paymentReleased === true) return false
   const index = action.kind === 'start' ? 0 : action.kind === 'return'
     ? order.stages.findIndex((stage) => stage.id === action.target)
     : -1
@@ -91,17 +95,21 @@ export function canOrderAction (
     const stage = order.stages[order.current]
     return stage?.id === action.stage && (stage.assignee === actor || roleOf(stage.department, actor) !== undefined)
   }
-  if (action.kind === 'paid' || action.kind === 'unpaid') {
+  if (action.kind === 'paid' || action.kind === 'unpaid' || action.kind === 'payNote') {
     const sales = order.stages[0]
     if (sales === undefined || action.stage !== sales.id || order.state === 'cancelled') return false
     if (!owner && extra.maintainer !== true && order.salesOwner !== actor &&
       roleOf(sales.department, actor) !== 'admin') return false
-    if (action.kind === 'unpaid') return order.paidOn !== undefined && hasText(action.reason)
-    return order.paidOn === undefined && [action.paidAmount, action.paidNote].every(
-      (value) => value === undefined || (typeof value === 'string' && value.length <= 1000)
-    )
+    // Amounts are kept apart (see orderPrice.ts): the history of an order is open to everyone who sees the order.
+    if (action.paidAmount !== undefined) return false
+    if (action.kind === 'unpaid') return (order.paidOn !== undefined || order.paidPercent !== undefined) && hasText(action.reason)
+    if (action.paidNote !== undefined && (typeof action.paidNote !== 'string' || action.paidNote.length > 1000)) return false
+    if (action.kind === 'payNote') return action.paidNote !== undefined && action.paidPercent === undefined && action.release === undefined
+    const percent = action.paidPercent ?? 100
+    return order.paidOn === undefined && Number.isInteger(percent) && percent >= 1 && percent <= 100 &&
+      (action.release === undefined || (typeof action.release === 'boolean' && percent < 100))
   }
-  if (action.paidAmount !== undefined || action.paidNote !== undefined) return false
+  if ([action.paidAmount, action.paidNote, action.paidPercent, action.release].some((value) => value !== undefined)) return false
   if (orderPaymentBlocksAction(order, action)) return false
   if (action.kind === 'start') {
     return order.state === 'pending' && (scanner || order.salesOwner === actor) && order.stages[0]?.id === action.stage
@@ -183,7 +191,7 @@ export function canCreateOrder (
   if (attributes.workPriority !== undefined && !isWorkPriority(attributes.workPriority)) return false
   // A new order runs at once, or waits until someone starts it (for example by scanning its QR code).
   if (attributes.state !== undefined && attributes.state !== 'active' && attributes.state !== 'pending') return false
-  if (['paidOn', 'paidBy', 'paidAmount', 'paidNote'].some((field) => field in attributes)) return false
+  if (['paidOn', 'paidBy', 'paidAmount', 'paidNote', 'paidPercent', 'paymentReleased'].some((field) => field in attributes)) return false
   // The system copies the name of an added flow.
   if ('flowName' in attributes) return false
   const { flow, customStages } = attributes

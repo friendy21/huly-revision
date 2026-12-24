@@ -57,6 +57,7 @@ export async function dashboardData (options: Options): Promise<Map<DashboardCar
     })(),
     (async () => {
       if (![...allowed].some((id) => id.startsWith('order'))) return
+      const prices = new Map(allowed.has('orderPaid') ? (await find('departments:class:OrderPrice')).map((item) => [item._id, item.paid]) : [])
       for (const order of await find('departments:class:Order')) {
         const row = { id: order._id, title: [order.number, order.title].filter(Boolean).join(' '), href: orderPanel(order._id) }
         const stage = order.stages?.[order.current]
@@ -64,7 +65,7 @@ export async function dashboardData (options: Options): Promise<Map<DashboardCar
         push('orderNew', { ...row, at: when, person: order.salesOwner })
         if (order.workPriority === 'urgent') push('orderUrgent', { ...row, at: when, person: order.salesOwner })
         if (order.paidOn !== undefined) {
-          const amount = Number(String(order.paidAmount ?? '').replace(/[, ]/g, ''))
+          const amount = Number(String(prices.get(order._id) ?? order.paidAmount ?? '').replace(/[, ]/g, ''))
           if (Number.isFinite(amount)) push('orderPaid', { ...row, at: order.paidOn, person: order.salesOwner, value: amount })
         }
         if (stage === undefined || order.state !== 'active') continue
