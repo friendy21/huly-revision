@@ -3,7 +3,7 @@
   import attachment, { type Photo } from '@hcengineering/attachment'
   import { generateId, SortingOrder, type Ref } from '@hcengineering/core'
   import { getPersonByPersonId } from '@hcengineering/contact-resources'
-  import { createQuery, getBlobRef, getClient, uploadFile } from '@hcengineering/presentation'
+  import { compressPicture, createQuery, getBlobRef, getClient, proofPicture, uploadFile } from '@hcengineering/presentation'
   import materials, {
     currentDateInput, parseQuantity, purchaseIssues, purchaseMaterialDeleted, type Material, type PurchaseIssue, type PurchaseLine,
     type PurchaseOrder, type PurchasePhotoKind, type PurchaseStatus
@@ -153,8 +153,9 @@
     busy = true
     error = ''
     try {
-      for (const file of Array.from(files)) {
-        if (!file.type.startsWith('image/')) throw new Error()
+      for (const picked of Array.from(files)) {
+        if (!picked.type.startsWith('image/')) throw new Error()
+        const file = await compressPicture(picked, proofPicture)
         const { uuid } = await uploadFile(file)
         const result = await purchaseAction('photo', {
           id: orderId, category, photo: { file: uuid, name: file.name, type: file.type, size: file.size, lastModified: file.lastModified }

@@ -2,6 +2,18 @@
 // Short page texts in Chinese with their English versions; other languages use English.
 
 export const en: Record<string, string> = {
+  "压缩旧图片": 'Compress old pictures',
+  "把以前上传的物料图片缩到大约 20 KB，打开会快很多。原图会另外留一份，报价单里的图片不受影响。": 'Shrinks earlier material pictures to about 20 KB so they open much faster. The originals are kept, and pictures in quotations stay as they are.',
+  "图片读取失败，请重试": 'The pictures could not be read. Please try again',
+  "已处理 {done} / {all} 张，请不要关闭这一页": '{done} of {all} done. Please keep this page open',
+  "没有需要压缩的图片": 'No pictures to compress',
+  "还有 {count} 张大图，共 {size}": '{count} big pictures, {size} in total',
+  "缩小了 {count} 张：{before} 变成 {after}": '{count} pictures compressed: {before} became {after}',
+  "{count} 张不能再缩小，保持原样": '{count} pictures cannot get smaller and stay as they are',
+  "{count} 张没有成功，可以再按一次": '{count} pictures failed. You can press it again',
+  "正在停止": 'Stopping',
+  "停止": 'Stop',
+  "开始压缩": 'Start',
   "导入/导出": 'Import / Export',
   "管理": 'Manage',
   "导入情况": 'Import status',

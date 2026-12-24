@@ -20,7 +20,7 @@
   import attachment, { type Photo } from '@hcengineering/attachment'
   import core, { generateId, isOwnerOrMaintainer, type Ref } from '@hcengineering/core'
   import { type IntlString } from '@hcengineering/platform'
-  import { createQuery, departmentModuleLevel, getBlobRef, getClient, uploadFile } from '@hcengineering/presentation'
+  import { compressPicture, createQuery, departmentModuleLevel, getBlobRef, getClient, referencePicture, uploadFile } from '@hcengineering/presentation'
   import { Label, WorkMenu, languageStore } from '@hcengineering/ui'
   import materials, {
     formatQuantity,
@@ -37,6 +37,7 @@
   import { materialManagers } from '../materialManagers'
   import PhotoDialog from './PhotoDialog.svelte'
   import StockDialog from './StockDialog.svelte'
+  import CompressPhotosDialog from './CompressPhotosDialog.svelte'
   import LowStockSettingsDialog from './LowStockSettingsDialog.svelte'
   import { createWorkbook, datedFilename, downloadWorkbook, formatDateTime } from '../xlsx'
   import { recordExport } from '../audit'
@@ -167,6 +168,7 @@
   let latestImport: number | undefined
   let importing = false
   let editingRecipients = false
+  let compressing = false
   let editing = false
   let selected: Material | undefined
   let draft: Draft = emptyDraft()
@@ -433,17 +435,18 @@
   }
 
   async function addPhoto (): Promise<void> {
-    const file = fileInput.files?.item(0)
+    const picked = fileInput.files?.item(0)
     const item = selected
     fileInput.value = ''
-    if (file === undefined || file === null || item === undefined) return
-    if (!file.type.startsWith('image/')) {
+    if (picked === undefined || picked === null || item === undefined) return
+    if (!picked.type.startsWith('image/')) {
       error = materials.string.SelectImage
       return
     }
     uploading = true
     error = undefined
     try {
+      const file = await compressPicture(picked, referencePicture)
       const { uuid, metadata } = await uploadFile(file)
       const ops = client.apply('materials-stock')
       ops.match(materials.class.Material, { _id: item._id })
@@ -479,6 +482,7 @@
       {#if isOwnerOrMaintainer()}
         <WorkMenu label={$t('管理')} let:close>
           <button on:click={() => { close(); editingRecipients = true }}><Label label={materials.string.PageRecipients} /></button>
+          <button on:click={() => { close(); compressing = true }}>{$t('压缩旧图片')}</button>
         </WorkMenu>
       {/if}
       <button
@@ -702,6 +706,7 @@
 {/if}
 {#if priceTargets !== undefined}<ReferencePriceDialog items={priceTargets} on:close={() => (priceTargets = undefined)} />{/if}
 {#if importing}<ImportDialog on:close={() => (importing = false)} />{/if}
+{#if compressing}<CompressPhotosDialog on:close={() => (compressing = false)} />{/if}
 {#if editingRecipients}<LowStockSettingsDialog on:close={() => (editingRecipients = false)} />{/if}
 {#if stockTarget !== undefined}
   <StockDialog material={stockTarget.material} kind={stockTarget.kind} on:close={() => (stockTarget = undefined)} />

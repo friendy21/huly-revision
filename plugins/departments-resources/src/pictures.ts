@@ -1,4 +1,5 @@
 // Copyright © 2026 Auraplex. Licensed under the Eclipse Public License, Version 2.0.
+import { proofPicture, shrinkBitmap } from '@hcengineering/presentation'
 
 /** Redrawing shrinks phone pictures and drops hidden data such as the GPS position. */
 function draw (source: ImageBitmap | HTMLVideoElement, width: number, height: number, side: number): HTMLCanvasElement {
@@ -24,15 +25,13 @@ function small (source: ImageBitmap | HTMLVideoElement, width: number, height: n
   throw new Error('too large')
 }
 
-/** A photo ready to be stored: a small JPEG as a data URL and the full picture as a file. */
+/** A photo ready to be stored: a small JPEG as a data URL and a clear picture of about 200 KB as a file. */
 export async function preparePhoto (file: File, name: string): Promise<{ thumb: string, full: File }> {
   const bitmap = await createImageBitmap(file)
   try {
     const thumb = small(bitmap, bitmap.width, bitmap.height, [480, 360, 240], 80_000)
-    const full = await new Promise<Blob | null>((resolve) => {
-      draw(bitmap, bitmap.width, bitmap.height, 1920).toBlob(resolve, 'image/jpeg', 0.85)
-    })
-    if (full === null) throw new Error('not readable')
+    const full = await shrinkBitmap(bitmap, proofPicture, 'image/jpeg')
+    if (full === undefined) throw new Error('not readable')
     return { thumb, full: new File([full], name, { type: 'image/jpeg' }) }
   } finally {
     bitmap.close()
