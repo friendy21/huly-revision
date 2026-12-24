@@ -627,8 +627,11 @@
         draft
       )
       if (!(await ops.commit()).result) throw new Error('conflict')
-      const current = await client.findOne(hr.class.Department, { _id: selected._id })
-      const access = current === undefined ? undefined : hierarchy.asIf(current, departments.mixin.DepartmentAccess)
+      // Wait for the saved version to reach this page: an older copy here would show the old choices as unsaved changes.
+      const { _id, modifiedOn } = selected
+      const fresh = (): DepartmentAccess | undefined => rows.find((row) => row._id === _id && row.modifiedOn !== modifiedOn)
+      for (let i = 0; i < 50 && fresh() === undefined; i++) await new Promise((resolve) => setTimeout(resolve, 100))
+      const access = fresh()
       if (access !== undefined) {
         selected = access
         draft = clone(access)
