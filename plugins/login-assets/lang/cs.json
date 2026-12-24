@@ -6,6 +6,13 @@
     "IncorrectValue": "Nesprávná hodnota {field}"
   },
   "string": {
+    "JoinWaiting": "Request submitted. Waiting for administrator approval.",
+    "JoinDenied": "Your request was declined. Please contact your company administrator.",
+    "JoinRetry": "Apply again",
+    "JoinOffline": "Connection failed. Retrying…",
+    "JoinLogout": "Sign out",
+    "JoinChecking": "Checking your request…",
+    "JoinUnconfirmed": "Verify your email or contact your company administrator.",
     "LogIn": "Přihlásit se",
     "SignUp": "Zaregistrovat se",
     "ChangePassword": "Změnit heslo",

@@ -27,6 +27,13 @@ export default mergeIds(loginId, login, {
     IncorrectValue: '' as StatusCode<{ field: string }>
   },
   string: {
+    JoinWaiting: '' as IntlString,
+    JoinDenied: '' as IntlString,
+    JoinRetry: '' as IntlString,
+    JoinOffline: '' as IntlString,
+    JoinLogout: '' as IntlString,
+    JoinChecking: '' as IntlString,
+    JoinUnconfirmed: '' as IntlString,
     CreateWorkspace: '' as IntlString,
     HaveWorkspace: '' as IntlString,
     LastName: '' as IntlString,

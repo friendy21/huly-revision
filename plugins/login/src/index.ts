@@ -30,6 +30,7 @@ export const pages = [
   'login',
   'signup',
   'createWorkspace',
+  'joinRequest',
   'password',
   'recovery',
   'selectWorkspace',

@@ -6,6 +6,13 @@
     "IncorrectValue": "Valore non corretto {field}"
   },
   "string": {
+    "JoinWaiting": "Request submitted. Waiting for administrator approval.",
+    "JoinDenied": "Your request was declined. Please contact your company administrator.",
+    "JoinRetry": "Apply again",
+    "JoinOffline": "Connection failed. Retrying…",
+    "JoinLogout": "Sign out",
+    "JoinChecking": "Checking your request…",
+    "JoinUnconfirmed": "Verify your email or contact your company administrator.",
     "ChangePassword": "Cambia password",
     "CurrentPassword": "Password attuale",
     "NewPassword": "Nuova password",
