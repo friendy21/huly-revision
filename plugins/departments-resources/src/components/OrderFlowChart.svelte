@@ -89,7 +89,7 @@
   {#each cards as card, index (card.id)}
     {#if index > 0 || editable}
       <span class="gap" role="presentation" on:dragover={(event) => dragOver(event, index)}
-        on:drop={(event) => drop(event, index)}>{index > 0 ? '→' : '+'}</span>
+        on:drop={(event) => drop(event, index)} class:connector={index > 0}>{index > 0 ? '' : '+'}</span>
     {/if}
     <button class="card {card.status ?? ''}" class:selected={selected === card.id}
       draggable={editable && index >= firstEditable && (card.status === undefined || card.status === 'waiting')}
@@ -101,6 +101,7 @@
       on:dragover={(event) => dragOver(event, index)}
       on:drop={(event) => drop(event, index)}
       on:click={() => dispatch('select', card.id)}>
+      <span class="dot">{card.status === 'done' ? '✓' : index + 1}</span>
       <strong>{card.name}</strong>
       {#if movable(index)}
         <span class="move">
@@ -108,7 +109,8 @@
           {#if index + 1 < cards.length}<span role="button" tabindex="0" title="→" on:click|stopPropagation={() => { move(index, 1) }} on:keydown|stopPropagation={(e) => { if (e.key === 'Enter') move(index, 1) }}>▶</span>{/if}
         </span>
       {/if}
-      <span>{card.department}</span>
+      {#if !card.department}<span class="missing"><Label label={departmentPlugin.string.FlowMissing} /></span>
+      {:else if card.department !== card.name}<span>{card.department}</span>{/if}
       {#if card.assignee !== undefined}<span><Label label={departmentPlugin.string.FlowAssignee} params={{ name: card.assignee }} /></span>{/if}
       {#if card.status}<span class="stage-status"><StatusTag status={card.status === 'done' || card.status === 'active' || card.status === 'approval' ? card.status : 'waiting'} label={statuses[card.status]} /></span>{/if}
       {#if card.status === 'active' && card.startedOn !== undefined}
@@ -131,8 +133,10 @@
   .move span { padding: 0.1rem 0.45rem; border-radius: 0.25rem; border: 1px solid var(--theme-divider-color); font-size: 0.7rem; cursor: pointer; }
   .move span:hover { background: var(--theme-button-hovered); }
   .chart, .palette { display: flex; gap: 0.4rem; flex-wrap: wrap; align-items: center; }
+  .chart { align-items: flex-start; flex-wrap: nowrap; overflow-x: auto; padding: .3rem; }
+  .card { flex-shrink: 0; }
   .palette { margin-bottom: 0.75rem; }
-  .palette button, .card {
+  .palette button {
     color: var(--theme-content-color);
     background: var(--theme-panel-color);
     border: 2px solid var(--theme-button-border);
@@ -142,18 +146,29 @@
   .card {
     box-sizing: border-box; display: flex; flex-direction: column; align-items: flex-start;
     gap: 0.2rem; text-align: start; padding: 0.6rem; width: 10rem; max-width: 100%;
-    height: 10.5rem; line-height: 1.2; overflow: auto;
+    line-height: 1.35; background: transparent; border: none; color: var(--theme-muted); cursor: pointer; overflow-wrap: anywhere;
   }
-  .card strong, .stage-status { color: var(--theme-caption-color); }
-  .stage-status { font-weight: 600; }
-  .selected { outline: 2px solid var(--theme-content-color); }
-  .done { border-color: var(--theme-won-color); }
-  .active { border-color: var(--theme-link-color); }
-  .approval { border-color: var(--theme-warning-color); }
-  .waiting { border-style: dashed; }
+  .dot { width: 44px; height: 44px; display: grid; place-items: center; border: 3px solid var(--theme-control-border); border-radius: 50%; font-weight: bold; font-size: 17px; box-sizing: border-box; }
+  .done .dot { border-color: var(--theme-success-color); background: var(--theme-success-color); color: var(--theme-on-accent); }
+  .active .dot { border-color: var(--theme-accent); color: var(--theme-accent); }
+  .approval .dot { border-color: var(--theme-warn); }
+  .missing { color: var(--theme-warn); }
+  .card strong, .stage-status { color: var(--theme-heading); }
+  .selected .dot { box-shadow: 0 0 0 4px var(--theme-active-surface); }
+  .selected strong { color: var(--theme-accent); text-decoration: underline; }
   .card[draggable='true'] { cursor: grab; }
   .drop-allowed { outline: 2px dashed var(--theme-link-color); }
   .drop-allowed.drop-target { outline: 3px solid var(--theme-link-color); background: var(--theme-button-hovered); }
   .drop-blocked { opacity: 0.5; filter: grayscale(1); cursor: not-allowed; }
-  .gap { padding: 0.65rem 0.2rem; color: var(--theme-caption-color); }
+  .connector { position: relative; }
+  .connector::before { content: ''; position: absolute; top: 31px; right: 0; width: 7rem; height: 3px; border-radius: 2px; background: var(--theme-line); pointer-events: none; }
+  .done + .connector::before { background: var(--theme-success-color); }
+  @media (max-width: 720px) {
+    .chart { flex-direction: column; gap: 0; }
+    .chart .card { display: grid; grid-template-columns: 44px 1fr; column-gap: .85rem; width: 100%; }
+    .dot { grid-row: 1/9; }
+    .chart .connector { padding: .55rem 1.8rem; }
+    .connector::before { top: 0; left: 31px; width: 3px; height: 100%; }
+  }
+  .gap { padding: 1.35rem 0.2rem; color: var(--theme-caption-color); }
 </style>

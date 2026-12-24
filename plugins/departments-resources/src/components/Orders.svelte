@@ -1,12 +1,13 @@
 <!-- Copyright © 2026 Auraplex. Licensed under the Eclipse Public License, Version 2.0. -->
 <script lang="ts">
-  import { Button, Component, DropdownLabels, EditBox, Label, Toggle, languageStore, WorkPrioritySelect, WorkPriorityMark, WorkMenu, type AnyComponent } from '@hcengineering/ui'
+  import { Button, Component, DropdownLabels, EditBox, Label, languageStore, WorkPrioritySelect, WorkPriorityMark, WorkMenu, type AnyComponent } from '@hcengineering/ui'
   import { clearDashboardListFilter, dashboardListFilter, departmentModuleLevel } from '@hcengineering/presentation'
   $: moduleCanEdit = $departmentModuleLevel('orders') === 'edit'
   import chunter from '@hcengineering/chunter'
   import contact, { formatName, type Channel, type Employee } from '@hcengineering/contact'
-  import core, { AccountRole, SortingOrder, generateId, getCurrentAccount, type AccountUuid, type Ref, type WorkPriority } from '@hcengineering/core'
+  import core, { AccountRole, SortingOrder, generateId, getCurrentAccount, type AccountUuid, type Ref, type WorkPriority, type StepFields as StepData, normalizeOrderStep } from '@hcengineering/core'
   import departments, {
+    flowId, flowKeys, stepCountdown, type FlowKey, type OrderFlow,
     type DepartmentAccess,
     type Order,
     type OrderAction,
@@ -17,6 +18,10 @@
   import hr, { type Department } from '@hcengineering/hr'
   import { getResource, translate, translateCB, type IntlString } from '@hcengineering/platform'
   import { createQuery, getClient } from '@hcengineering/presentation'
+  import { displayOrder, flowLabels, draftStages, validDraft, validDays, type DraftStage } from './flow'
+  import FlowEditor from './FlowEditor.svelte'
+  import StepFields from './StepFields.svelte'
+  import OrderStepper from './OrderStepper.svelte'
   import OrderFlowChart from './OrderFlowChart.svelte'
   import { onMount, tick } from 'svelte'
   import StatusTag from './StatusTag.svelte'
@@ -51,6 +56,32 @@
   $: L = (zhText: string, enText: string): string => ($languageStore === 'zh' ? zhText : enText)
   let startLater = false
   let showCreate = false
+  let flows: OrderFlow[] = []
+  let flow: FlowKey | 'free' = 'standard'
+  let customStages: DraftStage[] = []
+  let previewStage = ''
+  let copyKey: FlowKey = 'standard'
+  let editStep: number | undefined
+  let draft: StepData<AccountUuid> = { name: '' }
+  const stepLabels = {
+    estimate: departments.string.StepExpected, done: departments.string.StepFinished,
+    remaining: departments.string.OrderRemainingDays, overdue: departments.string.OrderOverdueDays
+  }
+  createQuery().query(departments.class.OrderFlow, { _id: { $in: flowKeys.map(flowId) } }, (docs) => { flows = docs })
+  $: preview = flow === 'free' ? customStages : draftStages(flow, flows, $languageStore)
+  $: previewItem = preview.find((it) => it.id === previewStage)
+  function editSubstep (index: number, step?: OrderStage['steps'][number]): void {
+    editStep = index
+    draft = step ? normalizeOrderStep(step) : { name: '' }
+  }
+  async function saveSubstep (): Promise<void> {
+    if (!inspected || editStep === undefined || busy) return
+    const index = editStep
+    await act(index < 0 ? 'stepAdd' : 'stepEdit', {
+      stage: inspected.id, ...draft, ...(index < 0 ? {} : { step: index, stepId: inspected.steps[index]?.id })
+    })
+    if (!error) editStep = undefined
+  }
   let scanning = false
   let showQr = false
   let qrImage = ''
@@ -192,7 +223,8 @@
   }
   type Role = 'admin' | 'supervisor' | 'employee' | 'reader'
 
-  let orders: Order[] = []
+  let sourceOrders: Order[] = []
+  $: orders = sourceOrders.map((order) => displayOrder(order, $languageStore))
   let staff: Employee[] = []
   let depts: DepartmentAccess[] = []
   let phones = new Map<string, string>()
@@ -260,7 +292,7 @@
   let notice = ''
 
   createQuery().query(departments.class.Order, {}, (res) => {
-    orders = res
+    sourceOrders = res
   }, { sort: { modifiedOn: SortingOrder.Descending } })
   createQuery().query(contact.mixin.Employee, { active: true }, (res) => {
     staff = res.filter((it) => it.personUuid != null)
@@ -324,7 +356,7 @@
   $: waitingOnMe = (it: Order): boolean => {
     const cur = it.stages[it.current]
     if (it.state !== 'active' || cur === undefined) return false
-    if (cur.status === 'active') return cur.assignee === me.uuid
+    if (cur.status === 'active') return cur.assignee === me.uuid || cur.steps.some((step) => !step.done && step.assignee === me.uuid)
     if (cur.status !== 'approval') return false
     return cur.approval?.by === 'person' ? cur.approval.person === me.uuid : roleOf(cur.department, me.uuid) === 'admin'
   }
@@ -352,6 +384,9 @@
   }
   $: kindText = {
     assign: local(departments.string.OrderAssign),
+    stepAdd: local(departments.string.FlowAddStep),
+    stepEdit: local(departments.string.StepEdit),
+    stepRemove: local(departments.string.StepRemove),
     step: local(departments.string.OrderCheckStep),
     complete: local(departments.string.OrderCompleteStage),
     takeover: local(departments.string.OrderOwnerTakeover),
@@ -397,6 +432,10 @@
     busy = true
     error = ''
     try {
+      if (flow === 'free' && (!canInsert || !validDraft(customStages, true))) {
+        error = local(departments.string.FlowRequired)
+        return
+      }
       const id = generateId<Order>()
       const ops = client.apply(undefined, 'order-create')
       await ops.createDoc(departments.class.Order, core.space.Workspace, {
@@ -405,6 +444,8 @@
         customer: customer.trim(),
         note: note.trim(),
         salesOwner: me.uuid,
+        flow,
+        ...(flow === 'free' ? { customStages } : {}),
         stages: [],
         current: 0,
         state: startLater ? 'pending' : 'active'
@@ -413,6 +454,9 @@
       title = ''
       customer = ''
       note = ''
+      flow = 'standard'
+      customStages = []
+      previewStage = ''
       showCreate = false
       selectedId = id
     } catch {
@@ -472,7 +516,7 @@
     notice = ''
     try {
       const ops = client.apply(selected._id, 'order-action')
-      if (kind === 'paid' || kind === 'unpaid') {
+      if (kind === 'paid' || kind === 'unpaid' || kind.startsWith('step')) {
         ops.match(departments.class.Order, { _id: selected._id, modifiedOn: selected.modifiedOn })
       }
       await ops.createDoc(departments.class.OrderAction, core.space.Workspace, {
@@ -523,7 +567,13 @@
   }
 
   $: if (!active || !canInsert) adjusting = false
-  $: inspected = adjusting ? selected?.stages.find((item) => item.id === openStage) : stage
+  $: focusStage = [selectedId, stage?.id, stage?.status].join('/')
+  $: if (focusStage) openStage = ''
+  $: inspected = openStage ? selected?.stages.find((item) => item.id === openStage) : adjusting ? undefined : stage ?? selected?.stages[selected.stages.length - 1]
+  $: inspectedKey = [selectedId, inspected?.id, selected?.modifiedOn].join('/')
+  $: if (inspectedKey) editStep = undefined
+  $: canManageSteps = (active || selected?.state === 'pending') && inspected?.status !== 'done' &&
+    (owner || inspectedRole === 'admin' || inspectedRole === 'supervisor')
   $: returned = stage !== undefined && actions.find((item) =>
     item.kind === 'return' || item.kind === 'complete' || item.kind === 'approve')?.target === stage.id
 
@@ -586,6 +636,45 @@
     <EditBox placeholder={departments.string.OrderOrderTitle} bind:value={title} />
     <EditBox placeholder={departments.string.OrderCustomer} bind:value={customer} />
     <EditBox placeholder={departments.string.OrderOptionalNote} bind:value={note} />
+    <div class="flow-picker">
+      <div class="choices">
+        {#each flowKeys as key}
+          <button aria-pressed={flow === key} on:click={() => { flow = key; previewStage = '' }}>
+            <strong><Label label={flowLabels[key]} /></strong>
+            <small><Label label={departments.string.FlowCount} params={{ count: draftStages(key, flows, $languageStore).length }} /></small>
+          </button>
+        {/each}
+        {#if canInsert}
+          <button aria-pressed={flow === 'free'} on:click={() => { flow = 'free'; previewStage = '' }}>
+            <strong><Label label={flowLabels.free} /></strong>
+            <small><Label label={departments.string.FlowArrange} /></small>
+          </button>
+        {/if}
+      </div>
+      {#if flow === 'free' && canInsert}
+        <div class="row">
+          <select bind:value={copyKey}>
+            {#each flowKeys as key}<option value={key}><Label label={flowLabels[key]} /></option>{/each}
+          </select>
+          <button on:click={() => {
+            if (!customStages.length || window.confirm(local(departments.string.FlowDiscard))) {
+              customStages = draftStages(copyKey, flows, $languageStore)
+              previewStage = customStages[0]?.id ?? ''
+            }
+          }}><Label label={departments.string.FlowCopy} /></button>
+        </div>
+        <FlowEditor bind:stages={customStages} bind:openStage={previewStage} depts={liveDepts} {staff} {busy} {moduleCanEdit} owner={canInsert} />
+      {:else}
+        <OrderStepper stages={preview} department={deptName} selected={previewStage} on:select={(event) => { previewStage = event.detail }} />
+        {#if previewItem}
+          {#each previewItem.steps as part}
+            <div>{part.name}{#if part.assignee} · {name(part.assignee)}{/if}
+              {#if part.estimateDays} · <Label label={departments.string.StepExpected} params={{ count: part.estimateDays }} />{/if}
+            </div>
+          {/each}
+        {/if}
+      {/if}
+    </div>
     <label class="start-later"><input type="checkbox" bind:checked={startLater} /> {L('先不开始（扫码或按"开始流程"再开始）', 'Start later (scan or press Start)')}</label>
     <Button kind="primary" label={departments.string.OrderPage5} disabled={busy || title.trim() === '' || customer.trim() === ''} on:click={createOrder} />
   </div>{/if}
@@ -604,6 +693,7 @@
               <button on:click|stopPropagation={() => open(it)}>
                 <span><WorkPriorityMark value={it.workPriority ?? 'normal'} />{it.number}</span>
                 <strong>{it.title}</strong>
+                {#if it.flow}<small class="hint"><Label label={flowLabels[it.flow]} /></small>{/if}
               </button>
             </td>
             <td><span class="cell-caption"><Label label={departments.string.OrderPage7} /></span>{it.customer}</td>
@@ -726,8 +816,6 @@
         <div class="progress-header">
           {#if !adjusting}
             <div class="order-progress">
-              <progress aria-label={local(departments.string.OrderProgress)} max={Math.max(1, selected.stages.length)}
-                value={selected.stages.filter((item) => item.status === 'done').length}></progress>
               {#if stage && selected.state !== 'cancelled'}
                 <div><Label label={departments.string.OrderStageProgress} params={{ current: selected.current + 1, total: selected.stages.length, stage: stage.name, assignee: name(stage.assignee) }} />
                   {#if awaitingPayment} · <Label label={departments.string.OrderStartsAfterPayment} />{/if}
@@ -751,7 +839,7 @@
         </div>
         {#if adjusting}
         <OrderFlowChart
-          cards={selected.stages.map((item) => ({ ...item, department: deptName(item.department), assignee: name(item.assignee) }))}
+          cards={selected.stages.map((item) => ({ ...item, department: deptName(item.department), assignee: item.assignee ? name(item.assignee) : undefined }))}
           departments={liveDepts.map((dept) => ({ id: dept._id, name: dept.name }))}
           editable={active && canInsert && !busy}
           firstEditable={selected.current + 1}
@@ -762,19 +850,18 @@
         />
 
         {:else}
-          <ul class="progress-stages">
-            {#each selected.stages.slice(0, selected.current) as item (item.id)}
-              <li>✓ {item.name} · {deptName(item.department)} · {name(item.assignee)}
-                {#if item.doneOn !== undefined} · {new Date(item.doneOn).toLocaleDateString()}{/if}
-              </li>
-            {/each}
-          </ul>
+          <OrderStepper stages={selected.stages} current={selected.current} selected={inspected?.id ?? ''}
+            department={deptName} person={name} {countdown} {awaitingPayment}
+            on:select={(event) => { openStage = event.detail }} />
         {/if}
-        {#if active && inspected !== undefined}
+        {#if inspected !== undefined}
           <div class="card">
-            <div><b>{inspected.name}</b>（{deptName(inspected.department)}）　<Label label={departments.string.OrderElapsed} params={{ duration: days(inspected.startedOn) }} /></div>
+            <div><b>{inspected.name}</b>
+              {#if inspected.department && deptName(inspected.department) !== inspected.name} · {deptName(inspected.department)}{/if}
+              {#if inspected.doneOn} · {time(inspected.doneOn)}{:else if inspected.startedOn && inspected.status !== 'waiting'} · <Label label={departments.string.OrderElapsed} params={{ duration: days(inspected.startedOn) }} />{/if}
+            </div>
             <label><Label label={departments.string.OrderPage9} />
-              {#if (owner || inspectedRole === 'admin' || inspectedRole === 'supervisor') && inspected.status !== 'done'}
+              {#if active && (owner || inspectedRole === 'admin' || inspectedRole === 'supervisor') && inspected.status !== 'done'}
                 <DropdownLabels selected={inspected.assignee ?? ''} autoSelect={false} disabled={busy}
                   items={[{ id: '', label: local(departments.string.OrderUnassigned) },
                     ...workers(inspected.department).flatMap((worker) => worker.personUuid == null ? [] :
@@ -782,7 +869,40 @@
                   on:selected={(event) => assignTo(event.detail, inspected?.id)} />
               {:else}<span>{name(inspected.assignee)}</span>{/if}
             </label>
-            {#if stage !== undefined && inspected.id === stage.id && stage.status === 'approval'}
+            {#each inspected.steps as part, i (part.id ?? i)}
+              {@const remaining = stepCountdown(inspected.status === 'waiting' ? { ...part, startedOn: undefined } : part, now)}
+              <div class="substep">
+                <label>
+                  <input type="checkbox" checked={part.done}
+                    disabled={busy || !active || inspected.id !== stage?.id || inspected.status !== 'active' || !(lead || inCharge || part.assignee === me.uuid)}
+                    on:change={(event) => {
+                      event.currentTarget.checked = part.done
+                      void act('step', { step: i, stepId: part.id })
+                    }} />
+                  {part.name}
+                </label>
+                {#if part.assignee}<span>{name(part.assignee)}</span>{/if}
+                {#if remaining}<span class:late={remaining.state === 'overdue'}><Label label={stepLabels[remaining.state]} params={{ count: remaining.count }} /></span>{/if}
+                {#if canManageSteps}
+                  <button disabled={busy} on:click={() => editSubstep(i, part)}><Label label={departments.string.StepEdit} /></button>
+                  <button disabled={busy} on:click={() => {
+                    if (window.confirm(local(departments.string.StepConfirm))) void act('stepRemove', { stage: inspected?.id, step: i, stepId: part.id, name: part.name })
+                  }}><Label label={departments.string.StepRemove} /></button>
+                {/if}
+              </div>
+            {/each}
+            {#if canManageSteps}
+              {#if editStep !== undefined}
+                <div class="row">
+                  <StepFields bind:value={draft} {staff} team={liveDepts.find((dept) => dept._id === inspected?.department)} />
+                  <button disabled={busy || !draft.name.trim() || !validDays(draft.estimateDays)} on:click={saveSubstep}><Label label={departments.string.OrderPage15} /></button>
+                  <button on:click={() => { editStep = undefined }}><Label label={departments.string.OrderPage16} /></button>
+                </div>
+              {:else}
+                <Button kind="regular" disabled={busy || inspected.steps.length >= 50} label={departments.string.FlowAddStep} on:click={() => editSubstep(-1)} />
+              {/if}
+            {/if}
+            {#if active && stage !== undefined && inspected.id === stage.id && stage.status === 'approval'}
               <p><Label label={departments.string.OrderPage19} /></p>
               {#if canApprove}
                 <div class="row">
@@ -791,20 +911,7 @@
                   <Button kind="regular" label={departments.string.OrderPage22} disabled={busy || reason.trim() === ''} on:click={() => act('reject', { reason })} />
                 </div>
               {/if}
-            {:else if stage !== undefined && inspected.id === stage.id && stage.status === 'active'}
-            {#if stage.steps.length > 0}
-              <div class="steps">
-                {#each stage.steps as step, i (i)}
-                  <label class="step"
-                    ><Toggle
-                      on={step.done}
-                      disabled={busy || !(lead || inCharge)}
-                      on:change={() => act('step', { step: i })}
-                    />{step.name}</label
-                  >
-                {/each}
-              </div>
-            {/if}
+            {:else if active && stage !== undefined && inspected.id === stage.id && stage.status === 'active'}
             <div class="row">
               <button disabled={busy || !(lead || inCharge)} on:click={() => act('complete')}>{stage.approval ? local(departments.string.OrderSubmitApproval) : local(departments.string.OrderHandOff)}</button>
             </div>
@@ -837,13 +944,6 @@
           <p class="ok"><Label label={departments.string.OrderPage27} /></p>
         {/if}
 
-        {#if !adjusting && active}
-          <ul class="progress-stages waiting-stages">
-            {#each selected.stages.slice(selected.current + 1) as item (item.id)}
-              <li>{item.name} · {deptName(item.department)} · {name(item.assignee)}</li>
-            {/each}
-          </ul>
-        {/if}
         <h4><Label label={departments.string.OrderPage24} /></h4>
         <ul class="people">
           {#each contacts(selected) as c (c.stage.id)}
@@ -872,7 +972,7 @@
               <span class="hint">{time(a.createdOn ?? a.modifiedOn)}</span>
               {a.auto === true && a.kind !== 'takeover' ? local(departments.string.OrderAutomatic) : name(a.actor)}：{a.kind === 'complete' && a.auto === true ? local(departments.string.OrderPaymentCompletedStage) : a.kind === 'complete' && selected.stages.find((item) => item.id === a.stage)?.approval ? local(departments.string.OrderApprovalSubmitted) : kindText[a.kind]}（{selected.stages.find((s) => s.id === a.stage)?.name ?? ''}{a.kind === 'return'
                 ? ` → ${selected.stages.find((s) => s.id === a.target)?.name ?? ''}`
-                : ''}{a.kind === 'assign' ? ` → ${name(a.assignee)}` : ''}{a.kind === 'insert' ? ` → ${a.name ?? ''}` : ''}）{a.kind === 'takeover' ? ' · ' + local(departments.string.OrderFormerAssignee, { person: name(a.previousAssignee) }) : ''}{a.reason ? `：${a.reason}` : ''}
+                : ''}{a.kind === 'assign' ? ` → ${name(a.assignee)}` : ''}{a.kind === 'insert' || a.kind.startsWith('step') ? ` → ${a.name ?? ''}` : ''}）{a.kind === 'takeover' ? ' · ' + local(departments.string.OrderFormerAssignee, { person: name(a.previousAssignee) }) : ''}{a.reason ? `：${a.reason}` : ''}
             </li>
             {:else if entry.problem !== undefined}
               {@const event = entry.problem.history[0]}
@@ -896,6 +996,16 @@
 </section>
 
 <style>
+  .create > .flow-picker { max-width: 100%; flex: 1 0 100%; min-width: 0; display: grid; grid-template-columns: minmax(0,1fr); gap: 1rem; box-sizing: border-box; }
+  .choices { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(9rem,100%),1fr)); gap: .65rem; }
+  .choices button { display: grid; gap: .25rem; text-align: start; padding: .8rem; color: var(--theme-heading); background: var(--theme-surface); border-radius: .5rem; }
+  .choices button[aria-pressed=true] { border-color: var(--theme-accent); background: var(--theme-active-surface); }
+  .choices small, .substep span { color: var(--theme-muted); }
+  .substep { display: flex; align-items: center; gap: .75rem; padding: .7rem 0; border-top: 1px solid var(--theme-line); flex-wrap: wrap; }
+  .substep label { display: flex; align-items: center; gap: .75rem; flex: 1 1 9rem; overflow-wrap: anywhere; }
+  .substep input { width: 18px; height: 18px; accent-color: var(--theme-accent); }
+  .substep span.late { color: var(--theme-overdue); font-weight: 600; }
+
   .cancel-box { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; margin: 0.5rem 0; }
   .cancel-box .hint { flex-basis: 100%; margin: 0; }
   .scan-btn, .qr-btn { margin-left: 0.5rem; padding: 0.25rem 0.75rem; border-radius: 0.375rem; border: 1px solid var(--theme-divider-color); background: var(--theme-button-default); color: var(--theme-caption-color); cursor: pointer; font-size: 0.8rem; font-weight: 500; }
@@ -922,9 +1032,6 @@
   .progress-header { display: flex; align-items: flex-start; justify-content: space-between; gap: 0.75rem; }
   .progress-header button { margin-inline-start: auto; white-space: nowrap; }
   .order-progress { flex: 1; min-width: 0; color: var(--theme-caption-color); }
-  .order-progress progress { width: 100%; accent-color: var(--theme-link-color); }
-  .progress-stages { display: grid; gap: 0.4rem; margin: 0; padding: 0; list-style: none; color: var(--theme-content-color); }
-  .waiting-stages { color: var(--theme-dark-color); }
   .head { display: grid; gap: var(--theme-work-gap); }
   .head > button { justify-self: start; }
   .orders-heading, .heading-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--theme-work-gap); }
@@ -936,8 +1043,8 @@
   .tabs button, .scan-btn { white-space: normal; }
   .create, .row { display: flex; gap: 0.5rem; flex-wrap: wrap; align-items: center; }
   /* The new-order fields look like boxes, so it is clear where to type. */
-  .create { padding: 0.6rem; border: 1px solid var(--theme-divider-color); border-radius: 0.5rem; }
-  .create > :global(*:not(label):not(button)) { flex: 1 1 10rem; min-width: 8rem; padding: 0.4rem 0.6rem; border: 1px solid var(--theme-divider-color); border-radius: 0.375rem; background: var(--theme-bg-color); }
+  .create { flex-shrink: 0; padding: 0.6rem; border: 1px solid var(--theme-divider-color); border-radius: 0.5rem; }
+  .create > :global(*:not(label):not(button):not(.flow-picker)) { flex: 1 1 10rem; min-width: 8rem; padding: 0.4rem 0.6rem; border: 1px solid var(--theme-divider-color); border-radius: 0.375rem; background: var(--theme-bg-color); }
   .start-later input { margin: 0; }
   .detail { position: relative; }
   .detail-title { display: flex; align-items: center; flex-wrap: wrap; gap: var(--theme-work-gap); }
@@ -976,13 +1083,8 @@
   tbody tr { cursor: pointer; }
   tbody tr.sel { background: var(--theme-button-hovered); }
   .detail { flex: 1 1 26rem; min-width: 0; display: flex; flex-direction: column; gap: 0.6rem; border: 1px solid var(--theme-divider-color); border-radius: 0.5rem; padding: 0.8rem; }
-  .progress { display: flex; flex-wrap: wrap; gap: 0.3rem; align-items: center; }
-  .chip { padding: 0.15rem 0.5rem; border-radius: 1rem; border: 1px solid var(--theme-divider-color); }
-  .chip.current { border-color: var(--theme-accent); }
-  .sep { color: var(--theme-dark-color); }
   .card { display: flex; flex-direction: column; gap: 0.5rem; padding: 0.6rem; border-radius: 0.4rem; background: var(--theme-button-default); }
   .card label { display: flex; gap: 0.5rem; align-items: center; }
-  .steps { display: flex; flex-direction: column; gap: 0.2rem; }
   .people, .history { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.35rem; }
   .people li { display: flex; gap: 0.5rem; align-items: center; flex-wrap: wrap; }
   .people a { color: var(--theme-link-color); }

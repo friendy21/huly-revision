@@ -2,13 +2,14 @@
 <!-- Automation rules: "when → if → do" for orders and applications, with a dry run and a run log.
      Super admins and company admins manage all rules; department admins only rules limited to their departments. -->
 <script lang="ts">
+  import { draftStages } from './flow'
   import card, { type Card } from '@hcengineering/card'
   import contact, { formatName, type Employee } from '@hcengineering/contact'
   import core, { getCurrentAccount, isOwnerOrMaintainer, SortingOrder, type AccountUuid, type Ref } from '@hcengineering/core'
   import departments, {
-    applicationRuleEvent, applicationTargets, defaultOrderStages, memberDepartments, orderRuleEvent, orderTargets,
+    applicationRuleEvent, applicationTargets, flowKeys, flowId, memberDepartments, orderRuleEvent, orderTargets,
     ruleActionKinds, ruleApplies, ruleDepartments, ruleRecipients, ruleText, ruleTriggerKinds, validRule,
-    type DepartmentAccess, type Order, type OrderFlow, type OrderFlowStage, type OrderRule, type RuleAction,
+    type DepartmentAccess, type Order, type OrderFlowStage, type OrderRule, type RuleAction,
     type RuleActionKind, type RuleCondition, type RuleRun, type RuleTarget, type RuleTrigger, type RuleTriggerKind
   } from '@hcengineering/departments'
   import hr, { type Department } from '@hcengineering/hr'
@@ -26,12 +27,13 @@
   let rules: OrderRule[] = []
   let teams: DepartmentAccess[] = []
   let staff: Employee[] = []
-  let flow: OrderFlowStage[] = defaultOrderStages
+  let flow: OrderFlowStage[] = []
   let orders: Order[] = []
   createQuery().query(departments.class.OrderRule, {}, (docs) => { rules = docs }, { sort: { createdOn: SortingOrder.Ascending } })
   createQuery().query(contact.mixin.Employee, { active: true }, (docs) => { staff = docs })
-  createQuery().query(departments.class.OrderFlow, { _id: departments.ids.OrderFlow }, (docs) => {
-    flow = docs[0]?.stages !== undefined && docs[0].stages.length > 0 ? (docs[0] as OrderFlow).stages : defaultOrderStages
+  createQuery().query(departments.class.OrderFlow, { _id: { $in: flowKeys.map(flowId) } }, (docs) => {
+    const stages = flowKeys.flatMap((key) => draftStages(key, docs, $languageStore))
+    flow = [...new Map(stages.map((stage) => [stage.id, stage])).values()]
   })
   createQuery().query(departments.class.Order, { state: { $in: ['active', 'pending', 'done'] } }, (docs) => { orders = docs },
     { sort: { modifiedOn: SortingOrder.Descending }, limit: 100 })
