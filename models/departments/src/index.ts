@@ -95,6 +95,8 @@ export class TOrder extends TDoc implements Order {
   @Prop(TypeString(), departments.string.Customer) customer!: string
   @Prop(TypeString(), departments.string.Note) note!: string
   @Prop(TypeAccountUuid(), departments.string.SalesOwner) salesOwner!: Order['salesOwner']
+  @Hidden() flow?: Order['flow']
+  @Hidden() customStages?: Order['customStages']
   @Hidden() stages!: Order['stages']
   @Prop(TypeNumber(), departments.string.CurrentStage) current!: number
   @Prop(TypeString(), departments.string.OrderState) state!: Order['state']
@@ -119,6 +121,8 @@ export class TOrderAction extends TDoc implements OrderAction {
   @Hidden() stageOrder?: string[]
   @Hidden() assignee?: OrderAction['assignee']
   @Hidden() step?: number
+  @Hidden() stepId?: string
+  @Hidden() estimateDays?: number
   @Hidden() target?: string
   @Hidden() name?: string
   @Hidden() department?: OrderAction['department']

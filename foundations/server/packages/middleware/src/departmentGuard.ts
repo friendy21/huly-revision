@@ -69,6 +69,7 @@ import {
   type DepartmentPolicy
 } from './departmentPolicy'
 import { ruleDepartments, validRule, type RuleLike } from './ruleShape'
+import { orderFlowIds } from '@hcengineering/core'
 import { canChangeFlow, canCreateOrder, canEditOrder, canOrderAction, orderPaymentBlocksAction, type OrderLike, type RoleOf } from './orderPolicy'
 import { isOwner, isSystem } from './utils'
 import { problemClass, problemDomain, problemsRequest } from './problems'
@@ -1495,15 +1496,16 @@ export class DepartmentGuardMiddleware extends BaseMiddleware implements Middlew
     const actor = ctx.contextData.account.uuid
     const create = tx._class === core.class.TxCreateDoc
     const attributes = create ? ((tx as TxCreateDoc<Doc>).attributes as unknown as Record<string, unknown>) : {}
+    const live = this.departments.filter((d) => !d.archived)
+    const ids = live.map((d) => d._id as string)
     if (tx.objectClass === orderActionClass) {
       // The history is never edited, not even by super admins.
       if (!create || attributes.actor !== actor || attributes.auto !== undefined || attributes.previousAssignee !== undefined) forbidden()
       const order = await this.findOne(ctx, orderClass, attributes.order as Ref<Doc>)
       if (order === undefined) forbidden()
-      const live = this.departments.filter((d) => !d.archived)
       const ok = canOrderAction(order as unknown as OrderLike, attributes as any, actor, owner, this.roleOf, {
         adminSomewhere: live.some((d) => d.members.admin.includes(actor)),
-        departments: live.map((d) => d._id as string),
+        departments: ids,
         maintainer: ctx.contextData.account.role === AccountRole.Maintainer
       })
       if (!ok) {
@@ -1519,7 +1521,7 @@ export class DepartmentGuardMiddleware extends BaseMiddleware implements Middlew
         const works = this.departments.some(
           (d) => !d.archived && departmentRoles.some((r) => r !== 'reader' && d.members[r].includes(actor))
         )
-        if (!canCreateOrder(attributes, actor, owner, works)) forbidden()
+        if (!canCreateOrder(attributes, actor, owner, works, ids, this.roleOf)) forbidden()
         return
       }
       if (tx._class !== core.class.TxUpdateDoc) {
@@ -1536,8 +1538,10 @@ export class DepartmentGuardMiddleware extends BaseMiddleware implements Middlew
       return
     }
     // Order flow template
+    if (!Object.values<string>(orderFlowIds).includes(tx.objectId)) forbidden()
     if (create) {
-      if (!owner) forbidden()
+      if (!owner || !Array.isArray(attributes.stages) ||
+        !canChangeFlow([], attributes.stages, actor, owner, this.roleOf, ids)) forbidden()
       return
     }
     if (tx._class !== core.class.TxUpdateDoc) forbidden()
@@ -1545,7 +1549,7 @@ export class DepartmentGuardMiddleware extends BaseMiddleware implements Middlew
     if (Object.keys(ops).some((key) => key !== 'stages') || !Array.isArray(ops.stages)) forbidden()
     const flow = await this.findOne(ctx, orderFlowClass, tx.objectId)
     const before = ((flow as unknown as { stages?: unknown[] } | undefined)?.stages ?? []) as any[]
-    if (!canChangeFlow(before, ops.stages, actor, owner, this.roleOf)) forbidden()
+    if (!canChangeFlow(before, ops.stages, actor, owner, this.roleOf, ids)) forbidden()
   }
 
   private async checkDepartment (ctx: MeasureContext<SessionData>, tx: TxCUD<Doc>, newDepartments?: Set<Ref<Doc>>): Promise<void> {

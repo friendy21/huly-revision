@@ -1,5 +1,5 @@
 // Copyright © 2026 Auraplex. Licensed under the Eclipse Public License, Version 2.0.
-import type { DashboardTile } from '@hcengineering/core'
+import { orderFlowIds, type StepFields, type DashboardTile } from '@hcengineering/core'
 import type { MasterTag } from '@hcengineering/card'
 import type { CompanyModuleDefaults, AccountUuid, Class, Client, Doc, Mixin, ModuleAccess, ModuleExtra, Ref, Space } from '@hcengineering/core'
 import type { Department } from '@hcengineering/hr'
@@ -52,7 +52,7 @@ export interface OrderFlowStage {
   waitForPayment?: boolean
   limitDays?: number
   approval?: OrderApproval
-  steps: string[]
+  steps: Array<string | StepFields<AccountUuid>>
 }
 
 /** The order flow every new order copies. Changes only affect orders created afterwards. */
@@ -67,7 +67,7 @@ export interface OrderStage {
   department?: Ref<Department>
   status: OrderStageStatus
   assignee?: AccountUuid
-  steps: Array<{ name: string, done: boolean }>
+  steps: Array<StepFields<AccountUuid> & { id?: string, done: boolean, notified?: boolean, startedOn?: number, doneOn?: number }>
   limitDays?: number
   approval?: OrderApproval
   startedOn?: number
@@ -78,7 +78,10 @@ export interface OrderStage {
 }
 
 /** A customer order moving through the stages. Only the system changes stages (via OrderAction). */
+export type FlowKey = keyof typeof orderFlowIds
 export interface Order extends Doc {
+  flow?: FlowKey | 'free'
+  customStages?: OrderFlowStage[]
   workPriority?: import('@hcengineering/core').WorkPriority
   number: string
   title: string
@@ -102,7 +105,7 @@ export interface Order extends Doc {
   linkSpaces?: Record<string, Ref<Space>>
 }
 
-export type OrderActionKind = 'assign' | 'step' | 'complete' | 'escalate' | 'return' | 'insert' | 'reorder' | 'approve' | 'reject' | 'start' | 'scan' | 'cancel' | 'paid' | 'unpaid' | 'takeover' | 'paymentContinues'
+export type OrderActionKind = 'assign' | 'stepAdd' | 'stepEdit' | 'stepRemove' | 'step' | 'complete' | 'escalate' | 'return' | 'insert' | 'reorder' | 'approve' | 'reject' | 'start' | 'scan' | 'cancel' | 'paid' | 'unpaid' | 'takeover' | 'paymentContinues'
 
 /** A request to move an order; checked by the server, applied by the system, kept as history. */
 export interface OrderAction extends Doc {
@@ -112,6 +115,8 @@ export interface OrderAction extends Doc {
   actor: AccountUuid
   assignee?: AccountUuid
   step?: number
+  stepId?: string
+  estimateDays?: number
   target?: string
   reason?: string
   paidAmount?: string
@@ -126,13 +131,31 @@ export interface OrderAction extends Doc {
   previousAssignee?: AccountUuid
 }
 
-export const defaultOrderStages: OrderFlowStage[] = [
-  { id: 'sales', name: '销售', steps: [] },
-  { id: 'design', name: '设计', waitForPayment: true, steps: [] },
-  { id: 'production', name: '生产', steps: [] },
-  { id: 'engineering', name: '工程', steps: [] },
-  { id: 'training', name: '去客户工厂教', steps: [] }
-]
+export const flowKeys = Object.keys(orderFlowIds) as FlowKey[]
+export const flowId = (key: FlowKey): Ref<OrderFlow> => orderFlowIds[key] as Ref<OrderFlow>
+
+const stageNames = {
+  sales: '销售', design: '设计', confirmation: '客户确认', materials: '采购备料', assembly: '组装',
+  testing: '测试', shipping: '发货', training: '安装培训', delivery: '发货安装',
+  purchase: '采购', receipt: '到货检查', assessment: '检查评估', repair: '拆机维修'
+}
+
+function defaults (...ids: Array<keyof typeof stageNames>): OrderFlowStage[] {
+  return ids.map((id, index) => ({ id, name: stageNames[id], waitForPayment: index === 1, steps: [] }))
+}
+
+export const flowDefaults = {
+  standard: defaults('sales', 'materials', 'assembly', 'testing', 'shipping', 'training'),
+  custom: defaults('sales', 'design', 'confirmation', 'materials', 'assembly', 'testing', 'delivery'),
+  procurement: defaults('sales', 'purchase', 'receipt', 'shipping'),
+  overhaul: defaults('sales', 'assessment', 'repair', 'assembly', 'testing', 'shipping')
+}
+export const defaultOrderStages = flowDefaults.standard
+
+export function templateStages (key: FlowKey, flows: OrderFlow[]): OrderFlowStage[] {
+  const saved = flows.find((it) => it._id === flowId(key))?.stages
+  return saved?.length ? saved : flowDefaults[key]
+}
 
 export type AuditKind = 'update' | 'delete' | 'login' | 'view' | 'export' | 'search' | 'alert' | 'whatsapp'
 

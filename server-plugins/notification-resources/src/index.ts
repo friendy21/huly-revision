@@ -30,7 +30,8 @@ import departments, {
   type OrderRule,
   type RuleEvent,
   type RuleRun,
-  defaultOrderStages,
+  flowId,
+  templateStages,
   defaultTrackingSettings,
   type AuditEvent,
   type Order,
@@ -69,6 +70,7 @@ import core, {
   RefTo,
   SortingOrder,
   generateId,
+  normalizeOrderStep,
   type UserStatus,
   systemAccountUuid,
   Space,
@@ -1881,11 +1883,28 @@ async function autoAssignee (control: TriggerControl, department: Ref<Doc> | und
   return access.supervisors[0] ?? access.administrators[0]
 }
 
+async function startSteps (
+  control: TriggerControl, results: Tx[], tx: TxCUD<Doc>, order: Order, stage: OrderStage
+): Promise<void> {
+  for (const step of stage.steps) {
+    if (!step.done) step.startedOn = tx.modifiedOn
+    await notifyStep(control, results, tx, order, stage, step)
+  }
+}
+
+async function notifyStep (
+  control: TriggerControl, results: Tx[], tx: TxCUD<Doc>, order: Order, stage: OrderStage, step: OrderStage['steps'][number]
+): Promise<void> {
+  if (stage.status === 'waiting' || step.assignee === undefined || step.notified === true) return
+  await notifyOrder(control, results, tx, order, [step.assignee], departments.string.OrderAssigned,
+    `${order.number} ${order.title} · ${stage.name} / ${step.name}：由你负责`, 'You are responsible for this sub-step.')
+  step.notified = true
+}
+
 async function setupOrder (control: TriggerControl, tx: TxCreateDoc<Order>): Promise<Tx[]> {
-  const flow = (
-    await control.findAll(control.ctx, departments.class.OrderFlow, { _id: departments.ids.OrderFlow }, { limit: 1 })
-  )[0]
-  const template = flow?.stages !== undefined && flow.stages.length > 0 ? flow.stages : defaultOrderStages
+  const key = tx.attributes.flow ?? 'standard'
+  const template = key === 'free' ? tx.attributes.customStages ?? [] : templateStages(key,
+    await control.findAll(control.ctx, departments.class.OrderFlow, { _id: flowId(key) }, { limit: 1 }))
   const now = tx.modifiedOn
   // A pending order waits until someone starts it (for example by scanning its QR code).
   const pending = tx.attributes.state === 'pending' || template[0]?.waitForPayment === true
@@ -1899,7 +1918,7 @@ async function setupOrder (control: TriggerControl, tx: TxCreateDoc<Order>): Pro
     status: i === 0 && !pending ? 'active' : 'waiting',
     // The salesperson who takes the order runs the first stage.
     assignee: i === 0 ? tx.attributes.salesOwner : undefined,
-    steps: stage.steps.map((name) => ({ name, done: false })),
+    steps: stage.steps.map((step) => ({ ...normalizeOrderStep(step), id: generateId(), done: false })),
     startedOn: i === 0 && !pending ? now : undefined
   }))
   const orders = await control.findAll(control.ctx, departments.class.Order, {}, { projection: { number: 1 } })
@@ -1907,7 +1926,10 @@ async function setupOrder (control: TriggerControl, tx: TxCreateDoc<Order>): Pro
   const number = `ORD-${String(highest + 1).padStart(4, '0')}`
   const results: Tx[] = []
   const order = { ...TxProcessor.createDoc2Doc(tx), number }
-  if (stages[0] !== undefined && !pending) await syncOrderTodo(control, results, order, stages[0], now)
+  if (stages[0] !== undefined && !pending) {
+    await startSteps(control, results, tx, order, stages[0])
+    await syncOrderTodo(control, results, order, stages[0], now)
+  }
   return [
     ...results,
     control.txFactory.createTxUpdateDoc(departments.class.Order, tx.objectSpace, tx.objectId, {
@@ -1937,6 +1959,7 @@ async function applyOrderAction (control: TriggerControl, tx: TxCreateDoc<OrderA
   const activateNext = async (next: OrderStage, previous: OrderStage): Promise<void> => {
     next.status = 'active'
     next.startedOn = now
+    await startSteps(control, results, tx, order, next)
     delete next.remindedOn
     if (next.assignee === undefined) {
       const picked = await autoAssignee(control, next.department)
@@ -2002,7 +2025,10 @@ async function applyOrderAction (control: TriggerControl, tx: TxCreateDoc<OrderA
         paidNote: action.paidNote?.trim() ?? ''
       }))
       if (order.state === 'active' && current === 0 && stage.status === 'active') {
-        for (const step of stage.steps) step.done = true
+        for (const step of stage.steps) {
+          step.done = true
+          step.doneOn ??= now
+        }
         results.push(control.txFactory.createTxCreateDoc(departments.class.OrderAction, tx.objectSpace, {
           order: order._id, kind: 'complete', stage: stage.id, actor: systemAccountUuid as AccountUuid, auto: true
         }))
@@ -2041,6 +2067,7 @@ async function applyOrderAction (control: TriggerControl, tx: TxCreateDoc<OrderA
         (stage.waitForPayment === true && order.paidOn === undefined)) return []
       stage.status = 'active'
       stage.startedOn = now
+      await startSteps(control, results, tx, order, stage)
       current = 0
       state = 'active'
       if (stage.assignee === undefined) {
@@ -2071,9 +2098,30 @@ async function applyOrderAction (control: TriggerControl, tx: TxCreateDoc<OrderA
         await notifyOrder(control, results, tx, order, [action.assignee], departments.string.OrderAssigned, `${title}\n${stage.name}：由你负责`, `${stage.name}: you are in charge`)
       }
       break
+    case 'stepAdd':
+    case 'stepEdit':
+    case 'stepRemove':
     case 'step': {
-      const step = stage.steps[action.step ?? -1]
-      if (step !== undefined) step.done = !step.done
+      const position = action.stepId === undefined ? action.step ?? -1 : stage.steps.findIndex((it) => it.id === action.stepId)
+      const previous = action.kind === 'stepAdd' ? undefined : stage.steps[position]
+      if (action.kind !== 'stepAdd' && previous === undefined) return []
+      if (action.kind === 'step' && previous !== undefined) {
+        previous.done = !previous.done
+        if (previous.done) previous.doneOn = now
+        else delete previous.doneOn
+      } else if (action.kind === 'stepRemove') {
+        stage.steps.splice(position, 1)
+      } else {
+        const step: OrderStage['steps'][number] = previous ?? { id: tx.objectId, name: '', done: false }
+        if (step.assignee !== action.assignee) delete step.notified
+        if (stage.status !== 'waiting' && (previous === undefined ||
+          (step.estimateDays === undefined && action.estimateDays !== undefined))) step.startedOn = now
+        step.name = action.name?.trim() ?? ''
+        step.assignee = action.assignee
+        step.estimateDays = action.estimateDays
+        if (previous === undefined) stage.steps.push(step)
+        await notifyStep(control, results, tx, order, stage, step)
+      }
       break
     }
     case 'reject':
@@ -2125,6 +2173,7 @@ async function applyOrderAction (control: TriggerControl, tx: TxCreateDoc<OrderA
       const back = stages[target]
       back.status = 'active'
       back.startedOn = now
+      await startSteps(control, results, tx, order, back)
       delete back.remindedOn
       back.doneOn = undefined
       if (action.assignee !== undefined) back.assignee = action.assignee
@@ -2145,7 +2194,7 @@ async function applyOrderAction (control: TriggerControl, tx: TxCreateDoc<OrderA
       // Only this order changes; the default flow stays as it is.
       const name = (action.name ?? '').trim()
       if (name === '') return []
-      const added: OrderStage = { id: `extra-${tx.objectId}`, name, department: action.department, status: 'waiting', steps: [] }
+      const added: OrderStage = { id: `extra-${tx.objectId}`, name, department: action.department, status: 'waiting', waitForPayment: false, steps: [] }
       const position = action.position ?? index + 1
       if (position <= index || position > stages.length) return []
       stages.splice(position, 0, added)

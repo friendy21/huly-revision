@@ -17,6 +17,17 @@ export function singaporeClock (now: number): { date: string, weekday: number, t
   }
 }
 
+export function stepCountdown (
+  step: { estimateDays?: number, startedOn?: number, done: boolean }, now: number
+): { state: 'done' | 'estimate' | 'remaining' | 'overdue', count: number } | undefined {
+  if (step.estimateDays === undefined) return
+  if (step.done) return { state: 'done', count: 0 }
+  if (step.startedOn === undefined) return { state: 'estimate', count: step.estimateDays }
+  const elapsed = (singaporeClock(now).end - singaporeClock(step.startedOn).end) / taskDayMs
+  const left = step.estimateDays - Math.max(0, elapsed)
+  return left > 0 ? { state: 'remaining', count: left } : { state: 'overdue', count: 1 - left }
+}
+
 export interface ScheduledTask {
   source: Doc
   title: string

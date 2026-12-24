@@ -1,5 +1,5 @@
 // Copyright © 2026 Auraplex. Licensed under the Eclipse Public License, Version 2.0.
-import { isWorkPriority } from '@hcengineering/core'
+import { isWorkPriority, normalizeOrderStep, orderFlowIds, type StepFields } from '@hcengineering/core'
 import { type DepartmentRole } from './departmentPolicy'
 
 export interface OrderStageLike {
@@ -10,7 +10,7 @@ export interface OrderStageLike {
   waitForPayment?: boolean
   assignee?: string
   approval?: { by: string, person?: string }
-  steps: Array<{ name: string, done: boolean }>
+  steps: Array<StepFields & { id?: string, done: boolean }>
 }
 export interface OrderLike {
   salesOwner: string
@@ -25,6 +25,8 @@ export interface OrderActionLike {
   actor?: string
   assignee?: string
   step?: number
+  stepId?: string
+  estimateDays?: number
   target?: string
   reason?: string
   paidAmount?: string
@@ -41,7 +43,7 @@ export interface FlowStageLike {
   limitDays?: number
   waitForPayment?: boolean
   approval?: { by: string, person?: string }
-  steps: string[]
+  steps: Array<string | StepFields>
 }
 /** Role of a person in the department handling a stage; undefined when not a member. */
 export type RoleOf = (department: string | undefined, person: string) => DepartmentRole | undefined
@@ -49,6 +51,13 @@ export type RoleOf = (department: string | undefined, person: string) => Departm
 const isLead = (role: DepartmentRole | undefined): boolean => role === 'admin' || role === 'supervisor'
 const canWork = (role: DepartmentRole | undefined): boolean => role !== undefined && role !== 'reader'
 const hasText = (value: string | undefined): boolean => typeof value === 'string' && value.trim() !== ''
+
+const validDays = (days?: number): boolean => days === undefined || (Number.isSafeInteger(days) && days > 0)
+
+function validStep (step: StepFields, department: string | undefined, roleOf: RoleOf): boolean {
+  return hasText(step.name) && validDays(step.estimateDays) &&
+    (step.assignee === undefined || (department !== undefined && hasText(step.assignee) && canWork(roleOf(department, step.assignee))))
+}
 
 /**
  * Who may move an order:
@@ -102,12 +111,20 @@ export function canOrderAction (
     return (owner || extra.maintainer === true) && (order.state === 'pending' || order.state === 'active') &&
       order.stages.some((it) => it.id === action.stage) && hasText(action.reason)
   }
-  if (order.state !== 'active') return false
   const index = order.stages.findIndex((it) => it.id === action.stage)
   const stage = order.stages[index]
   if (stage === undefined) return false
   const role = roleOf(stage.department, actor)
   const lead = owner || isLead(role)
+  const stepIndex = action.stepId === undefined ? action.step ?? -1 : stage.steps.findIndex((it) => it.id === action.stepId)
+  const step = Number.isInteger(stepIndex) && stepIndex >= 0 ? stage.steps[stepIndex] : undefined
+  if (action.kind === 'stepAdd' || action.kind === 'stepEdit' || action.kind === 'stepRemove') {
+    if (!lead || stage.status === 'done' || (order.state !== 'pending' && order.state !== 'active')) return false
+    if (action.kind === 'stepAdd' ? stage.steps.length >= 50 : step === undefined) return false
+    if (action.kind === 'stepRemove') return true
+    return validStep({ name: action.name ?? '', assignee: action.assignee, estimateDays: action.estimateDays }, stage.department, roleOf)
+  }
+  if (order.state !== 'active') return false
   if (action.kind === 'assign') {
     if (index < order.current || stage.status === 'done' || action.assignee === undefined) return false
     return lead && (owner || canWork(roleOf(stage.department, action.assignee)))
@@ -129,12 +146,7 @@ export function canOrderAction (
   const inCharge = stage.assignee === actor
   switch (action.kind) {
     case 'step':
-      return (
-        (lead || inCharge) &&
-        Number.isInteger(action.step) &&
-        (action.step as number) >= 0 &&
-        (action.step as number) < stage.steps.length
-      )
+      return step !== undefined && (lead || inCharge || step.assignee === actor)
     case 'complete':
       return lead || inCharge
     case 'escalate':
@@ -161,7 +173,9 @@ export function canCreateOrder (
   attributes: Record<string, unknown>,
   actor: string,
   owner: boolean,
-  worksSomewhere: boolean
+  worksSomewhere: boolean,
+  departments: string[] = [],
+  roleOf: RoleOf = () => undefined
 ): boolean {
   if (!owner && !worksSomewhere) return false
   if (!owner && attributes.salesOwner !== actor) return false
@@ -169,6 +183,12 @@ export function canCreateOrder (
   // A new order runs at once, or waits until someone starts it (for example by scanning its QR code).
   if (attributes.state !== undefined && attributes.state !== 'active' && attributes.state !== 'pending') return false
   if (['paidOn', 'paidBy', 'paidAmount', 'paidNote'].some((field) => field in attributes)) return false
+  const { flow, customStages } = attributes
+  if (flow === 'free') {
+    if (!owner && !departments.some((id) => roleOf(id, actor) === 'admin')) return false
+    if (!Array.isArray(customStages) || !canChangeFlow([], customStages, actor, true, roleOf, departments, true)) return false
+  } else if ('customStages' in attributes || (flow !== undefined &&
+    (typeof flow !== 'string' || !Object.keys(orderFlowIds).includes(flow)))) return false
   const stages = attributes.stages
   // Stages, number and progress are filled in by the system from the current flow.
   return (stages === undefined || (Array.isArray(stages) && stages.length === 0)) && (attributes.current ?? 0) === 0
@@ -211,16 +231,23 @@ export function canChangeFlow (
   after: FlowStageLike[],
   actor: string,
   owner: boolean,
-  roleOf: RoleOf
+  roleOf: RoleOf,
+  departments?: string[],
+  requireDepartment = false
 ): boolean {
-  const valid = after.every((it) => hasText(it.id) && hasText(it.name) && Array.isArray(it.steps))
+  if (!Array.isArray(after) || after.length < 1 || after.length > 30) return false
+  const valid = after.every((it) => it != null && hasText(it.id) && hasText(it.name) &&
+    (it.department === undefined ? !requireDepartment : hasText(it.department) && (departments?.includes(it.department) ?? true)) &&
+    Array.isArray(it.steps) && it.steps.length <= 50 && it.steps.every((value) =>
+      value != null && validStep(normalizeOrderStep(value), it.department, roleOf)))
+  if (!valid) return false
   const validRules = after.every(({ limitDays, approval, waitForPayment }) =>
     (waitForPayment === undefined || typeof waitForPayment === 'boolean') &&
     (limitDays === undefined || (Number.isSafeInteger(limitDays) && limitDays > 0)) &&
     (approval === undefined || (approval !== null &&
       (approval.by === 'deptAdmins' || (approval.by === 'person' && hasText(approval.person)))))
   )
-  if (!validRules || !valid || new Set(after.map((it) => it.id)).size !== after.length) return false
+  if (!validRules || new Set(after.map((it) => it.id)).size !== after.length) return false
   if (owner) return true
   if (before.length !== after.length) return false
   return after.every((stage, i) => {
@@ -229,7 +256,8 @@ export function canChangeFlow (
     if ((stage.waitForPayment ?? (i === 1)) !== (old.waitForPayment ?? (i === 1)) ||
       stage.limitDays !== old.limitDays || stage.approval?.by !== old.approval?.by ||
       stage.approval?.person !== old.approval?.person) return false
-    const same = stage.steps.length === old.steps.length && stage.steps.every((it, j) => it === old.steps[j])
+    const same = stage.steps.length === old.steps.length && stage.steps.every((it, j) =>
+      JSON.stringify(normalizeOrderStep(it)) === JSON.stringify(normalizeOrderStep(old.steps[j])))
     return same || roleOf(stage.department, actor) === 'admin'
   })
 }
