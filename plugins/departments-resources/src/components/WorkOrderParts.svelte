@@ -88,7 +88,7 @@
     } else if (event.key === 'Enter') {
       event.preventDefault()
       if (open && matches[chosen] !== undefined) void add(matches[chosen])
-      else if (search.trim() !== '') addText()
+      else if (search.trim() !== '' && !loading) addText()
     } else if (event.key === 'Escape' && open) {
       event.stopPropagation()
       open = false
@@ -97,6 +97,7 @@
   function away (event: FocusEvent & { currentTarget: HTMLDivElement }): void {
     if (!event.currentTarget.contains(event.relatedTarget as Node | null)) open = false
   }
+  $: pictured = showPhotos && parts.some((it) => it.photo !== undefined)
   function setQuantity (index: number, value: string): void {
     parts = parts.map((it, i) => i === index ? { ...it, quantity: Number(value) } : it)
   }
@@ -126,7 +127,7 @@
   <ul class="parts">
     {#each parts as part, index}
       <li>
-        {#if showPhotos}<span class="picture">{#if part.photo}<img src={part.photo} alt="" />{/if}</span>{/if}
+        {#if pictured}<span class="picture">{#if part.photo}<img src={part.photo} alt="" />{/if}</span>{/if}
         <span class="name">{#if part.code !== ''}<b>{part.code}</b><br />{/if}{part.name}</span>
         {#if readonly}
           <span>{part.quantity} {part.unit}</span>

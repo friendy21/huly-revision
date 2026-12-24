@@ -94,9 +94,9 @@ export async function sendWorkOrder (
       })
       person.state = 'sent'
     } catch (err) {
-      // Only a clear refusal means it did not arrive; a broken connection may still have delivered it.
-      const code = (err as { responseCode?: number })?.responseCode
-      person.state = code !== undefined && code >= 400 ? 'failed' : 'uncertain'
+      // Only a refusal, or never having reached the mail server, means it did not go out. A connection that broke later may have delivered it.
+      const { responseCode, code } = (err ?? {}) as { responseCode?: number, code?: string }
+      person.state = (responseCode ?? 0) >= 400 || ['EDNS', 'ENOTFOUND', 'ECONNREFUSED', 'EAUTH'].includes(code ?? '') ? 'failed' : 'uncertain'
     }
     const mail = await client.findOne(departments.class.WorkOrderMail, { _id: id })
     if (mail !== undefined) await client.update(mail, { to: to.map((it) => ({ ...it })) })

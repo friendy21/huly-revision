@@ -110,7 +110,7 @@
 </WorkSurface>
 
 <style>
-  .page { height: 100%; min-height: 0; box-sizing: border-box; padding: 1rem; overflow: hidden auto; overscroll-behavior: contain; color: var(--theme-text); }
+  .page { height: 100%; min-height: 0; box-sizing: border-box; padding: 1rem; overflow: hidden auto; overscroll-behavior: contain; scroll-padding-bottom: 6rem; color: var(--theme-text); }
   header { display: flex; align-items: center; justify-content: space-between; gap: 1rem; flex-wrap: wrap; }
   h2 { margin: 0; font-size: 1.35rem; color: var(--theme-heading); }
   .filters { display: flex; align-items: center; gap: .5rem 1.25rem; flex-wrap: wrap; margin: .5rem 0; }
@@ -133,7 +133,7 @@
     .job { grid-column: 1 / 3; grid-row: 2; }
     .item span:nth-child(3) { grid-row: 1; grid-column: 2; }
     .item span:nth-child(4) { grid-column: 1; grid-row: 3; }
-    .item span:nth-child(5) { grid-column: 2; grid-row: 3; }
+    .item span:nth-child(5) { grid-column: 2; grid-row: 3; white-space: nowrap; }
     .item span:nth-child(6) { grid-column: 3; grid-row: 1; justify-self: end; }
     .act { grid-column: 3; grid-row: 2 / 4; justify-self: end; }
     input { flex-basis: 100%; }

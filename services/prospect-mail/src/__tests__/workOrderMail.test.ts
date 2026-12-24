@@ -60,6 +60,7 @@ test('nothing is sent by strangers, to people without email, or without the PDF'
 test('a refusal is told apart from an unclear result', async () => {
   const it = fake()
   it.transport.sendMail.mockRejectedValueOnce(Object.assign(new Error('no such user'), { responseCode: 550 })).mockRejectedValueOnce(new Error('socket closed'))
-  expect((await send(it, 'author', request({ emails: ['a@example.com', 'b@example.com'] }))).map((row: any) => row.state)).toEqual(['failed', 'uncertain'])
-  expect(it.mails[0].to.map((row: any) => row.state)).toEqual(['failed', 'uncertain'])
+    .mockRejectedValueOnce(Object.assign(new Error('no server'), { code: 'EDNS' }))
+  expect((await send(it, 'author', request({ emails: ['a@example.com', 'b@example.com', 'c@example.com'] }))).map((row: any) => row.state)).toEqual(['failed', 'uncertain', 'failed'])
+  expect(it.mails[0].to.map((row: any) => row.state)).toEqual(['failed', 'uncertain', 'failed'])
 })

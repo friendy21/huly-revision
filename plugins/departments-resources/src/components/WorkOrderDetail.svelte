@@ -64,6 +64,7 @@
   createQuery().query(departments.class.Order, {}, (found) => {
     orders = found
     if (orderText === '') orderText = orderLabel(form.order)
+    else if (form.order === null) chooseOrder(orderText)
   }, { sort: { createdOn: SortingOrder.Descending } })
   const orderLabel = (order: Ref<Order> | null): string => {
     const found = orders.find((it) => it._id === order)
@@ -203,7 +204,7 @@
   $: time = (value: number): string => new Date(value).toLocaleString($languageStore === 'zh' ? 'zh-CN' : 'en-GB',
     { timeZone: 'Asia/Singapore', year: 'numeric', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false })
   $: mailState = (state: string): string => ({
-    sending: L('发送中断，不确定', 'interrupted, uncertain'), sent: L('已发送', 'sent'), failed: L('被拒收', 'refused')
+    sending: L('发送中断，不确定', 'interrupted, uncertain'), sent: L('已发送', 'sent'), failed: L('没有发出去', 'not sent')
   }[state] ?? L('不确定', 'uncertain'))
 </script>
 
@@ -307,6 +308,7 @@
               <img class="signature" src={item.signature.image} alt={item.signature.name} />
               <p>{item.signature.name} · {time(item.signature.at)}</p>
             {:else if signing}
+              <div class="sign">
               <p class="hint">{L('顾客用手指、笔或鼠标在框里签。', 'Sign in the box with a finger, pen or mouse.')}</p>
               <SignaturePad bind:this={pad} bind:empty={emptyPad} label={L('签名框', 'Signature field')} />
               <label class="field"><span>{L('签名人名字', 'Name of the person signing')} *</span><input bind:value={signer} maxlength="80" autocomplete="off" /></label>
@@ -315,6 +317,8 @@
                 <button type="button" class="main" disabled={busy || dirty || emptyPad || !agreed || signer.trim() === ''} on:click={sign}>{L('确认签名', 'Confirm signature')}</button>
                 <button type="button" disabled={busy} on:click={() => { pad.clear() }}>{L('重写', 'Clear')}</button>
                 <button type="button" disabled={busy} on:click={() => { signing = false }}>{L('不签了', 'Cancel')}</button>
+              </div>
+              {#if error !== ''}<p class="error">{error}</p>{/if}
               </div>
             {:else}
               <p class="hint">{L('还没有签名。签名后内容会锁住。', 'Not signed yet. Signing locks the work order.')}</p>
@@ -382,9 +386,12 @@
   .open img { width: 100%; height: 100%; object-fit: cover; display: block; }
   .play { position: absolute; inset: 0; margin: auto; width: 2.5rem; height: 2.5rem; display: grid; place-items: center; border-radius: 50%; background: rgb(0 0 0 / .6); color: #fff; }
   .by { font-size: .8125rem; overflow-wrap: anywhere; }
+  .sign { display: grid; gap: .65rem; min-width: 0; }
   .signature { width: min(100%, 22rem); background: #fff; border: 1px solid var(--theme-line); border-radius: .4rem; }
   .log { list-style: none; display: grid; gap: .6rem; overflow-wrap: anywhere; }
   footer { position: sticky; bottom: 0; z-index: 4; display: flex; align-items: center; gap: .8rem; padding: .75rem 1rem; background: var(--theme-surface); border: 1px solid var(--theme-line); border-radius: var(--theme-card-radius); box-shadow: 0 -4px 14px rgb(0 0 0 / .08); }
   @media (max-width: 900px) { .columns { grid-template-columns: minmax(0, 1fr); } }
+  /* On a phone the customer gets the whole screen to sign. */
+  @media (max-width: 600px) { .sign { position: fixed; inset: 0; z-index: 500; align-content: center; padding: 1rem; overflow: auto; background: var(--theme-surface); } }
   @media (max-width: 480px) { .fields { grid-template-columns: minmax(0, 1fr); } section { padding: .85rem; } }
 </style>

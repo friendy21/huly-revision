@@ -52,7 +52,7 @@
     }
   }
   const stateText = (state: string): string => state === 'sent' ? L('已发送', 'Sent')
-    : state === 'failed' ? L('被拒收', 'Refused') : L('不确定，请看邮箱的已发送', 'Uncertain, check the sent mail')
+    : state === 'failed' ? L('没有发出去', 'Not sent') : L('不确定，请看邮箱的已发送', 'Uncertain, check the sent mail')
 </script>
 
 <div class="mail">
