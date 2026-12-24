@@ -70,6 +70,33 @@
   createQuery().query(departments.class.OrderFlow, { _id: { $in: flowKeys.map(flowId) } }, (docs) => { flows = docs })
   $: preview = flow === 'free' ? customStages : draftStages(flow, flows, $languageStore)
   $: previewItem = preview.find((it) => it.id === previewStage)
+  // Sub-steps typed while creating an order from a template; added to that order only, right after it is created.
+  let newSteps: Record<string, Array<StepData<AccountUuid>>> = {}
+  $: canPrepareSteps = (stage: DraftStage): boolean => {
+    const mine = roleOf(stage.department, me.uuid)
+    return moduleCanEdit && (owner || mine === 'admin' || mine === 'supervisor')
+  }
+  function chooseFlow (value: FlowKey | 'free'): void {
+    if (flow !== value) newSteps = {}
+    flow = value
+    previewStage = ''
+  }
+  function setNewSteps (stage: string, steps: Array<StepData<AccountUuid>>): void {
+    newSteps = { ...newSteps, [stage]: steps }
+  }
+  // Where the order is inside its current stage: the first sub-step not finished yet.
+  $: stepProgress = (stage: OrderStage | undefined): { name?: string, text?: string, late: boolean, done: number, total: number } | undefined => {
+    if (stage === undefined || stage.steps.length === 0 || (stage.status !== 'active' && stage.status !== 'approval')) return undefined
+    const part = stage.steps.find((it) => !it.done)
+    const left = part === undefined ? undefined : stepCountdown(part, now)
+    return {
+      name: part?.name,
+      text: left === undefined ? undefined : local(stepLabels[left.state], { count: left.count }),
+      late: left?.state === 'overdue',
+      done: stage.steps.filter((it) => it.done).length,
+      total: stage.steps.length
+    }
+  }
   function editSubstep (index: number, step?: OrderStage['steps'][number]): void {
     editStep = index
     draft = step ? normalizeOrderStep(step) : { name: '' }
@@ -436,6 +463,11 @@
         error = local(departments.string.FlowRequired)
         return
       }
+      const extra = flow === 'free' ? [] : Object.entries(newSteps).flatMap(([stage, steps]) => steps.map((step) => ({ stage, step })))
+      if (extra.some(({ step }) => step.name.trim() === '' || !validDays(step.estimateDays))) {
+        error = local(departments.string.FlowStageNameRequired)
+        return
+      }
       const id = generateId<Order>()
       const ops = client.apply(undefined, 'order-create')
       await ops.createDoc(departments.class.Order, core.space.Workspace, {
@@ -451,11 +483,26 @@
         state: startLater ? 'pending' : 'active'
       }, id)
       if (!(await ops.commit()).result) throw new Error('refused')
+      // One by one: each action reads the order as the previous one left it.
+      let failed = 0
+      for (const { stage, step } of extra) {
+        try {
+          const add = client.apply(id, 'order-action')
+          await add.createDoc(departments.class.OrderAction, core.space.Workspace, {
+            order: id, kind: 'stepAdd', stage, actor: me.uuid, ...step, name: step.name.trim()
+          })
+          if (!(await add.commit()).result) failed++
+        } catch { failed++ }
+      }
+      if (failed > 0) {
+        error = L(`订单已建好，但有 ${failed} 个小步骤没加上，请在订单里重新加。`, `The order was created, but ${failed} sub-steps were not added. Please add them in the order.`)
+      }
       title = ''
       customer = ''
       note = ''
       flow = 'standard'
       customStages = []
+      newSteps = {}
       previewStage = ''
       showCreate = false
       selectedId = id
@@ -639,13 +686,13 @@
     <div class="flow-picker">
       <div class="choices">
         {#each flowKeys as key}
-          <button aria-pressed={flow === key} on:click={() => { flow = key; previewStage = '' }}>
+          <button aria-pressed={flow === key} on:click={() => { chooseFlow(key) }}>
             <strong><Label label={flowLabels[key]} /></strong>
             <small><Label label={departments.string.FlowCount} params={{ count: draftStages(key, flows, $languageStore).length }} /></small>
           </button>
         {/each}
         {#if canInsert}
-          <button aria-pressed={flow === 'free'} on:click={() => { flow = 'free'; previewStage = '' }}>
+          <button aria-pressed={flow === 'free'} on:click={() => { chooseFlow('free') }}>
             <strong><Label label={flowLabels.free} /></strong>
             <small><Label label={departments.string.FlowArrange} /></small>
           </button>
@@ -665,13 +712,32 @@
         </div>
         <FlowEditor bind:stages={customStages} bind:openStage={previewStage} depts={liveDepts} {staff} {busy} {moduleCanEdit} owner={canInsert} />
       {:else}
-        <OrderStepper stages={preview} department={deptName} selected={previewStage} on:select={(event) => { previewStage = event.detail }} />
-        {#if previewItem}
+        <OrderStepper stages={preview} department={deptName} selected={previewStage}
+          on:select={(event) => { previewStage = previewStage === event.detail ? '' : event.detail }} />
+        {#if !previewItem}
+          <p class="hint">{L('点上面的步骤，可以看和加里面的小步骤。', 'Click a stage above to see or add its sub-steps.')}</p>
+        {:else}
+          {@const added = newSteps[previewItem.id] ?? []}
+          <div class="stage-steps">
+          <strong>{previewItem.name}</strong>
           {#each previewItem.steps as part}
             <div>{part.name}{#if part.assignee} · {name(part.assignee)}{/if}
               {#if part.estimateDays} · <Label label={departments.string.StepExpected} params={{ count: part.estimateDays }} />{/if}
             </div>
           {/each}
+          {#if canPrepareSteps(previewItem)}
+            {#each added as _, j (j)}
+              <div class="row">
+                <StepFields bind:value={newSteps[previewItem.id][j]} {staff} team={liveDepts.find((dept) => dept._id === previewItem?.department)} />
+                <button aria-label={L('删除', 'Remove')} on:click={() => { setNewSteps(previewStage, added.filter((_, k) => k !== j)) }}>×</button>
+              </div>
+            {/each}
+            <button disabled={busy || previewItem.steps.length + added.length >= 50}
+              on:click={() => { setNewSteps(previewStage, [...added, { name: '' }]) }}><Label label={departments.string.FlowAddStep} /></button>
+          {:else if previewItem.steps.length === 0}
+            <p class="hint">{L('这一步还没有小步骤，由这个部门的主管或管理员来加。', 'No sub-steps yet. The supervisors or admins of this department can add them.')}</p>
+          {/if}
+          </div>
         {/if}
       {/if}
     </div>
@@ -697,7 +763,10 @@
               </button>
             </td>
             <td><span class="cell-caption"><Label label={departments.string.OrderPage7} /></span>{it.customer}</td>
-            <td><span class="cell-caption"><Label label={departments.string.OrderPage8} /></span>{#if it.state === 'done'}<StatusTag status="done" label={departments.string.OrderCompleted} />{:else if it.state === 'cancelled'}<StatusTag status="muted" text={L('已取消', 'Cancelled')} />{:else if it.paidOn === undefined && cur?.status === 'waiting' && (cur.waitForPayment ?? (it.current === 1))}<StatusTag status="waiting" label={departments.string.OrderWaitingForPayment} />{:else if it.state === 'pending'}<StatusTag status="waiting" text={L('未开始', 'Not started')} />{:else}{cur?.name ?? ''}{#if cur?.status === 'approval'} <StatusTag status="approval" label={departments.string.OrderAwaitingApproval} />{/if}{/if}</td>
+            <td><span class="cell-caption"><Label label={departments.string.OrderPage8} /></span>{#if it.state === 'done'}<StatusTag status="done" label={departments.string.OrderCompleted} />{:else if it.state === 'cancelled'}<StatusTag status="muted" text={L('已取消', 'Cancelled')} />{:else if it.paidOn === undefined && cur?.status === 'waiting' && (cur.waitForPayment ?? (it.current === 1))}<StatusTag status="waiting" label={departments.string.OrderWaitingForPayment} />{:else if it.state === 'pending'}<StatusTag status="waiting" text={L('未开始', 'Not started')} />{:else}{cur?.name ?? ''}{#if cur?.status === 'approval'} <StatusTag status="approval" label={departments.string.OrderAwaitingApproval} />{/if}
+              {@const at = stepProgress(cur)}
+              {#if at}<small class="at-step">{#if at.name}{at.name}{#if at.text}{' · '}<span class:late={at.late}>{at.text}</span>{/if} · {/if}{at.done}/{at.total}</small>{/if}
+            {/if}</td>
             <td><span class="cell-caption"><Label label={departments.string.OrderPage9} /></span>{name(cur?.assignee)}</td>
             <td><span class="cell-caption"><Label label={departments.string.OrderPage10} /></span>{#if it.state === 'active' && (cur?.status === 'active' || cur?.status === 'approval')}{#if left !== undefined}<StatusTag status={left.late ? 'late' : 'active'} text={left.text} />{:else}{local(departments.string.OrderElapsed, { duration: days(cur?.startedOn) })}{/if}{/if}</td>
             <td><span class="cell-caption"><Label label={departments.string.OrderPage11} /></span>{name(it.salesOwner)}</td>
@@ -824,6 +893,8 @@
                     · <StatusTag status={left?.late === true ? 'late' : 'active'} text={left?.text} />{/if}
                   {#if stage.status === 'approval'} · <StatusTag status="approval" label={departments.string.OrderAwaitingApproval} />{:else if stage.status === 'active'} · <StatusTag status="active" label={departments.string.OrderInProgress} />{/if}
                   {#if returned} · <Label label={departments.string.OrderReturned} />{/if}
+                  {#if stepProgress(stage)}{@const at = stepProgress(stage)}
+                    <small class="at-step">{#if at?.name}{at.name}{#if at.text}{' · '}<span class:late={at.late}>{at.text}</span>{/if} · {/if}{at?.done}/{at?.total}</small>{/if}
                 </div>
               {:else if selected.state === 'done'}
                 <div><Label label={departments.string.OrderAllStagesDone} params={{ count: selected.stages.length }} /></div>
@@ -1007,6 +1078,9 @@
   .substep { display: flex; align-items: center; gap: .75rem; padding: .7rem 0; border-top: 1px solid var(--theme-line); flex-wrap: wrap; }
   .substep label { display: flex; align-items: center; gap: .75rem; flex: 1 1 9rem; overflow-wrap: anywhere; }
   .substep input { width: 18px; height: 18px; accent-color: var(--theme-accent); }
+  .stage-steps { display: grid; gap: .65rem; justify-items: start; padding: .8rem; border: 1px solid var(--theme-line); border-radius: .5rem; }
+  .at-step { display: block; color: var(--theme-muted); }
+  .at-step .late { color: var(--theme-overdue); font-weight: 600; }
   .substep span.late { color: var(--theme-overdue); font-weight: 600; }
 
   .cancel-box { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; margin: 0.5rem 0; }
