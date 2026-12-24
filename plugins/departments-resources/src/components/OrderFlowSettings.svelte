@@ -127,7 +127,14 @@
         error = L('请先给流程起个名字。', 'Give the flow a name first.')
         return
       }
-      if (owner && !isPreset(key) && added.some((doc) => doc._id !== key && doc.name === title)) {
+      const labels = Object.values(flowLabels)
+      const taken = owner && !isPreset(key)
+        ? [
+            ...added.flatMap((doc) => (doc._id !== key && doc.name !== undefined ? [doc.name] : [])),
+            ...(await Promise.all([...labels.map((it) => translate(it, {}, 'zh')), ...labels.map((it) => translate(it, {}, 'en')), ...labels.map((it) => translate(it, {}, $languageStore))]))
+          ].map((it) => it.toLowerCase())
+        : []
+      if (taken.includes(title.toLowerCase())) {
         error = L('已经有同名的流程了，请换个名字。', 'A flow with this name already exists.')
         return
       }
