@@ -30,6 +30,7 @@ import {
 } from '@hcengineering/core'
 import notification, {
   ActivityInboxNotification,
+  CommonInboxNotification,
   InboxNotification,
   MentionInboxNotification,
   notificationId,
@@ -50,7 +51,7 @@ import contact, {
 } from '@hcengineering/contact'
 import { AvailableProvidersCache, AvailableProvidersCacheKey, getTranslatedNotificationContent } from './index'
 import { getPerson } from '@hcengineering/server-contact'
-import { getAllowedProviders, getNotificationProviderControl, getReceiversInfo } from './utils'
+import { getAllowedProviders, getNotificationProviderControl, getReceiversInfo, isProviderEnabled } from './utils'
 
 async function createPushFromInbox (
   control: TriggerControl,
@@ -231,6 +232,12 @@ async function sendPushToSubscription (
   }
 }
 
+function isOwnMessage (n: InboxNotification): boolean {
+  if (n._class !== notification.class.CommonInboxNotification) return false
+  const header: string | undefined = (n as CommonInboxNotification).header
+  return header !== undefined && (header.startsWith('departments:') || header.startsWith('materials:'))
+}
+
 export async function PushNotificationsHandler (
   txes: TxCreateDoc<InboxNotification>[],
   control: TriggerControl
@@ -257,7 +264,16 @@ export async function PushNotificationsHandler (
       if (pushEnabled.includes(n)) continue
 
       const type = (n.types ?? [])[0]
-      if (type === undefined) continue
+      if (type === undefined) {
+        // Orders, stock and view alerts have no notification type; they follow the person's main pop-up switch.
+        const receiver = receiverByAccount.get(n.user)
+        const push = control.modelDb.findAllSync(notification.class.NotificationProvider, {
+          _id: notification.providers.PushNotificationProvider
+        })[0]
+        if (isOwnMessage(n) && receiver !== undefined && push !== undefined &&
+          isProviderEnabled(receiver.socialIds, push, notificationControl)) pushEnabled.push(n)
+        continue
+      }
 
       const notificationType = control.modelDb.getObject(type)
       const receiver = receiverByAccount.get(n.user)

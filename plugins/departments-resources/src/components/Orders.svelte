@@ -789,7 +789,7 @@
 
   <div class="body">
     <div class="order-list work-panel"><table>
-      <thead><tr><th><Label label={departments.string.OrderPage1} /></th><th><Label label={departments.string.OrderPage7} /></th><th><Label label={departments.string.OrderPage8} /></th><th><Label label={departments.string.OrderPage9} /></th><th><Label label={departments.string.OrderPage10} /></th><th><Label label={departments.string.OrderPage11} /></th><th><Label label={departments.string.OrderPaid} /></th></tr></thead>
+      <thead><tr><th><Label label={departments.string.OrderPage1} /></th><th><Label label={departments.string.OrderPage7} /></th><th><Label label={departments.string.OrderPage8} /></th><th><Label label={departments.string.OrderPage9} /></th><th><Label label={departments.string.OrderPage10} /></th><th><Label label={departments.string.OrderPage11} /></th><th>{L('付款', 'Payment')}</th></tr></thead>
       <tbody>
         {#each shown as it (it._id)}
           {@const cur = it.stages[it.current]}
@@ -811,7 +811,7 @@
             <td><span class="cell-caption"><Label label={departments.string.OrderPage9} /></span>{name(cur?.assignee)}</td>
             <td><span class="cell-caption"><Label label={departments.string.OrderPage10} /></span>{#if it.state === 'active' && (cur?.status === 'active' || cur?.status === 'approval')}{#if left !== undefined}<StatusTag status={left.late ? 'late' : 'active'} text={left.text} />{:else}{local(departments.string.OrderElapsed, { duration: days(cur?.startedOn) })}{/if}{/if}</td>
             <td><span class="cell-caption"><Label label={departments.string.OrderPage11} /></span>{name(it.salesOwner)}</td>
-            <td><span class="cell-caption"><Label label={departments.string.OrderPaid} /></span><PaymentTag order={it} /></td>
+            <td><span class="cell-caption">{L('付款', 'Payment')}</span><PaymentTag order={it} /></td>
           </tr>
         {/each}
         {#if shown.length === 0}<tr><td colspan="7" class="hint table-empty"><Label label={orders.length === 0 ? departments.string.OrderEmptyHint : departments.string.OrderPage12} /></td></tr>{/if}

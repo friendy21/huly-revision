@@ -14,7 +14,7 @@
 -->
 <script lang="ts">
   import { AccountRole, Class, Doc, getCurrentAccount, Ref } from '@hcengineering/core'
-  import notification, { BrowserNotification } from '@hcengineering/notification'
+  import notification, { BrowserNotification, type CommonInboxNotification } from '@hcengineering/notification'
   import { createQuery, getClient } from '@hcengineering/presentation'
   import { addNotification, getCurrentResolvedLocation, languageStore, Location, NotificationSeverity } from '@hcengineering/ui'
   import view from '@hcengineering/view'
@@ -97,6 +97,13 @@
     return label
   }
 
+  /** The server writes the title in English; the inbox message has the same title for every language. */
+  async function localTitle (value: BrowserNotification): Promise<string> {
+    const message = await client.findOne(notification.class.CommonInboxNotification, { _id: value.tag as Ref<CommonInboxNotification> })
+    if (message?.header === undefined || !/^(departments|materials):/.test(message.header)) return await localize(value.title)
+    return await translate(message.header, { ...message.intlParams, ...message.props }, get(languageStore))
+  }
+
   async function notify (value: BrowserNotification): Promise<void> {
     const _id: Ref<Doc> | undefined = value.objectId
 
@@ -115,7 +122,7 @@
       await removeNotification(value)
       return
     }
-    value = { ...value, title: await localize(value.title), body: await localize(value.body) }
+    value = { ...value, title: await localTitle(value), body: await localize(value.body) }
     showPopupNotification(value)
     addNotification(
       value.title,
