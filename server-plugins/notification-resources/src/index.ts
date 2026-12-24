@@ -1904,7 +1904,8 @@ async function notifyStep (
 async function setupOrder (control: TriggerControl, tx: TxCreateDoc<Order>): Promise<Tx[]> {
   const key = tx.attributes.flow ?? 'standard'
   const flows = key === 'free' ? [] : await control.findAll(control.ctx, departments.class.OrderFlow, { _id: flowId(key) }, { limit: 1 })
-  const template = key === 'free' ? tx.attributes.customStages ?? [] : templateStages(key, flows)
+  // Stages changed for this order only win over its template.
+  const template = tx.attributes.customStages ?? (key === 'free' ? [] : templateStages(key, flows))
   const flowName = flows[0]?.name
   const now = tx.modifiedOn
   // A pending order waits until someone starts it (for example by scanning its QR code).

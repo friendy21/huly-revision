@@ -187,11 +187,14 @@ export function canCreateOrder (
   // The system copies the name of an added flow.
   if ('flowName' in attributes) return false
   const { flow, customStages } = attributes
-  if (flow === 'free') {
+  const free = flow === 'free'
+  if (!free && flow !== undefined &&
+    (typeof flow !== 'string' || !(Object.keys(orderFlowIds).includes(flow) || addedFlow))) return false
+  // Own stages: always for a free order, or a template changed for this order only. The template itself is not touched.
+  if (free || 'customStages' in attributes) {
     if (!owner && !departments.some((id) => roleOf(id, actor) === 'admin')) return false
-    if (!Array.isArray(customStages) || !canChangeFlow([], customStages, actor, true, roleOf, departments, true)) return false
-  } else if ('customStages' in attributes || (flow !== undefined &&
-    (typeof flow !== 'string' || !(Object.keys(orderFlowIds).includes(flow) || addedFlow)))) return false
+    if (!Array.isArray(customStages) || !canChangeFlow([], customStages, actor, true, roleOf, departments, free)) return false
+  }
   const stages = attributes.stages
   // Stages, number and progress are filled in by the system from the current flow.
   return (stages === undefined || (Array.isArray(stages) && stages.length === 0)) && (attributes.current ?? 0) === 0

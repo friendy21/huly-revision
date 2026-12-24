@@ -69,6 +69,8 @@
   }
   createQuery().query(departments.class.OrderFlow, {}, (docs) => { flows = docs })
   $: added = addedFlows(flows)
+  // The stages of the picked template are being changed for this order only.
+  let changing = false
   $: preview = flow === 'free' ? customStages : draftStages(flow, flows, $languageStore)
   $: previewItem = preview.find((it) => it.id === previewStage)
   // Sub-steps typed while creating an order from a template; added to that order only, right after it is created.
@@ -78,8 +80,25 @@
     return moduleCanEdit && (owner || mine === 'admin' || mine === 'supervisor')
   }
   function chooseFlow (value: FlowChoice): void {
-    if (flow !== value) newSteps = {}
+    if (flow === value) return
+    const typed = customStages.length > 0 || Object.values(newSteps).some((steps) => steps.length > 0)
+    if (typed && !window.confirm(local(departments.string.FlowDiscard))) return
+    newSteps = {}
+    customStages = []
+    changing = false
     flow = value
+    previewStage = ''
+  }
+  function changeStages (): void {
+    // Keep the sub-steps typed so far.
+    customStages = preview.map((stage) => ({ ...stage, steps: [...stage.steps, ...(newSteps[stage.id] ?? [])] }))
+    newSteps = {}
+    changing = true
+  }
+  function restoreTemplate (): void {
+    if (!window.confirm(local(departments.string.FlowDiscard))) return
+    customStages = []
+    changing = false
     previewStage = ''
   }
   function setNewSteps (stage: string, steps: Array<StepData<AccountUuid>>): void {
@@ -464,7 +483,11 @@
         error = local(departments.string.FlowRequired)
         return
       }
-      const extra = flow === 'free' ? [] : Object.entries(newSteps).flatMap(([stage, steps]) => steps.map((step) => ({ stage, step })))
+      if (changing && !validDraft(customStages, false)) {
+        error = local(departments.string.FlowStageNameRequired)
+        return
+      }
+      const extra = flow === 'free' || changing ? [] : Object.entries(newSteps).flatMap(([stage, steps]) => steps.map((step) => ({ stage, step })))
       if (extra.some(({ step }) => step.name.trim() === '' || !validDays(step.estimateDays))) {
         error = local(departments.string.FlowStageNameRequired)
         return
@@ -478,7 +501,7 @@
         note: note.trim(),
         salesOwner: me.uuid,
         flow,
-        ...(flow === 'free' ? { customStages } : {}),
+        ...(flow === 'free' || changing ? { customStages } : {}),
         stages: [],
         current: 0,
         state: startLater ? 'pending' : 'active'
@@ -503,6 +526,7 @@
       note = ''
       flow = 'standard'
       customStages = []
+      changing = false
       newSteps = {}
       previewStage = ''
       showCreate = false
@@ -719,7 +743,19 @@
           }}><Label label={departments.string.FlowCopy} /></button>
         </div>
         <FlowEditor bind:stages={customStages} bind:openStage={previewStage} depts={liveDepts} {staff} {busy} {moduleCanEdit} owner={canInsert} />
+      {:else if changing && canInsert}
+        <div class="row">
+          <span class="hint">{L('正在改这张订单的步骤，不会影响原来的模板。点部门加一步，点圆圈改名、换部门、换顺序、删除或加小步骤。', 'You are changing the stages of this order only; the template stays the same. Click a department to add a stage, or a circle to rename, move, delete it or add sub-steps.')}</span>
+          <button disabled={busy} on:click={restoreTemplate}>{L('恢复成模板', 'Back to the template')}</button>
+        </div>
+        <FlowEditor bind:stages={customStages} bind:openStage={previewStage} depts={liveDepts} {staff} {busy} {moduleCanEdit} owner={canInsert} />
       {:else}
+        {#if canInsert && moduleCanEdit}
+          <div class="row">
+            <button disabled={busy} on:click={changeStages}>{L('修改步骤', 'Change stages')}</button>
+            <span class="hint">{L('只改这张订单。要改原来的模板，请到"订单流程"页。', 'For this order only. To change the template itself, use the Order flow page.')}</span>
+          </div>
+        {/if}
         <OrderStepper stages={preview} department={deptName} selected={previewStage}
           on:select={(event) => { previewStage = previewStage === event.detail ? '' : event.detail }} />
         {#if !previewItem}
@@ -767,8 +803,8 @@
               <button on:click|stopPropagation={() => open(it)}>
                 <span><WorkPriorityMark value={it.workPriority ?? 'normal'} />{it.number}</span>
                 <strong>{it.title}</strong>
-                {#if it.flowName}<small class="hint">{it.flowName}</small>
-                {:else if it.flow}<small class="hint"><Label label={presetLabel(it.flow)} /></small>{/if}
+                {#if it.flowName}<small class="hint">{it.flowName}{#if it.customStages} · {L('已调整', 'changed')}{/if}</small>
+                {:else if it.flow}<small class="hint"><Label label={presetLabel(it.flow)} />{#if it.flow !== 'free' && it.customStages} · {L('已调整', 'changed')}{/if}</small>{/if}
               </button>
             </td>
             <td><span class="cell-caption"><Label label={departments.string.OrderPage7} /></span>{it.customer}</td>

@@ -146,4 +146,9 @@ test('an added flow gives the order its stages and keeps its name on the order',
   expect(doc.stages).toHaveLength(1)
   expect(doc.stages[0].steps[0].name).toBe('Quote')
   expect((await create({ flow: 'custom' }, flows)).flowName).toBeUndefined()
+  // Changed for one order: its own stages, the name of the flow, and the flow itself stays as it was.
+  const changed = await create({ flow: 'repair', customStages: fakeStages }, flows)
+  expect(changed.flowName).toBe('Repair')
+  expect(changed.stages.map((it: any) => it.id)).toEqual(['sales', 'design'])
+  expect(flows[0].stages).toHaveLength(1)
 })

@@ -208,7 +208,13 @@ test('presets keep the existing create gate, free flows require a live admin or 
   for (const flow of [undefined, 'standard', 'custom', 'overhaul', 'procurement']) {
     expect(canCreateOrder({ flow, salesOwner: 'li' }, 'li', false, true)).toBe(true)
     expect(canCreateOrder({ flow, salesOwner: 'li' }, 'li', false, false)).toBe(false)
-    expect(canCreateOrder({ flow, customStages: [draftStage] }, 'boss', true, true)).toBe(false)
+    const changed = (actor: string, stages: unknown): boolean => canCreateOrder(
+      { flow, salesOwner: actor, customStages: stages }, actor, actor === 'boss', true, ['production'], roleOf)
+    expect(changed('boss', [draftStage])).toBe(true)
+    expect(changed('ming', [draftStage])).toBe(true)
+    expect(changed('boss', [{ ...draftStage, department: undefined, steps: [] }])).toBe(true)
+    for (const actor of ['qiang', 'li']) expect(changed(actor, [draftStage])).toBe(false)
+    for (const stages of [undefined, [], [{ ...draftStage, name: '' }]]) expect(changed('boss', stages)).toBe(false)
   }
   expect(canCreateOrder({ flow: 'other' }, 'boss', true, true)).toBe(false)
   const create = (actor: string, ids = ['production']): boolean => canCreateOrder({
@@ -279,5 +285,6 @@ test('added flows need a name, presets never take one, and orders may only use a
   expect(create({}, true)).toBe(true)
   expect(create({}, false)).toBe(false)
   expect(create({ customStages: [draftStage] }, true)).toBe(false)
+  expect(create({ customStages: [draftStage] }, false)).toBe(false)
   expect(create({ flowName: 'Fake' }, true)).toBe(false)
 })
