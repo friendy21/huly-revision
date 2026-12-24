@@ -98,6 +98,9 @@ test('off leaves registration and creation intact, missing workspace is also off
     firstName: 'Sample', email: email.value, password: randomUUID()
   })).resolves.toMatchObject({ account: applicant })
   await expect(call('getJoinRequestStatus')).resolves.toEqual({ enabled: false })
+  session(applicant, undefined, { linkId: 'link', guest: 'true' })
+  await expect(call('getJoinRequestStatus')).resolves.toEqual({ enabled: false })
+  session()
   await expect(create()).resolves.toMatchObject({ workspace: other })
   enabled = true
   ;(db.workspace.findOne as jest.Mock).mockResolvedValue(null)

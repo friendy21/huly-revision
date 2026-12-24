@@ -650,9 +650,11 @@ async function applicant (db: AccountDB, account: AccountUuid): Promise<{ person
 
 export async function getJoinRequestStatus (ctx: MeasureContext, db: AccountDB, branding: Branding | null, token: string):
 Promise<{ enabled: boolean, status?: 'pending' | 'approved' | 'rejected', workspaceName?: string, retryOn?: number, canCreate?: boolean }> {
-  const { account } = joinSession(ctx, token)
+  decodeTokenVerbose(ctx, token)
   const target = await joinTarget(db)
+  // Off: every kind of session keeps the usual workspace pages.
   if (target == null) return { enabled: false }
+  const { account } = joinSession(ctx, token)
   const role = await db.getWorkspaceRole(account, target.uuid)
   const row = await db.joinRequest.findOne({ accountUuid: account, workspaceUuid: target.uuid })
   if (role != null) {

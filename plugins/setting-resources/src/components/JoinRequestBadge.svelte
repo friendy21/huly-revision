@@ -5,7 +5,7 @@
   import { requests } from '../joinRequests'
 
   function open (): void {
-    navigate({ path: [...getCurrentResolvedLocation().path.slice(0, 2), 'setting', 'owners'] })
+    navigate({ path: [...getCurrentResolvedLocation().path.slice(0, 2), 'setting', 'setting', 'owners'] })
   }
 </script>
 

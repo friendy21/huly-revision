@@ -33,7 +33,11 @@
         if (!stopped) view = 'select'
         return
       }
-      const info = await client.getJoinRequestStatus()
+      const info = await client.getJoinRequestStatus().catch((err): JoinRequestStatus => {
+        // An account service from before this feature: keep the usual workspace pages.
+        if (err instanceof PlatformError && err.status.code === platform.status.UnknownMethod) return { enabled: false }
+        throw err
+      })
       if (stopped) return
       offline = unconfirmed = false
       allowed = !info.enabled || info.canCreate === true
