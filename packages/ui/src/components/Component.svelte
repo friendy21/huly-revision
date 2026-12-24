@@ -20,7 +20,6 @@
   import ErrorPresenter from './ErrorPresenter.svelte'
   import Loading from './Loading.svelte'
   import AppLoading from './AppLoading.svelte'
-  import ErrorBoundary from './internal/ErrorBoundary'
   import { clone } from '@hcengineering/core'
 
   // Reference to rendered component instance
@@ -114,7 +113,7 @@
       {/if}
     {/if}
   {:else if Ctor != null}
-    <ErrorBoundary bind:error>
+    <svelte:boundary onerror={(err) => { console.error(err); error = err }}>
       {#if $$slots.default !== undefined}
         <svelte:component
           this={Ctor}
@@ -156,7 +155,7 @@
           on:loaded
         />
       {/if}
-    </ErrorBoundary>
+    </svelte:boundary>
   {/if}
 {/if}
 {#if error != null}
