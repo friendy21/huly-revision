@@ -273,7 +273,7 @@
     "FlowNeedsApproval": "Approval required",
     "FlowLimit": "Due after {count} days",
     "FlowNewStage": "New stage",
-    "FlowStageNameRequired": "Every stage needs a name.",
+    "FlowStageNameRequired": "Every stage and sub-step needs a name. Days must be positive integers.",
     "FlowSaved": "Saved. This flow applies to new orders.",
     "FlowSaveFailed": "Could not save the flow. Refresh and try again.",
     "FlowOwnerHint": "Edit, reorder, add or remove stages and assign departments.",

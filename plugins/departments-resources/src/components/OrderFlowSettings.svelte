@@ -54,7 +54,12 @@
 
   createQuery().query(departments.class.OrderFlow, { _id: { $in: flowKeys.map(flowId) } }, (res) => {
     flows = res
-    if (!busy && (!baseline || JSON.stringify(stages) === baseline)) load(key)
+    if (busy || (baseline && JSON.stringify(stages) !== baseline)) return
+    // A refresh after saving keeps the saved message and the open stage.
+    const kept = { notice, openStage }
+    load(key)
+    notice = kept.notice
+    openStage = kept.openStage
   })
   createQuery().query(hr.class.Department, {}, (res) => {
     depts = res.flatMap((it) => hierarchy.asIf(it, departments.mixin.DepartmentAccess) ?? []).filter((it) => !it.archived)

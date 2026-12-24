@@ -322,7 +322,7 @@
     "FlowNeedsApproval": "要审批",
     "FlowLimit": "超时 {count} 天",
     "FlowNewStage": "新阶段",
-    "FlowStageNameRequired": "每个阶段都要有名字。",
+    "FlowStageNameRequired": "每个阶段和小步骤都要有名称，天数须为正整数。",
     "FlowSaved": "已保存。以后新建的订单按这个流程走，正在进行的订单不变。",
     "FlowSaveFailed": "保存失败：没有权限改这里，或者流程已被别人改过，请刷新。",
     "FlowOwnerHint": "你可以调整阶段：改名、换顺序、加减阶段、指定由哪个部门负责。",

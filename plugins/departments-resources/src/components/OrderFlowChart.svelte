@@ -155,7 +155,7 @@
   .missing { color: var(--theme-warn); }
   .card strong, .stage-status { color: var(--theme-heading); }
   .selected .dot { box-shadow: 0 0 0 4px var(--theme-active-surface); }
-  .selected strong { color: var(--theme-accent); text-decoration: underline; }
+  .selected strong { color: var(--theme-accent); }
   .card[draggable='true'] { cursor: grab; }
   .drop-allowed { outline: 2px dashed var(--theme-link-color); }
   .drop-allowed.drop-target { outline: 3px solid var(--theme-link-color); background: var(--theme-button-hovered); }

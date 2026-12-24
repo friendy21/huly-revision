@@ -884,10 +884,13 @@
                 {#if part.assignee}<span>{name(part.assignee)}</span>{/if}
                 {#if remaining}<span class:late={remaining.state === 'overdue'}><Label label={stepLabels[remaining.state]} params={{ count: remaining.count }} /></span>{/if}
                 {#if canManageSteps}
-                  <button disabled={busy} on:click={() => editSubstep(i, part)}><Label label={departments.string.StepEdit} /></button>
+                  <WorkMenu compact label={L('更多操作', 'More actions')} let:close>
+                  <button disabled={busy} on:click={() => { close(); editSubstep(i, part) }}><Label label={departments.string.StepEdit} /></button>
                   <button disabled={busy} on:click={() => {
+                    close()
                     if (window.confirm(local(departments.string.StepConfirm))) void act('stepRemove', { stage: inspected?.id, step: i, stepId: part.id, name: part.name })
                   }}><Label label={departments.string.StepRemove} /></button>
+                  </WorkMenu>
                 {/if}
               </div>
             {/each}
@@ -1045,7 +1048,7 @@
   /* The new-order fields look like boxes, so it is clear where to type. */
   .create { flex-shrink: 0; padding: 0.6rem; border: 1px solid var(--theme-divider-color); border-radius: 0.5rem; }
   .create > :global(*:not(label):not(button):not(.flow-picker)) { flex: 1 1 10rem; min-width: 8rem; padding: 0.4rem 0.6rem; border: 1px solid var(--theme-divider-color); border-radius: 0.375rem; background: var(--theme-bg-color); }
-  .start-later input { margin: 0; }
+  .create .start-later input { margin: 0; flex: none; width: auto; min-width: 0; }
   .detail { position: relative; }
   .detail-title { display: flex; align-items: center; flex-wrap: wrap; gap: var(--theme-work-gap); }
   .detail-title h3 { flex: 1 1 12rem; min-width: 0; overflow-wrap: anywhere; }

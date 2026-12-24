@@ -69,7 +69,7 @@
   .active { --tone: var(--theme-accent); --edge: var(--tone); }
   .approval { --tone: var(--theme-warn); --edge: var(--tone); }
   .late { --tone: var(--theme-overdue); --edge: var(--tone); }
-  .picked strong, button:hover strong { color: var(--theme-accent); text-decoration: underline; }
+  .picked strong, button:hover strong { color: var(--theme-accent); }
   .picked .dot, .active .dot { box-shadow: 0 0 0 4px var(--theme-active-surface); }
   @media (max-width: 720px) {
     ol { flex-direction: column; }

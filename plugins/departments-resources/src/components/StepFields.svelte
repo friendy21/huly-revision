@@ -8,6 +8,8 @@
   export let staff: Employee[]
   export let team: DepartmentAccess | undefined
   export let disabled = false
+  // A cleared number field gives null; an empty estimate means no estimate.
+  $: if (value.estimateDays === null) value.estimateDays = undefined
   $: members = new Set(team ? [...team.administrators, ...team.supervisors, ...team.employees] : [])
 </script>
 

@@ -16,6 +16,10 @@
   export let busy: boolean
   export let openStage = ''
   const me = getCurrentAccount()
+  // A cleared number field gives null; an empty time limit means no limit.
+  $: if (stages.some((stage) => stage.limitDays === null)) {
+    stages = stages.map((stage) => ({ ...stage, limitDays: stage.limitDays ?? undefined }))
+  }
   $: adminOf = (department?: string): boolean =>
     owner || (depts.find((it) => it._id === department)?.administrators.includes(me.uuid) ?? false)
 
