@@ -29,6 +29,7 @@
     "Join": "Připojit se",
     "JoinWorkspace": "Připojit se k {workspaceName}",
     "Email": "E-mail",
+    "LoginName": "Uživatelské jméno nebo e-mail",
     "Password": "Heslo",
     "Workspace": "Název pracovního prostoru",
     "DoNotHaveAnAccount": "Nemáte účet?",

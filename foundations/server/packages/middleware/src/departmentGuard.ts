@@ -72,7 +72,8 @@ import { ruleDepartments, validRule, type RuleLike } from './ruleShape'
 import { isPresetFlow, validFlowName, canChangeFlow, canCreateOrder, canEditOrder, canOrderAction, orderPaymentBlocksAction, type OrderLike, type RoleOf } from './orderPolicy'
 import { tvSettingsId, validOrderPhoto, validTvCard, validTvSettings } from './tvPolicy'
 import { isOwner, isSystem } from './utils'
-import { orderPriceClass, orderPriceDomain, orderPriceModule, orderPriceRequest, withoutPrices } from './orderPrice'
+import { isOrderSecret, orderPriceClass, orderPriceDomain, orderPriceModule, orderPriceRequest, orderShareClass, withoutPrices } from './orderPrice'
+import { orderShareDomain, orderShareRequest, workOrderClass, workOrderClasses, workOrderDomain, workOrderRequest } from './workOrders'
 import { problemClass, problemDomain, problemsRequest } from './problems'
 import { auditEventClass, materialClass, materialRemovalPermissions } from './materialRemoval'
 import { materialsPurchase, purchaseClass, purchasePhotoClass, type MaterialsWrite } from './materialPurchases'
@@ -283,7 +284,7 @@ export class DepartmentGuardMiddleware extends BaseMiddleware implements Middlew
   }
 
   private protectedModule (_class: Ref<Class<Doc>>): string | undefined {
-    if ([orderClass, orderActionClass, orderFlowClass, orderRuleClass, ruleRunClass, tvSettingsClass, tvCardClass, orderPhotoClass].includes(_class)) return 'orders'
+    if ([orderClass, orderActionClass, orderFlowClass, orderRuleClass, ruleRunClass, tvSettingsClass, tvCardClass, orderPhotoClass, ...workOrderClasses].includes(_class)) return 'orders'
     if ([auditEventClass, trackingSettingsClass].includes(_class)) return 'tracking'
     if (_class === 'whatsapp:class:Message') return 'whatsapp'
     const alias = _class.split(':')[0]
@@ -460,6 +461,31 @@ export class DepartmentGuardMiddleware extends BaseMiddleware implements Middlew
         }
       })
       return { domain, value }
+    }
+    if (domain === workOrderDomain || domain === orderShareDomain) {
+      const account = ctx.contextData?.account
+      if (account === undefined || !hasAccountRole(account, AccountRole.User) || !this.context.hierarchy.hasClass(workOrderClass) ||
+        (await this.moduleAccess(ctx))?.('orders') === 'none') return { domain, value: { error: 'forbidden' } }
+      const access = {
+        actor: account.uuid,
+        admin: isOwner(account, ctx) || account.role === AccountRole.Maintainer ||
+          this.departments.some((d) => !d.archived && d.members.admin.includes(account.uuid)),
+        now: Date.now(),
+        factory: new TxFactory(account.primarySocialId, true),
+        findOne: async <T extends Doc>(cls: Ref<Class<T>>, query: DocumentQuery<T>, options?: FindOptions<T>) =>
+          (await this.next?.findAll(ctx, cls, query, { ...options, limit: 1 }))?.[0],
+        findAll: async <T extends Doc>(cls: Ref<Class<T>>, query: DocumentQuery<T>, options?: FindOptions<T>) =>
+          (await this.next?.findAll(ctx, cls, query, options)) ?? [],
+        apply: async (batch: Tx) => {
+          const result = await this.provideTx(ctx, [batch])
+          return (Array.isArray(result) ? result[0] : result)?.success === true
+        }
+      }
+      if (domain === workOrderDomain) return { domain, value: await workOrderRequest(args, access) }
+      ctx.contextData.broadcast.targets ??= {}
+      ctx.contextData.broadcast.targets.orderShare = async (tx) =>
+        (tx as TxCUD<Doc>).objectClass === orderShareClass ? { target: [] } : undefined
+      return { domain, value: await orderShareRequest(args, access) }
     }
     if (domain === 'materials-reference-price' || domain === 'materials-reference-price-import') {
       const access = await this.materialsWrite(ctx)
@@ -994,12 +1020,12 @@ export class DepartmentGuardMiddleware extends BaseMiddleware implements Middlew
     }
     // Searching by a price would tell what it is.
     const asked = JSON.stringify([query, options?.sort, options?.lookup, options?.associations]) ?? ''
-    if (asked.includes(orderPriceClass)) return toFindResult([])
+    if (asked.includes(orderPriceClass) || asked.includes(orderShareClass)) return toFindResult([])
     const keepAmounts = (await this.priceLevel(ctx)) !== 'none'
     if (!keepAmounts && asked.includes('paidAmount')) return toFindResult([])
     const result = await this.checkedFindAll(ctx, _class, query, options)
     const text = JSON.stringify([result, result.lookupMap])
-    if (!text.includes(orderPriceClass) && (keepAmounts || !text.includes('"paidAmount"'))) return result
+    if (!text.includes(orderPriceClass) && !text.includes(orderShareClass) && (keepAmounts || !text.includes('"paidAmount"'))) return result
     const visible = withoutPrices([...result], keepAmounts) as T[]
     return toFindResult(visible, result.total === -1 ? -1 : result.total - (result.length - visible.length),
       withoutPrices(result.lookupMap, keepAmounts) as typeof result.lookupMap)
@@ -1013,7 +1039,7 @@ export class DepartmentGuardMiddleware extends BaseMiddleware implements Middlew
   ): Promise<FindResult<T>> {
     // Internal loads (e.g. space security init) run without a user context.
     if (ctx.contextData === undefined || isSystem(ctx.contextData.account, ctx)) return await this.provideFindAll(ctx, _class, query, options)
-    if (_class === problemClass || _class === orderPriceClass || _class === quotationSettingsClass || _class === 'departments:class:DashboardLayout' || _class === 'departments:class:CustomerWork') return toFindResult([])
+    if (_class === problemClass || isOrderSecret(_class) || _class === quotationSettingsClass || _class === 'departments:class:DashboardLayout' || _class === 'departments:class:CustomerWork') return toFindResult([])
     const allowed = await this.moduleAccess(ctx)
     const canSeeAll = isOwner(ctx.contextData.account, ctx) || ctx.contextData.account.role === AccountRole.Maintainer
     const joins = options?.lookup !== undefined || options?.associations !== undefined
@@ -1022,7 +1048,7 @@ export class DepartmentGuardMiddleware extends BaseMiddleware implements Middlew
       : new Set<string>()
     if (allowed === undefined && hidden.size === 0 && !joins) return await this.provideFindAll(ctx, _class, query, options)
     const canRead = (cls: Ref<Class<Doc>>): boolean => {
-      if (cls === problemClass || cls === orderPriceClass || cls === quotationSettingsClass) return false
+      if (cls === problemClass || isOrderSecret(cls) || cls === quotationSettingsClass) return false
       const alias = this.protectedModule(cls)
       return alias === undefined || allowed?.(alias) !== 'none'
     }
@@ -1117,7 +1143,7 @@ export class DepartmentGuardMiddleware extends BaseMiddleware implements Middlew
     const [allowed, hidden] = await Promise.all([this.moduleAccess(ctx), this.hiddenApplications(ctx)])
     if (allowed === undefined && hidden.size === 0) return await super.searchFulltext(ctx, query, options)
     const canRead = (cls: Ref<Class<Doc>>): boolean => {
-      if (cls === problemClass || cls === orderPriceClass || cls === quotationSettingsClass) return false
+      if (cls === problemClass || isOrderSecret(cls) || cls === quotationSettingsClass) return false
       const alias = this.protectedModule(cls)
       return alias === undefined || allowed?.(alias) !== 'none'
     }
@@ -1200,7 +1226,7 @@ export class DepartmentGuardMiddleware extends BaseMiddleware implements Middlew
     if (tx._class === core.class.TxApplyIf) {
       const pending = new Set<Ref<Doc>>()
       const { txes: children, match, notMatch } = tx as TxApplyIf
-      if ([...(match ?? []), ...(notMatch ?? [])].some((entry) => entry._class === problemClass || entry._class === orderPriceClass)) forbidden()
+      if ([...(match ?? []), ...(notMatch ?? [])].some((entry) => entry._class === problemClass || isOrderSecret(entry._class))) forbidden()
       for (const it of children) {
         await this.check(ctx, it, pending)
         if (it._class === core.class.TxCreateDoc && (it as TxCreateDoc<Doc>).objectClass === departmentClass) {
@@ -1215,7 +1241,8 @@ export class DepartmentGuardMiddleware extends BaseMiddleware implements Middlew
     if (cud._class === core.class.TxMixin &&
       (cud as TxMixin<Doc, Doc>).mixin === 'departments:mixin:DepartmentAutoMembers') forbidden()
     if (cud.objectClass === problemClass || cud.attachedToClass === problemClass) forbidden()
-    if (cud.objectClass === orderPriceClass || cud.attachedToClass === orderPriceClass) forbidden()
+    if (isOrderSecret(cud.objectClass) || isOrderSecret(cud.attachedToClass)) forbidden()
+    if (workOrderClasses.includes(cud.objectClass)) forbidden()
     if (cud.objectClass === quotationSettingsClass || cud.objectClass === quotationClass || cud.objectClass === purchaseClass || cud.attachedToClass === purchaseClass) forbidden()
     const hierarchy = this.context.hierarchy
     const inMaterialsDomain = cud.objectClass === materialClass ||

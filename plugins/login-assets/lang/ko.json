@@ -34,6 +34,7 @@
         "Join": "참여",
         "JoinWorkspace": "{workspaceName}에 참여",
         "Email": "이메일",
+        "LoginName": "계정 이름 또는 이메일",
         "Password": "비밀번호",
         "Workspace": "워크스페이스 이름",
         "DoNotHaveAnAccount": "계정이 없나요?",

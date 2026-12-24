@@ -22,6 +22,7 @@
     "Join": "参加",
     "JoinWorkspace": "{workspaceName} に参加",
     "Email": "メールアドレス",
+    "LoginName": "アカウント名またはメールアドレス",
     "Password": "パスワード",
     "Workspace": "ワークスペース名",
     "DoNotHaveAnAccount": "アカウントをお持ちではありませんか？",

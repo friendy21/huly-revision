@@ -145,6 +145,9 @@ export interface AccountClient {
   listJoinRequests: () => Promise<PendingJoinRequest[]>
   approveJoinRequest: (accountUuid: AccountUuid, role: AccountRole.User | AccountRole.Maintainer) => Promise<ApprovedMember>
   rejectJoinRequest: (accountUuid: AccountUuid) => Promise<void>
+  /** Auraplex: a super admin opens an account with a sign-in name instead of an email. */
+  createStaffAccount: (account: { loginName: string, password: string, name: string, role: AccountRole.User | AccountRole.Maintainer }) => Promise<ApprovedMember>
+  resetStaffPassword: (accountUuid: AccountUuid, password: string) => Promise<void>
   createWorkspace: (
     name: string,
     region?: string,
@@ -705,6 +708,14 @@ class AccountClientImpl implements AccountClient {
 
   async rejectJoinRequest (accountUuid: AccountUuid): Promise<void> {
     await this.rpc({ method: 'rejectJoinRequest', params: { accountUuid } })
+  }
+
+  async createStaffAccount (account: { loginName: string, password: string, name: string, role: AccountRole.User | AccountRole.Maintainer }): Promise<ApprovedMember> {
+    return await this.rpc({ method: 'createStaffAccount', params: account })
+  }
+
+  async resetStaffPassword (accountUuid: AccountUuid, password: string): Promise<void> {
+    await this.rpc({ method: 'resetStaffPassword', params: { accountUuid, password } })
   }
 
   async createWorkspace (

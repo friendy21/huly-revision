@@ -32,6 +32,7 @@ import { canDownloadApplicationAttachment } from '@hcengineering/server-client'
 import { getClient as getAccountClient } from '@hcengineering/account-client'
 import { preConditions } from './utils'
 import { registerTv } from './tv'
+import { registerVisitor } from './visitor'
 import { createWorkspaceCache } from './workspaceCache'
 import { downloadProblemFile, encryptProblemFile, problemFileOverhead, problemFilePrefix, problemFileType } from './problemFiles'
 
@@ -324,7 +325,7 @@ export function start (
   app.use(cors())
   // Keep this allowlist in sync with the prospect-mail API routes used by the browser.
   app.use('/prospect-mail-api', (req, res) => {
-    if (!['/status', '/send', '/forward', '/task-mail', '/task-mail/test', '/mail-automation'].includes(req.path) || !['GET', 'POST'].includes(req.method)) {
+    if (!['/status', '/send', '/forward', '/task-mail', '/task-mail/test', '/mail-automation', '/work-order'].includes(req.path) || !['GET', 'POST'].includes(req.method)) {
       res.sendStatus(404)
       return
     }
@@ -415,6 +416,7 @@ export function start (
 
   // Auraplex: the TV screen, a read-only page without sign-in.
   registerTv(app, config.accountsUrlInternal ?? config.accountsUrl, undefined, (err) => { ctx.error('tv-screen', { message: err?.message }) })
+  registerVisitor(app, config.accountsUrlInternal ?? config.accountsUrl, undefined, (err) => { ctx.error('visitor', { message: err?.message }) })
 
   // eslint-disable-next-line @typescript-eslint/no-misused-promises
   app.get('/config.json', async (req, res) => {

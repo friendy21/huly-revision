@@ -23,6 +23,17 @@ export function orderTimelineStage (stage: OrderStage, now: number): { start: nu
   return { start, end: Math.max(start, end), lateFrom: deadline !== undefined && end > deadline ? deadline : undefined }
 }
 
+/** When an open order should be finished; unknown unless every stage that is left has days set. */
+export function orderExpectedEnd (order: Pick<Order, 'stages' | 'current' | 'state'>, now: number): number | undefined {
+  if (order.state !== 'active' && order.state !== 'pending') return undefined
+  const rest = order.stages.slice(order.current)
+  const days = rest.map((stage) => stage.limitDays !== undefined && stage.limitDays > 0
+    ? stage.limitDays : stage.steps.reduce((sum, step) => sum + (step.estimateDays ?? 0), 0))
+  if (rest.length === 0 || days.some((it) => it <= 0)) return undefined
+  const first = Math.max(now, (rest[0].startedOn ?? now) + days[0] * taskDayMs)
+  return first + days.slice(1).reduce((sum, it) => sum + it, 0) * taskDayMs
+}
+
 /**
  * The plan of an order: one stage after the other from the day it started, with the days set for each stage
  * (or for its sub-steps). Stages without days have no plan and take no time in it.

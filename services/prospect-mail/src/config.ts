@@ -12,6 +12,8 @@ export interface ServiceConfig {
   /** Workspace UUID whose prospects this mailbox serves. */
   workspace?: string
   taskFrontUrl?: string
+  /** Turns a work order into a PDF. */
+  printUrl: string
   address?: string
   password?: string
   smtp: MailServer
@@ -48,6 +50,7 @@ export function readConfig (env: NodeJS.ProcessEnv): ServiceConfig {
     secret: env.SERVER_SECRET ?? 'secret',
     workspace: text('MAIL_WORKSPACE'),
     taskFrontUrl: webOrigin(text('TASK_MAIL_FRONT_URL')),
+    printUrl: (text('PRINT_URL') ?? 'http://print:4005').replace(/\/+$/, ''),
     address: text('MAIL_ADDRESS'),
     // Google shows app passwords in groups of four; the spaces are not part of it.
     password: text('MAIL_PASSWORD')?.replace(/\s/g, ''),

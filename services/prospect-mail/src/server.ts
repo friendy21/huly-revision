@@ -4,6 +4,7 @@ import { getClient, isWorkspaceLoginInfo } from '@hcengineering/account-client'
 import { AccountRole, type AccountUuid, type WorkspaceUuid } from '@hcengineering/core'
 import { MailUserError } from './errors'
 import { parseDigestSettings, type DigestSettings } from './taskDigest'
+import { readWorkOrderMail, type WorkOrderMailRequest } from './workOrderMail'
 
 export interface MailConfig {
   accountsUrl: string
@@ -40,6 +41,10 @@ export interface AutomationBackend {
   action: (workspace: WorkspaceUuid, actor: AccountUuid, input: unknown) => Promise<void>
 }
 
+export type WorkOrderBackend = (
+  workspace: WorkspaceUuid, actor: AccountUuid, role: AccountRole, request: WorkOrderMailRequest
+) => Promise<Array<{ name: string, state: string }>>
+
 const requestIdPattern = /^[a-f0-9-]{36}$/i
 const objectIdPattern = /^[a-zA-Z0-9:_-]{1,150}$/
 export function createApp (
@@ -48,7 +53,8 @@ export function createApp (
   status: () => Record<string, unknown> = () => ({}),
   resolve?: (workspace: WorkspaceUuid) => Promise<MailConfig>,
   taskMail?: TaskMailBackend,
-  automation?: AutomationBackend
+  automation?: AutomationBackend,
+  workOrder?: WorkOrderBackend
 ): express.Express {
   const app = express()
   app.disable('x-powered-by')
@@ -153,6 +159,25 @@ export function createApp (
     app.post('/api/mail-automation', (req, res) => {
       void automation.action(res.locals.workspace, res.locals.actor, req.body).then(() => res.json({ ok: true }))
         .catch((err) => res.sendStatus(err instanceof MailUserError ? 400 : 503))
+    })
+  }
+  if (workOrder !== undefined) {
+    app.post('/api/work-order', (req, res) => {
+      void (async () => {
+        const request = readWorkOrderMail(req.body)
+        if (request === undefined) {
+          res.sendStatus(400)
+          return
+        }
+        if (!configured(await active(res.locals.workspace))) {
+          res.status(503).json({ error: request.zh ? '公司邮箱还没有设置' : 'The company mailbox is not set up' })
+          return
+        }
+        res.json({ to: await workOrder(res.locals.workspace, res.locals.actor, res.locals.role, request) })
+      })().catch((err) => {
+        if (err instanceof MailUserError) res.status(400).json({ error: err.message })
+        else res.sendStatus(503)
+      })
     })
   }
   app.post('/api/send', (req, res) => {

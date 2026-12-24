@@ -5,6 +5,7 @@
   import { createQuery, getClient, uploadFile } from '@hcengineering/presentation'
   import { languageStore } from '@hcengineering/ui'
   import { openOrderPhoto } from '../orderPhotos'
+  import { preparePhoto } from '../pictures'
 
   /** Photos of finished work. Every employee can add them at any time; the TV shows the newest one. */
   export let order: Order
@@ -34,29 +35,6 @@
   const time = (value: number | undefined, language: string): string => value === undefined ? '' : new Date(value).toLocaleString(
     language === 'zh' ? 'zh-CN' : 'en-SG', { timeZone: 'Asia/Singapore', month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false })
 
-  /** Redrawing shrinks phone pictures and drops hidden data such as the GPS position. */
-  function draw (bitmap: ImageBitmap, side: number): HTMLCanvasElement {
-    const scale = Math.min(1, side / Math.max(bitmap.width, bitmap.height))
-    const canvas = document.createElement('canvas')
-    canvas.width = Math.max(1, Math.round(bitmap.width * scale))
-    canvas.height = Math.max(1, Math.round(bitmap.height * scale))
-    const context = canvas.getContext('2d')
-    if (context === null) throw new Error('no canvas')
-    context.fillStyle = '#fff'
-    context.fillRect(0, 0, canvas.width, canvas.height)
-    context.drawImage(bitmap, 0, 0, canvas.width, canvas.height)
-    return canvas
-  }
-  function thumbnail (bitmap: ImageBitmap): string {
-    for (const side of [480, 360, 240]) {
-      for (const quality of [0.8, 0.6]) {
-        const data = draw(bitmap, side).toDataURL('image/jpeg', quality)
-        if (data.length <= 80_000) return data
-      }
-    }
-    throw new Error('too large')
-  }
-
   async function add (event: Event, stage: string): Promise<void> {
     const input = event.currentTarget as HTMLInputElement
     const files = Array.from(input.files ?? [])
@@ -68,12 +46,8 @@
     for (const [index, file] of files.entries()) {
       progress = files.length > 1 ? ` ${index + 1}/${files.length}` : ''
       try {
-        const bitmap = await createImageBitmap(file)
-        const thumb = thumbnail(bitmap)
-        const full = await new Promise<Blob | null>((resolve) => { draw(bitmap, 1920).toBlob(resolve, 'image/jpeg', 0.85) })
-        bitmap.close()
-        if (full === null) throw new Error('not readable')
-        const { uuid } = await uploadFile(new File([full], `${order.number}.jpg`, { type: 'image/jpeg' }))
+        const { thumb, full } = await preparePhoto(file, `${order.number}.jpg`)
+        const { uuid } = await uploadFile(full)
         await client.createDoc(departments.class.OrderPhoto, core.space.Workspace, { order: order._id, actor: me.uuid, stage, thumb, file: uuid })
         ask = ''
       } catch {
@@ -126,7 +100,7 @@
   {/if}
   {#if error !== ''}<p class="error" role="alert">{error}</p>{/if}
   {#if photos.length === 0}
-    <p class="hint">{L('还没有照片。上传的每一张都会留在这个订单里，最新一张会显示在电视上，请不要拍到价钱和客户资料。', 'No photos yet. Every photo stays with this order and the newest one shows on the TV, so keep prices and customer details out of the picture.')}</p>
+    <p class="hint">{L('还没有照片。上传的每一张都会留在这个订单里，最新一张会显示在电视上，访客扫码也看得到，请不要拍到价钱和客户资料。', 'No photos yet. Every photo stays with this order, the newest one shows on the TV and visitors with the QR code see them, so keep prices and customer details out of the picture.')}</p>
   {:else}
     <ul>
       {#each shown as photo (photo._id)}
@@ -138,7 +112,7 @@
           <span class="info"><b>{person(photo.actor)}</b><br />{stageName(photo.stage)} · {time(photo.createdOn, $languageStore)}</span>
           {#if mine(photo)}
             <span class="tools">
-              <button type="button" disabled={busy} on:click={() => toggle(photo)}>{photo.hidden === true ? L('可以上电视', 'Allow on TV') : L('不上电视', 'Keep off TV')}</button>
+              <button type="button" disabled={busy} title={L('不公开的照片不上电视，访客扫码也看不到', 'Private photos are not shown on the TV or to visitors')} on:click={() => toggle(photo)}>{photo.hidden === true ? L('可以公开', 'Allow in public') : L('不公开', 'Keep private')}</button>
               {#if admin}<button type="button" class="danger" disabled={busy} on:click={() => remove(photo)}>{L('删除', 'Delete')}</button>{/if}
             </span>
           {/if}

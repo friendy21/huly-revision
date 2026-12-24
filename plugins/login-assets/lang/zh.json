@@ -29,6 +29,7 @@
     "Join": "加入",
     "JoinWorkspace": "加入 {workspaceName}",
     "Email": "电子邮件",
+    "LoginName": "账号或电子邮件",
     "Password": "密码",
     "Workspace": "工作区名称",
     "DoNotHaveAnAccount": "还没有账户？",

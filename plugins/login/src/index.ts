@@ -98,6 +98,7 @@ export default plugin(loginId, {
     RestoreArchivedWorkspace: '' as IntlString,
     PasswordExpiredDesc: '' as IntlString,
     Email: '' as IntlString,
+    LoginName: '' as IntlString,
     Password: '' as IntlString,
     PasswordRepeat: '' as IntlString,
     TwoFactorAuth: '' as IntlString,

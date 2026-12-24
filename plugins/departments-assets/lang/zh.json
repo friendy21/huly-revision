@@ -64,6 +64,7 @@
     "ProblemOrderHistory": "上报问题 → {department}",
     "OrderPaymentContinues": "付款已撤销，工作继续，已通知负责人",
     "OrderTimeline": "时间线",
+    "WorkOrders": "工作单",
     "Dashboard_orderUrgent": "紧急订单数",
     "CustomerCallPending": "待确认",
     "CustomerReplies": "客户回复了，还没人负责（{count}）",

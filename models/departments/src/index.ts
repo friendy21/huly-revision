@@ -34,6 +34,10 @@ import departments, {
   type OrderFlow,
   type OrderPhoto,
   type OrderPrice,
+  type OrderShare,
+  type WorkOrder,
+  type WorkOrderMail,
+  type WorkOrderMedia,
   type TvCard,
   type TvSettings,
   type OrderRule,
@@ -112,6 +116,54 @@ export class TOrderPrice extends TDoc implements OrderPrice {
   @Hidden() total!: string
   @Hidden() paid!: string
   @Hidden() currency!: string
+}
+
+@Model(departments.class.OrderShare, core.class.Doc, DOMAIN_ORDER_PRICES)
+export class TOrderShare extends TDoc implements OrderShare {
+  @Hidden() order!: OrderShare['order']
+  @Hidden() key!: string
+  @Hidden() actor!: OrderShare['actor']
+}
+
+@Model(departments.class.WorkOrder, core.class.Doc, DOMAIN_ORDERS)
+@UX(departments.string.WorkOrders, icon('view:icon:List'), undefined, 'number', undefined, departments.string.WorkOrders)
+export class TWorkOrder extends TDoc implements WorkOrder {
+  @Hidden() number!: string
+  @Hidden() title!: string
+  @Hidden() kind!: WorkOrder['kind']
+  @Hidden() customer!: string
+  @Hidden() contact!: string
+  @Hidden() phone!: string
+  @Hidden() address!: string
+  @Hidden() order!: WorkOrder['order']
+  @Hidden() orderNumber!: string
+  @Hidden() date!: number
+  @Hidden() assignee!: WorkOrder['assignee']
+  @Hidden() actor!: WorkOrder['actor']
+  @Hidden() work!: string
+  @Hidden() parts!: WorkOrder['parts']
+  @Hidden() showPhotos!: boolean
+  @Hidden() signature!: WorkOrder['signature']
+  @Hidden() voided!: WorkOrder['voided']
+}
+
+@Model(departments.class.WorkOrderMedia, core.class.Doc, DOMAIN_ORDERS)
+export class TWorkOrderMedia extends TDoc implements WorkOrderMedia {
+  @Hidden() workOrder!: WorkOrderMedia['workOrder']
+  @Hidden() actor!: WorkOrderMedia['actor']
+  @Hidden() kind!: WorkOrderMedia['kind']
+  @Hidden() name!: string
+  @Hidden() thumb!: string
+  @Hidden() file!: WorkOrderMedia['file']
+}
+
+@Model(departments.class.WorkOrderMail, core.class.Doc, DOMAIN_ORDERS)
+export class TWorkOrderMail extends TDoc implements WorkOrderMail {
+  @Hidden() workOrder!: WorkOrderMail['workOrder']
+  @Hidden() actor!: WorkOrderMail['actor']
+  @Hidden() at!: number
+  @Hidden() to!: WorkOrderMail['to']
+  @Hidden() pdf!: boolean
 }
 
 @Model(departments.class.OrderPhoto, core.class.Doc, DOMAIN_ORDERS)
@@ -267,8 +319,8 @@ export class TCustomerWork extends TDoc implements CustomerWork {
   @Hidden() labels?: string[]
 }
 export function createModel (builder: Builder): void {
-  builder.createModel(TProblem, TCustomerWork, TDashboardLayout, TDepartmentAccess, TDepartmentAutoMembers, TOrderFlow, TTvSettings, TTvCard, TOrderPhoto, TOrderPrice, TOrder, TOrderAction, TOrderRule, TRuleRun, TAuditEvent, TTrackingSettings, TModuleSettings, TModuleGrant)
-  for (const cls of [departments.class.Problem, departments.class.OrderPrice]) {
+  builder.createModel(TProblem, TCustomerWork, TDashboardLayout, TDepartmentAccess, TDepartmentAutoMembers, TOrderFlow, TTvSettings, TTvCard, TOrderPhoto, TOrderPrice, TOrderShare, TWorkOrder, TWorkOrderMedia, TWorkOrderMail, TOrder, TOrderAction, TOrderRule, TRuleRun, TAuditEvent, TTrackingSettings, TModuleSettings, TModuleGrant)
+  for (const cls of [departments.class.Problem, departments.class.OrderPrice, departments.class.OrderShare, departments.class.WorkOrder, departments.class.WorkOrderMedia, departments.class.WorkOrderMail]) {
     builder.mixin(cls, core.class.Class, core.mixin.IndexConfiguration, { indexes: [], searchDisabled: true })
   }
   // Inbox: show orders by number and title, and open them on the orders page.
@@ -322,6 +374,7 @@ export function createModel (builder: Builder): void {
     navigatorModel: {
       specials: [
         { id: 'orders', label: departments.string.Orders, icon: icon('view:icon:List'), component: departments.component.Orders },
+        { id: 'work-orders', label: departments.string.WorkOrders, icon: icon('view:icon:Setting'), component: departments.component.WorkOrders },
         { id: 'board', label: departments.string.OrderBoard, icon: icon('view:icon:Table'), component: departments.component.OrderBoard },
         { id: 'timeline', label: departments.string.OrderTimeline, icon: icon('calendar:icon:Calendar'), component: departments.component.OrderTimeline },
         { id: 'flow', label: departments.string.OrderFlow, icon: icon('view:icon:Tree'), component: departments.component.OrderFlowSettings, visibleIf: departments.function.IsOrderAdmin },

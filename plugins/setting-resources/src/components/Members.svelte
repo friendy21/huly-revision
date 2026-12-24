@@ -21,6 +21,7 @@
   import { onMount } from 'svelte'
 
   import JoinRequests from './JoinRequests.svelte'
+  import StaffAccount from './StaffAccount.svelte'
   import MemberModulePermissions from './MemberModulePermissions.svelte'
   import setting from '../plugin'
   import { getAccountClient } from '../utils'
@@ -191,6 +192,10 @@
   let roleFilter = ''
   let visibleCount = 50
   let permissionPerson: AccountUuid | undefined
+  let resetPerson: { uuid: AccountUuid, name: string, loginName: string } | undefined
+  /** The sign-in name of an account that a super admin opened; people with an email have none. */
+  const signInName = (emails: string[] | undefined): string | undefined =>
+    emails !== undefined && emails.length > 0 && emails.every((it) => !it.includes('@')) ? emails[0] : undefined
   let emailByEmployee = new Map<string, string[]>()
 
   createQuery().query(contact.class.SocialIdentity, { type: SocialIdType.EMAIL }, (identities) => {
@@ -253,6 +258,9 @@
     <JoinRequests {addEmployee}
       teams={departmentRows.filter((row) => !row.access.archived).map((row) => ({ id: row.doc._id, name: row.name }))}
       on:approved={({ detail }) => { workspaceMembers[detail.uuid] = detail.role }} />
+    <StaffAccount {addEmployee} bind:reset={resetPerson}
+      teams={departmentRows.filter((row) => !row.access.archived).map((row) => ({ id: row.doc._id, name: row.name }))}
+      on:created={({ detail }) => { workspaceMembers[detail.uuid] = detail.role }} />
   {/if}
   <div class="member-filters work-controls">
     <label><Label label={setting.string.MemberPageNameOrEmail} /> <SearchInput bind:value={search} /></label>
@@ -347,9 +355,18 @@
                   </div>
                 {/if}
               </div>
+              <div class="member-actions">
               <Button kind="regular" size="small" on:click={() => { permissionPerson = personUuid }}>
                 <span slot="content"><Label label={setting.string.MemberPagePermissions} /></span>
               </Button>
+              {#if currentAccount.role === AccountRole.Owner && workspaceMembers[personUuid] !== AccountRole.Owner && signInName(emailByEmployee.get(employee._id)) !== undefined}
+                <Button kind="regular" size="small" on:click={() => {
+                  resetPerson = { uuid: personUuid, name: formatName(employee.name), loginName: signInName(emailByEmployee.get(employee._id)) ?? '' }
+                }}>
+                  <span slot="content">{$languageStore === 'zh' ? '重设密码' : 'Reset password'}</span>
+                </Button>
+              {/if}
+              </div>
             </div>
           {/if}
         {:else}
@@ -384,6 +401,7 @@
   .member-filters select {
     background: var(--theme-panel-color); color: var(--theme-caption-color); border: 1px solid var(--theme-button-border);
   }
+  .member-actions { display: flex; flex-wrap: wrap; gap: .4rem; }
   .member-email { display: block; color: var(--theme-muted); overflow-wrap: anywhere; }
   .member-columns { display: grid; grid-template-columns: minmax(9rem, 1fr) minmax(8rem, 1fr) minmax(8rem, 1.5fr) auto; align-items: center; gap: 1rem; }
   .member-columns[data-id] {

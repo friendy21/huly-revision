@@ -29,6 +29,7 @@
     "Join": "Присоединиться",
     "JoinWorkspace": "Присоединиться к {workspaceName}",
     "Email": "Email",
+    "LoginName": "Имя пользователя или email",
     "Password": "Пароль",
     "Workspace": "Рабочее пространство",
     "DoNotHaveAnAccount": "Нет учетной записи?",

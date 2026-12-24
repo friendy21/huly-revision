@@ -726,6 +726,51 @@ export async function rejectJoinRequest (
   ctx.info('Join request', { account: accountUuid, result: 'rejected' })
 }
 
+// Sign-in names have no @, so they can never be, or be mistaken for, somebody's email address.
+const loginNamePattern = /^[a-z0-9][a-z0-9._-]{2,31}$/
+
+function validStaffPassword (password: unknown): password is string {
+  return typeof password === 'string' && password.length >= 8 && password.length <= 200
+}
+
+/** A super admin opens an account for an employee: no email and no sign-up by the employee. */
+export async function createStaffAccount (
+  ctx: MeasureContext, db: AccountDB, branding: Branding | null, token: string,
+  params: { loginName: string, password: string, name: string, role: AccountRole }
+): Promise<{ person: Person, email: SocialId, role: AccountRole }> {
+  const { workspace, account: owner } = await joinOwner(ctx, db, token)
+  const { password, role } = params
+  const loginName = typeof params.loginName === 'string' ? cleanEmail(params.loginName) : ''
+  const name = typeof params.name === 'string' ? params.name.trim() : ''
+  if (role !== AccountRole.User && role !== AccountRole.Maintainer) denyJoin()
+  if (!loginNamePattern.test(loginName) || name === '' || name.length > 80 || !validStaffPassword(password)) {
+    throw new PlatformError(new Status(Severity.ERROR, platform.status.BadRequest, {}))
+  }
+  const { account, socialId } = await signUpByEmail(ctx, db, branding, loginName, password, name, '', true)
+  await db.assignWorkspace(account, workspace, role)
+  const [person, email] = await Promise.all([db.person.findOne({ uuid: account }), db.socialId.findOne({ _id: socialId })])
+  if (person == null || email == null) throw new PlatformError(new Status(Severity.ERROR, platform.status.InternalServerError, {}))
+  ctx.info('Staff account created', { account, owner, role })
+  return { person, email, role }
+}
+
+/** Only for accounts opened with a sign-in name; people with an email keep control of their own password. */
+export async function resetStaffPassword (
+  ctx: MeasureContext, db: AccountDB, branding: Branding | null, token: string,
+  { accountUuid, password }: { accountUuid: AccountUuid, password: string }
+): Promise<void> {
+  const { workspace, account: owner } = await joinOwner(ctx, db, token)
+  if (typeof accountUuid !== 'string' || accountUuid === owner) denyJoin()
+  if (!validStaffPassword(password)) throw new PlatformError(new Status(Severity.ERROR, platform.status.BadRequest, {}))
+  const role = await db.getWorkspaceRole(accountUuid, workspace)
+  if (role == null || role === AccountRole.Owner) denyJoin()
+  const ids = (await db.socialId.find({ personUuid: accountUuid })).filter((it) => it.isDeleted !== true && it.type !== SocialIdType.HULY)
+  if (ids.length === 0 || ids.some((it) => it.type !== SocialIdType.EMAIL || it.value.includes('@'))) denyJoin()
+  await setPassword(ctx, db, branding, accountUuid, password)
+  await resetFailedLoginAttempts(db, accountUuid)
+  ctx.info('Staff password reset', { account: accountUuid, owner })
+}
+
 export async function createWorkspace (
   ctx: MeasureContext,
   db: AccountDB,
@@ -3731,6 +3776,8 @@ export type AccountMethods =
   | 'listJoinRequests'
   | 'approveJoinRequest'
   | 'rejectJoinRequest'
+  | 'createStaffAccount'
+  | 'resetStaffPassword'
   | 'createWorkspace'
   | 'createInvite'
   | 'createInviteLink'
@@ -3822,6 +3869,8 @@ export function getMethods (hasSignUp: boolean = true): Partial<Record<AccountMe
     listJoinRequests: wrap(listJoinRequests),
     approveJoinRequest: wrap(approveJoinRequest),
     rejectJoinRequest: wrap(rejectJoinRequest),
+    createStaffAccount: wrap(createStaffAccount),
+    resetStaffPassword: wrap(resetStaffPassword),
     createWorkspace: wrap(createWorkspace),
     createInvite: wrap(createInvite),
     createInviteLink: wrap(createInviteLink),

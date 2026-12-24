@@ -18,6 +18,7 @@ import OrderPanel from './components/OrderPanel.svelte'
 import OrderTimeline from './components/OrderTimeline.svelte'
 import OrderBoard from './components/OrderBoard.svelte'
 import OrderRules from './components/OrderRules.svelte'
+import WorkOrders from './components/WorkOrders.svelte'
 import departments, { type DepartmentAccess, type Order } from '@hcengineering/departments'
 import { AccountRole, getCurrentAccount, type Client, type Doc, type Ref } from '@hcengineering/core'
 import hr from '@hcengineering/hr'
@@ -41,6 +42,6 @@ async function isOrderAdmin (): Promise<boolean> {
 }
 
 export default async (): Promise<Resources> => ({
-  component: { Dashboard, CustomerActions, CustomerReplyQueue, WhatsAppCalls, Directory, Orders, OrderFlowSettings, TvScreen, ActivityLog, Workload, TrackingSettingsPage, TodayActivity, OrderPanel, TodayTasks, TaskBadge, OrderBoard, OrderTimeline, OrderRules },
+  component: { Dashboard, CustomerActions, CustomerReplyQueue, WhatsAppCalls, Directory, Orders, OrderFlowSettings, TvScreen, ActivityLog, Workload, TrackingSettingsPage, TodayActivity, OrderPanel, TodayTasks, TaskBadge, OrderBoard, OrderTimeline, OrderRules, WorkOrders },
   function: { OrderTitle: orderTitle, IsOrderAdmin: isOrderAdmin }
 })

@@ -29,6 +29,7 @@
     "Join": "Unirse",
     "JoinWorkspace": "Unirse a {workspaceName}",
     "Email": "Correo Electrónico",
+    "LoginName": "Usuario o correo electrónico",
     "Password": "Contraseña",
     "Workspace": "Nombre del espacio de trabajo",
     "DoNotHaveAnAccount": "¿No tienes una cuenta?",

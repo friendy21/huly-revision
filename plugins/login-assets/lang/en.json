@@ -34,6 +34,7 @@
     "Join": "Join",
     "JoinWorkspace": "Join {workspaceName}",
     "Email": "Email",
+    "LoginName": "Username or email",
     "Password": "Password",
     "Workspace": "Workspace name",
     "DoNotHaveAnAccount": "Do not have an account?",

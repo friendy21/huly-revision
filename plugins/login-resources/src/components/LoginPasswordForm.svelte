@@ -29,7 +29,7 @@
   export let onLogin: ((loginInfo: LoginInfo | null, status: Status) => void | Promise<void>) | undefined = undefined
 
   $: fields = [
-    { id: 'email', name: 'username', i18n: login.string.Email, disabled: email !== undefined && email !== '' },
+    { id: 'email', name: 'username', i18n: login.string.LoginName, disabled: email !== undefined && email !== '' },
     {
       id: 'current-password',
       name: 'password',

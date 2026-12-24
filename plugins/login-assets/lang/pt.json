@@ -29,6 +29,7 @@
     "Join": "Participar",
     "JoinWorkspace": "Participar em {workspaceName}",
     "Email": "Email",
+    "LoginName": "Utilizador ou email",
     "Password": "Palavra-Passe",
     "Workspace": "Nome do espaço de trabalho",
     "DoNotHaveAnAccount": "Não tem uma conta?",

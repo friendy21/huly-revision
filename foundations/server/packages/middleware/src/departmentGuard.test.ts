@@ -520,5 +520,21 @@ test('order prices reach only admins and departments that were given them', asyn
   expect(await guard.findAll(owner, price as Ref<Class<Doc>>, {})).toHaveLength(0)
   expect(JSON.stringify(await guard.findAll(owner, core.class.TxCreateDoc, {}))).not.toContain('1800')
   expect((await guard.groupBy(accountant, 'order_prices' as any, 'total')).size).toBe(0)
-  await expect(guard.tx(owner, [{ ...update({ total: '1' }), objectClass: price as Ref<Class<Doc>>, objectSpace: core.space.Workspace }])).rejects.toThrow()
+  await expect(guard.tx(owner, [{ ...update({ total: '1' }), objectClass: price as Ref<Class<Doc>>, objectSpace: core.space.Workspace } as any])).rejects.toThrow()
+})
+
+test('work orders and visitor links are never written directly, and visitor keys are never read', async () => {
+  const share = 'departments:class:OrderShare'
+  const next = {
+    findAll: jest.fn(async (_ctx: unknown, cls: string) => cls === core.class.TxCreateDoc
+      ? [{ _id: 't1', _class: cls, objectClass: share, attributes: { key: 'secret-key' } }] : cls === share ? [{ _id: 's', _class: share, key: 'secret-key' }] : []),
+    tx: jest.fn(async () => ({ success: true }))
+  } as unknown as Middleware
+  const owner: any = { contextData: { account: { uuid: 'owner', role: AccountRole.Owner, primarySocialId: 'owner', socialIds: ['owner'] }, broadcast: { txes: [] } } }
+  const guard = await DepartmentGuardMiddleware.create(owner, { hierarchy: { hasClass: () => true } } as unknown as PipelineContext, next)
+  for (const cls of [share, 'departments:class:WorkOrder', 'departments:class:WorkOrderMedia', 'departments:class:WorkOrderMail']) {
+    await expect(guard.tx(owner, [{ ...update({ key: '1' }), objectClass: cls as Ref<Class<Doc>>, objectSpace: core.space.Workspace } as any])).rejects.toThrow()
+  }
+  expect(await guard.findAll(owner, share as Ref<Class<Doc>>, {})).toHaveLength(0)
+  expect(JSON.stringify(await guard.findAll(owner, core.class.TxCreateDoc, {}))).not.toContain('secret-key')
 })

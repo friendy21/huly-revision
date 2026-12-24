@@ -29,6 +29,7 @@
     "Join": "Katıl",
     "JoinWorkspace": "{workspaceName} alanına katıl",
     "Email": "E-posta",
+    "LoginName": "Kullanıcı adı veya e-posta",
     "Password": "Şifre",
     "Workspace": "Çalışma alanı adı",
     "DoNotHaveAnAccount": "Hesabınız yok mu?",

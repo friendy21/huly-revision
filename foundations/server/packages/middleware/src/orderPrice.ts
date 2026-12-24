@@ -1,11 +1,15 @@
 // Copyright © 2026 Auraplex. Licensed under the Eclipse Public License, Version 2.0.
-import core, { type Class, type Doc, type DomainParams, type Ref } from '@hcengineering/core'
+import core, { type AccountUuid, type Class, type Doc, type DomainParams, type Ref } from '@hcengineering/core'
 import type { MaterialsWrite } from './materialPurchases'
 
 interface OrderPrice extends Doc { total: string, paid: string, currency: string }
+export interface OrderShare extends Doc { order: Ref<Doc>, key: string, actor: AccountUuid }
 interface PricedOrder extends Doc { paidAmount?: string }
 
 export const orderPriceClass = 'departments:class:OrderPrice' as Ref<Class<OrderPrice>>
+export const orderShareClass = 'departments:class:OrderShare' as Ref<Class<OrderShare>>
+/** Read and written only through checked requests, never through ordinary reads, history or broadcasts. */
+export const isOrderSecret = (cls: unknown): boolean => cls === orderPriceClass || cls === orderShareClass
 export const orderPriceDomain = 'order_prices'
 /** The entry in the module permissions of a department that opens prices. */
 export const orderPriceModule = 'orderPrices'
@@ -41,14 +45,14 @@ export async function orderPriceRequest (
 }
 
 /**
- * Removes prices from anything read from the database: records of the price class and their history always,
+ * Removes prices from anything read from the database: records of the price and visitor link classes and their history always,
  * and the amount that older orders and their actions still carry unless the reader may see prices.
  */
 export function withoutPrices (value: unknown, keepAmounts: boolean): unknown {
   if (Array.isArray(value)) return value.map((item) => withoutPrices(item, keepAmounts)).filter((item) => item !== undefined)
   if (value === null || typeof value !== 'object') return value
   const record = value as Record<string, unknown>
-  if (record._class === orderPriceClass || record.objectClass === orderPriceClass) return undefined
+  if (isOrderSecret(record._class) || isOrderSecret(record.objectClass)) return undefined
   return Object.fromEntries(Object.entries(record).flatMap(([key, item]) =>
     key === 'paidAmount' && !keepAmounts ? [] : [[key, withoutPrices(item, keepAmounts)]]))
 }

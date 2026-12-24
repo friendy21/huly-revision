@@ -34,6 +34,7 @@
     "Join": "Dołącz",
     "JoinWorkspace": "Dołącz do przestrzeni {workspaceName}",
     "Email": "E-mail",
+    "LoginName": "Nazwa użytkownika lub e-mail",
     "Password": "Hasło",
     "Workspace": "Nazwa przestrzeni roboczej",
     "DoNotHaveAnAccount": "Nie masz konta?",

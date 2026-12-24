@@ -6,6 +6,7 @@ import type { Department } from '@hcengineering/hr'
 import type { OrderRule, RuleRun } from './rules'
 import type { Problem } from './problems'
 import type { OrderPhoto, OrderPrice, TvCard, TvSettings } from './tv'
+import type { OrderShare, WorkOrder, WorkOrderMail, WorkOrderMedia } from './workOrder'
 import { plugin, type IntlString, type Plugin, type Resource } from '@hcengineering/platform'
 import type { AnyComponent } from '@hcengineering/ui'
 
@@ -16,6 +17,7 @@ export * from './board'
 export * from './rules'
 export * from './problems'
 export * from './tv'
+export * from './workOrder'
 
 export type DepartmentPermission = 'create' | 'update' | 'delete' | 'comment' | 'invite' | 'manageMembers'
 export interface DepartmentAccess extends Department {
@@ -249,6 +251,10 @@ export default plugin(departmentsId, {
     TvCard: '' as Ref<Class<TvCard>>,
     OrderPhoto: '' as Ref<Class<OrderPhoto>>,
     OrderPrice: '' as Ref<Class<OrderPrice>>,
+    OrderShare: '' as Ref<Class<OrderShare>>,
+    WorkOrder: '' as Ref<Class<WorkOrder>>,
+    WorkOrderMedia: '' as Ref<Class<WorkOrderMedia>>,
+    WorkOrderMail: '' as Ref<Class<WorkOrderMail>>,
     OrderAction: '' as Ref<Class<OrderAction>>,
     Problem: '' as Ref<Class<Problem>>,
     AuditEvent: '' as Ref<Class<AuditEvent>>,
@@ -276,6 +282,7 @@ export default plugin(departmentsId, {
     OrderPanel: '' as AnyComponent,
     OrderBoard: '' as AnyComponent,
     OrderTimeline: '' as AnyComponent,
+    WorkOrders: '' as AnyComponent,
     OrderRules: '' as AnyComponent
   },
   function: {
@@ -365,6 +372,7 @@ export default plugin(departmentsId, {
 
     OrderBoard: '' as IntlString,
     OrderTimeline: '' as IntlString,
+    WorkOrders: '' as IntlString,
     OrderRules: '' as IntlString,
     TaskMailOverdue: '' as IntlString,
     TaskMailDueToday: '' as IntlString,

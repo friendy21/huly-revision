@@ -25,6 +25,7 @@ import { taskMailLabel } from './taskMailLabels'
 import { taskSnapshot } from './taskSnapshot'
 import { runApplicationRules, runOverdueRules, sendRuleMails } from './ruleJobs'
 import { sendProblemMail } from './problemMail'
+import { sendWorkOrder } from './workOrderMail'
 import { recordTaskFailure, sendOverdueReminders, type SendTaskMail } from './taskReminders'
 
 const config = readConfig(process.env)
@@ -309,7 +310,21 @@ createApp(
   () => ({ lastPoll }),
   workspaceSettings,
   taskMail,
-  automation
+  automation,
+  async (workspace, actor, role, request) => {
+    const [client, active] = await Promise.all([workspaceClient(workspace), workspaceSettings(workspace)])
+    const pdf = async (html: string): Promise<Buffer> => {
+      const response = await fetch(config.printUrl + '/html', {
+        method: 'POST',
+        headers: { Authorization: 'Bearer ' + generateToken(systemAccountUuid, workspace, { service: 'prospect-mail' }), 'Content-Type': 'text/html' },
+        body: html,
+        signal: AbortSignal.timeout(60_000)
+      })
+      if (!response.ok) throw new Error('PDF service refused')
+      return Buffer.from(await response.arrayBuffer())
+    }
+    return await sendWorkOrder(client, smtp(active), active.address ?? '', pdf, actor, role, request)
+  }
 ).listen(config.port)
 schedule(5000)
 startScheduledChecks(checkAutomatedMail, () => { recordTaskFailure('prospect-auto-scan') })

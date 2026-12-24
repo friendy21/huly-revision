@@ -31,6 +31,7 @@
   import OrderPayment from './OrderPayment.svelte'
   import PaymentTag from './PaymentTag.svelte'
   import OrderPhotos from './OrderPhotos.svelte'
+  import OrderShareBox from './OrderShareBox.svelte'
   import { openOrderPhoto } from '../orderPhotos'
   import QRCode from 'qrcode'
   import { getCurrentLocation } from '@hcengineering/ui'
@@ -887,10 +888,12 @@
             <div class="qr-box">
               {#if qrImage !== ''}<img src={qrImage} alt={selected.number} />{/if}
               <div>
+                <b>{L('公司内部二维码', 'QR code for staff')}</b>
                 <p class="hint">{L('贴在机器或图纸上，扫码就打开这张订单。', 'Stick it on the machine or drawings; scanning opens this order.')}</p>
                 <button on:click={printQr}>{L('打印', 'Print')}</button>
               </div>
             </div>
+            {#key selected._id}<OrderShareBox order={selected} />{/key}
           {/if}
           {#if selected.state === 'pending'}
             <div class="pending">

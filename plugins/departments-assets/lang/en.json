@@ -64,6 +64,7 @@
     "ProblemOrderHistory": "Reported problem → {department}",
     "OrderPaymentContinues": "Payment reversed, work continues, assignee notified",
     "OrderTimeline": "Timeline",
+    "WorkOrders": "Work orders",
     "Dashboard_orderUrgent": "Urgent orders",
     "CustomerCallPending": "Awaiting confirmation",
     "CustomerReplies": "Unassigned customer replies ({count})",
