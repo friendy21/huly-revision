@@ -25,6 +25,15 @@ describe('account db migrations', () => {
       .map((s) => s.trim().replace(/\s+/g, ' '))
       .filter((s) => s.length > 0)
 
+  it.each(['postgres', 'cockroach'] as const)('adds only idempotent join request objects (%s)', (flavor) => {
+    const migration = getMigrations('global_account', flavor).find(([name]) => name === 'account_db_v28_join_requests')
+    const ddl = splitStatements(migration?.[1] ?? '')
+    expect(ddl).toHaveLength(2)
+    expect(ddl[0]).toContain('CREATE TABLE IF NOT EXISTS global_account.join_requests')
+    expect(ddl[0]).toContain('PRIMARY KEY (account_uuid, workspace_uuid)')
+    expect(ddl[1]).toContain('CREATE INDEX IF NOT EXISTS')
+  })
+
   it.each(['postgres', 'cockroach'] as const)(
     'replaces the social_id primary key in a single statement (%s)',
     (flavor) => {
