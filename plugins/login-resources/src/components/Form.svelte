@@ -119,9 +119,20 @@
     })
   }
   let form: HTMLFormElement
+  // Auraplex: the browser filled in the login, but shows the values to the page only after the first click or key.
+  let autofilled = false
+  function isAutofilled (input: HTMLInputElement): boolean {
+    try {
+      return input.matches(':-webkit-autofill')
+    } catch {
+      return false
+    }
+  }
   function syncCredentials (): void {
     if (!fields.some((field) => field.id === 'current-password')) return
     let changed = false
+    let hidden = false
+    let missing = false
     for (const field of fields) {
       if (field.id !== 'email' && field.id !== 'current-password') continue
       const input = form.elements.namedItem(field.id)
@@ -129,7 +140,12 @@
         object[field.name] = input.value
         changed = true
       }
+      if (input instanceof HTMLInputElement && input.value === '') {
+        if (isAutofilled(input)) hidden = true
+        else missing = true
+      }
     }
+    autofilled = hidden && !missing
     if (changed) invalidate()
   }
 
@@ -204,7 +220,7 @@
     <slot name="extra-fields" />
 
     <div class="status">
-      <StatusControl {status} />
+      {#if !autofilled}<StatusControl {status} />{/if}
     </div>
 
     <div class="form-row send">
@@ -216,9 +232,10 @@
         size={'x-large'}
         width="100%"
         loading={inAction}
-        disabled={status.severity !== Severity.OK && status.severity !== Severity.ERROR}
+        disabled={!autofilled && status.severity !== Severity.OK && status.severity !== Severity.ERROR}
         on:click={(e) => {
           e.preventDefault()
+          syncCredentials()
           if (!inAction) {
             void validate($themeStore.language).then((res) => {
               if (res) {
