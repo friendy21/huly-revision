@@ -247,8 +247,7 @@ module.exports = [
     resolve: {
       symlinks: true,
       alias: {
-        svelte: path.resolve('node_modules', 'svelte/src/runtime'),
-        '@hcengineering/platform-rig/profiles/ui/svelte': path.resolve('node_modules', 'svelte/src/runtime')
+        '@hcengineering/platform-rig/profiles/ui/svelte$': 'svelte'
       },
       fallback: {
         crypto: false
@@ -309,13 +308,13 @@ module.exports = [
                 },
                 emitCss: true,
                 hotReload: !prod,
-                preprocess: require('svelte-preprocess')({
+                preprocess: [require('../../common/scripts/svelte-typescript')(require('typescript')), require('svelte-preprocess')({
                   postcss: true,
                   sourceMap: true,
                   scss: {
                     implementation: sass
                   }
-                }),
+                })],
                 hotOptions: {
                   // Prevent preserving local component state
                   preserveLocalState: true,

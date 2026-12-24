@@ -279,7 +279,8 @@
     "morgan@<1.12.1": "^1.12.1", // moderate · 3 advisories
     "semver@<7.8.6": "^7.8.6", // moderate · 3 advisories
     "stream-json@<3.6.0": "^3.6.0", // moderate · 3 advisories
-    "ajv@<8.18.0": "^8.18.0", // moderate · 2 advisories
+    "ajv@<6.14.0": "^6.14.0", // 6.x line: schema-utils 3 and ajv-keywords 3 (webpack loaders) do not run with ajv 8
+    "ajv@>=7.0.0 <8.18.0": "^8.18.0", // moderate, 2 advisories
     "yaml@<2.8.3": "^2.8.3", // moderate · 2 advisories
     "@opentelemetry/core@<2.8.0": "^2.8.0", // moderate · 1 advisory
     "@opentelemetry/instrumentation-cassandra-driver@<0.66.0": "^0.66.0", // moderate · 1 advisory
@@ -314,7 +315,7 @@
     "csv-parse": "^7.0.2", // Phase-C-trio: defensive override after removing dead ^5.1.0 pin from dev/tool (no source imports); closes 1M adv (2026-12-21)
     "webpack-dev-server": "^5.2.6", // Phase-C-wds: force all WDS to 5.x; dev/prod webpack.config.js proxy rewritten to v5 array format; dead ^4.11.1 pin removed from desktop; closes 6 adv (2026-12-21)
     "svelte": "^5.55.7", // Phase-C-svelte: force all svelte to 5.x; v5 compiler runs v4 components in automatic legacy mode; types retain ComponentType/SvelteComponent; only code change: packages/ui/src/index.ts new Root() → createClassComponent() from svelte/legacy; closes 6 adv (2026-12-21)
-    "svelte-preprocess": "^6.0.6", // Phase-C-svelte: v6 adds svelte 5 peer support
+    "svelte-preprocess": "^5.1.4", // 5.x accepts svelte 5; 6.x drops imports that are only used in the markup
     "svelte-check": "^4.8.1", // Phase-C-svelte: v4 supports svelte 5
     "pdfjs-dist": "^4.10.38", // Phase-C-pdfjs: services/rekoni direct 2.12.313 → ^4.10.38; ESM-only but loaded via Node 22.12+ require(esm); closes 1H adv (2026-12-21)
     // Phase-C-phin: services/rekoni swapped jimp → sharp (already a direct dep); headhunter.ts
