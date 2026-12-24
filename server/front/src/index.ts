@@ -42,6 +42,8 @@ import { tmpdir } from 'os'
 import { request as httpRequest } from 'http'
 
 const cacheControlValue = 'public, no-cache, must-revalidate, max-age=365d'
+// Auraplex: a stored picture never changes, so the browser of the person who saw it keeps it for a day.
+const cacheControlPicture = 'private, max-age=86400'
 const cacheControlNoCache = 'public, no-store, no-cache, must-revalidate, max-age=0'
 
 const KEEP_ALIVE_TIMEOUT = 5 // seconds
@@ -620,6 +622,11 @@ export function start (
           // try image and octet streams
           const isImage =
             blobInfo.contentType.includes('image/') || blobInfo.contentType.includes('application/octet-stream')
+
+          if (!download.restricted && blobInfo.contentType.startsWith('image/')) {
+            res.setHeader('Cache-Control', cacheControlPicture)
+            res.setHeader('Vary', 'Cookie, Authorization, Accept')
+          }
 
           const size = req.query.size !== undefined ? parseInt(req.query.size as string) : undefined
           const accept = req.headers.accept

@@ -521,20 +521,30 @@ export class DepartmentGuardMiddleware extends BaseMiddleware implements Middlew
     // Auraplex: blob gateways resolve protected attachment parents using a service account.
     if (domain === 'application-attachment') {
       if (ctx.contextData === undefined || !isSystem(ctx.contextData.account, ctx)) forbidden()
-      if (typeof args.file !== 'string' || args.file === '') forbidden()
+      // A page of pictures asks about all its files at once.
+      const files = args.files
+      if (!Array.isArray(files) || files.length === 0 || files.length > 500 ||
+        files.some((file) => typeof file !== 'string' || file === '')) forbidden()
       const hierarchy = this.context.hierarchy
-      const attachments = attachmentClass as Ref<Class<Doc & { attachedTo: Ref<Doc> }>>
+      const attachments = attachmentClass as Ref<Class<Doc & { attachedTo: Ref<Doc>, file: string }>>
       const cards = cardBaseClass as Ref<Class<Doc>>
       if (!hierarchy.hasClass(attachments) || !hierarchy.hasClass(cards) || !hierarchy.hasClass(applicationProcessClass)) {
-        return { domain, value: [] }
+        return { domain, value: {} }
       }
-      const files = await this.next?.findAll(ctx, attachments, { file: args.file })
-      if (files == null || files.length === 0) return { domain, value: [] }
-      const parents = [...new Set(files.map((file) => file.attachedTo))]
+      const found = (await this.next?.findAll(ctx, attachments, { file: { $in: files as string[] } })) ?? []
+      if (found.length === 0) return { domain, value: {} }
+      const parents = [...new Set(found.map((it) => it.attachedTo))]
       const forms = applicationFormTypes(hierarchy, (await this.next?.findAll(ctx, applicationProcessClass, {})) ?? [])
       const matches = await this.next?.findAll(ctx, cards, { _id: { $in: parents } })
-      return { domain, value: (matches ?? []).filter((card) =>
-        forms.some((type) => hierarchy.isDerived(card._class, type))).map((card) => card._id) }
+      const cardIds = new Set((matches ?? []).filter((card) =>
+        forms.some((type) => hierarchy.isDerived(card._class, type))).map((card) => card._id))
+      const value: Record<string, string[]> = {}
+      for (const it of found) {
+        if (!cardIds.has(it.attachedTo)) continue
+        const ids = (value[it.file] ??= [])
+        if (!ids.includes(it.attachedTo)) ids.push(it.attachedTo)
+      }
+      return { domain, value }
     }
     // Auraplex: direct WhatsApp attachment sending must obey the same module policy as queued sends.
     if (domain === 'whatsapp-media') {
