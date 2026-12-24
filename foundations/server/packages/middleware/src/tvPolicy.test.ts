@@ -35,10 +35,10 @@ test('cards need a known kind and a title', () => {
 })
 
 test('order photos are small JPEGs for a stage of that order', () => {
-  const photo = { order: 'o1', stage: 'a', thumb: 'data:image/jpeg;base64,AAAA', file: '2ce45a04-b158-4fe8' }
-  expect(validOrderPhoto(photo, ['a', 'b'])).toBe(true)
+  const photo = { order: 'o1', actor: 'ann', stage: 'a', thumb: 'data:image/jpeg;base64,AAAA', file: '2ce45a04-b158-4fe8' }
+  expect(validOrderPhoto(photo, 'ann', ['a', 'b'])).toBe(true)
   for (const bad of [{ stage: 'c' }, { stage: undefined }, { thumb: 'https://example.test/a.jpg' }, { thumb: 'data:image/svg+xml;base64,AAAA' },
-    { thumb: 'data:image/jpeg;base64,' + 'A'.repeat(80_000) }, { file: '../x' }, { file: undefined }, { hidden: false }, { order: 1 }]) {
-    expect(validOrderPhoto({ ...photo, ...bad }, ['a', 'b'])).toBe(false)
+    { thumb: 'data:image/jpeg;base64,' + 'A'.repeat(80_000) }, { file: '../x' }, { file: undefined }, { hidden: false }, { order: 1 }, { actor: 'bob' }]) {
+    expect(validOrderPhoto({ ...photo, ...bad }, 'ann', ['a', 'b'])).toBe(false)
   }
 })

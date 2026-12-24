@@ -33,9 +33,9 @@ export function validTvCard (values: Record<string, unknown>, create: boolean): 
 }
 
 /** A new order photo: a small inline JPEG for the TV, the stored file, and a stage of that order. */
-export function validOrderPhoto (values: Record<string, unknown>, stages: string[]): boolean {
-  if (Object.keys(values).some((key) => !['order', 'stage', 'thumb', 'file'].includes(key))) return false
-  return typeof values.order === 'string' && stages.includes(values.stage as string) &&
+export function validOrderPhoto (values: Record<string, unknown>, actor: string, stages: string[]): boolean {
+  if (Object.keys(values).some((key) => !['order', 'actor', 'stage', 'thumb', 'file'].includes(key))) return false
+  return typeof values.order === 'string' && values.actor === actor && stages.includes(values.stage as string) &&
     typeof values.thumb === 'string' && values.thumb.length <= 80_000 && /^data:image\/jpeg;base64,[A-Za-z0-9+/]+=*$/.test(values.thumb) &&
     typeof values.file === 'string' && /^[\w-]{8,100}$/.test(values.file)
 }

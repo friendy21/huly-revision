@@ -1488,7 +1488,7 @@ export class DepartmentGuardMiddleware extends BaseMiddleware implements Middlew
     if (tx._class !== core.class.TxUpdateDoc || !valid((tx as TxUpdateDoc<Doc>).operations, false)) forbidden()
   }
 
-  /** Every employee may add photos to an order; the author and admins may hide or delete them. */
+  /** Every employee may add photos to an order; the author and admins may keep them off the TV, only admins delete them. */
   private async checkOrderPhoto (ctx: MeasureContext<SessionData>, tx: TxCUD<Doc>): Promise<void> {
     const account = ctx.contextData.account
     if (!hasAccountRole(account, AccountRole.User)) forbidden()
@@ -1496,15 +1496,18 @@ export class DepartmentGuardMiddleware extends BaseMiddleware implements Middlew
       const values = (tx as TxCreateDoc<Doc>).attributes as unknown as Record<string, unknown>
       const order = await this.findOne(ctx, orderClass, values.order as Ref<Doc>) as unknown as (OrderLike & { state: string }) | undefined
       if (tx.objectSpace !== core.space.Workspace || order === undefined || order.state === 'cancelled' ||
-        !validOrderPhoto(values, order.stages.map((it) => it.id))) forbidden()
+        !validOrderPhoto(values, account.uuid, order.stages.map((it) => it.id))) forbidden()
       return
     }
     const photo = await this.findOne(ctx, orderPhotoClass, tx.objectId)
     if (photo === undefined) forbidden()
     const admin = isOwner(account, ctx) || account.role === AccountRole.Maintainer ||
       this.departments.some((d) => !d.archived && d.members.admin.includes(account.uuid))
-    if (!admin && !account.socialIds.includes(photo.createdBy ?? photo.modifiedBy)) forbidden()
-    if (tx._class === core.class.TxRemoveDoc) return
+    if (tx._class === core.class.TxRemoveDoc) {
+      if (!admin) forbidden()
+      return
+    }
+    if (!admin && (photo as unknown as { actor: string }).actor !== account.uuid) forbidden()
     if (tx._class !== core.class.TxUpdateDoc) forbidden()
     const ops = (tx as TxUpdateDoc<Doc>).operations as Record<string, unknown>
     if (Object.keys(ops).some((key) => key !== 'hidden') || typeof ops.hidden !== 'boolean') forbidden()

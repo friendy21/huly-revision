@@ -107,6 +107,7 @@ export class TTvCard extends TDoc implements TvCard {
 @Model(departments.class.OrderPhoto, core.class.Doc, DOMAIN_ORDERS)
 export class TOrderPhoto extends TDoc implements OrderPhoto {
   @Hidden() order!: OrderPhoto['order']
+  @Hidden() actor!: OrderPhoto['actor']
   @Hidden() stage!: string
   @Hidden() thumb!: string
   @Hidden() file!: OrderPhoto['file']

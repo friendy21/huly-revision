@@ -943,6 +943,7 @@ async function getGeneratePreview (
           break
         case 'heif':
           pipeline = pipeline.heif({
+            compression: 'av1',
             effort: 0
           })
           contentType = 'image/heif'

@@ -11,6 +11,7 @@
     type DepartmentAccess,
     type Order,
     type OrderAction,
+    type OrderPhoto,
     type OrderActionKind,
     type OrderStage,
     type ProblemView
@@ -28,6 +29,7 @@
   import QrScanner from './QrScanner.svelte'
   import OrderLinks from './OrderLinks.svelte'
   import OrderPhotos from './OrderPhotos.svelte'
+  import { openOrderPhoto } from '../orderPhotos'
   import QRCode from 'qrcode'
   import { getCurrentLocation } from '@hcengineering/ui'
   import { recordAudit } from '../audit'
@@ -329,11 +331,13 @@
     const timer = setInterval(() => { if (selectedId !== undefined) void readProblemHistory(selectedId) }, 15_000)
     return () => { clearInterval(timer); ++historyRequest }
   })
+  let photos: OrderPhoto[] = []
   $: history = [
     ...actions.filter((item) => item.kind !== 'step').map((action) => ({
-      key: action._id as string, at: action.createdOn ?? action.modifiedOn, action, problem: undefined
+      key: action._id as string, at: action.createdOn ?? action.modifiedOn, action, problem: undefined, photo: undefined
     })),
-    ...reportedProblems.map((problem) => ({ key: problem._id as string, at: problem.history[0].time, action: undefined, problem }))
+    ...reportedProblems.map((problem) => ({ key: problem._id as string, at: problem.history[0].time, action: undefined, problem, photo: undefined })),
+    ...photos.map((photo) => ({ key: photo._id as string, at: photo.createdOn ?? photo.modifiedOn, action: undefined, problem: undefined, photo }))
   ].sort((a, b) => b.at - a.at)
   let busy = false
   let error = ''
@@ -576,7 +580,10 @@
 
   /** The stage that was just finished: ask for a photo of the result. */
   let photoStage = ''
-  $: if (selectedId !== undefined) photoStage = ''
+  $: if (selectedId !== undefined) {
+    photoStage = ''
+    photos = []
+  }
   async function act (kind: OrderActionKind, extra: Partial<OrderAction> = {}): Promise<void> {
     const stageId = extra.stage ?? stage?.id
     if (busy || selected === undefined || stageId === undefined) return
@@ -1069,7 +1076,7 @@
         {/if}
 
         {#key selected._id}
-          <OrderPhotos order={selected} admin={canScanGlobally} bind:ask={photoStage} />
+          <OrderPhotos order={selected} admin={canScanGlobally} person={name} bind:photos bind:ask={photoStage} />
         {/key}
 
         <h4><Label label={departments.string.OrderPage24} /></h4>
@@ -1102,6 +1109,13 @@
                 ? ` → ${selected.stages.find((s) => s.id === a.target)?.name ?? ''}`
                 : ''}{a.kind === 'assign' ? ` → ${name(a.assignee)}` : ''}{a.kind === 'insert' || a.kind.startsWith('step') ? ` → ${a.name ?? ''}` : ''}）{a.kind === 'takeover' ? ' · ' + local(departments.string.OrderFormerAssignee, { person: name(a.previousAssignee) }) : ''}{a.reason ? `：${a.reason}` : ''}
             </li>
+            {:else if entry.photo !== undefined}
+              {@const photo = entry.photo}
+              <li>
+                <span class="hint">{time(entry.at)}</span>
+                {name(photo.actor)}：{L('上传了照片', 'added a photo')}（{selected.stages.find((s) => s.id === photo.stage)?.name ?? ''}）
+                <button type="button" class="history-photo" aria-label={L('看大图', 'Open photo')} on:click={() => { openOrderPhoto(photo, selected?.number ?? '') }}><img src={photo.thumb} alt="" /></button>
+              </li>
             {:else if entry.problem !== undefined}
               {@const event = entry.problem.history[0]}
               <li>
@@ -1124,6 +1138,8 @@
 </section>
 
 <style>
+  .history-photo { display: block; margin-top: .35rem; padding: 0; width: 6rem; height: 3.4rem; min-height: 0; overflow: hidden; border-radius: .35rem; }
+  .history-photo img { width: 100%; height: 100%; object-fit: cover; display: block; }
   .create > .flow-picker { max-width: 100%; flex: 1 0 100%; min-width: 0; display: grid; grid-template-columns: minmax(0,1fr); gap: 1rem; box-sizing: border-box; }
   .choices { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(9rem,100%),1fr)); gap: .65rem; }
   .choices button { display: grid; gap: .25rem; text-align: start; padding: .8rem; color: var(--theme-heading); background: var(--theme-surface); border-radius: .5rem; }

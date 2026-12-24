@@ -1,14 +1,18 @@
 <!-- Copyright © 2026 Auraplex. Licensed under the Eclipse Public License, Version 2.0. -->
 <script lang="ts">
-  import core, { SortingOrder, getCurrentAccount } from '@hcengineering/core'
+  import core, { SortingOrder, getCurrentAccount, type AccountUuid } from '@hcengineering/core'
   import departments, { type Order, type OrderPhoto } from '@hcengineering/departments'
-  import { FilePreviewPopup, createQuery, getClient, uploadFile } from '@hcengineering/presentation'
-  import { languageStore, showPopup } from '@hcengineering/ui'
+  import { createQuery, getClient, uploadFile } from '@hcengineering/presentation'
+  import { languageStore } from '@hcengineering/ui'
+  import { openOrderPhoto } from '../orderPhotos'
 
   /** Photos of finished work. Every employee can add them at any time; the TV shows the newest one. */
   export let order: Order
-  /** Super admins, company admins and department admins may hide or delete every photo. */
+  /** Super admins, company admins and department admins may delete photos. */
   export let admin: boolean
+  export let person: (id: AccountUuid | undefined) => string
+  /** Newest first; also shown in the history of the order. */
+  export let photos: OrderPhoto[] = []
   /** Id of a stage that was just finished, to ask for its photo. */
   export let ask = ''
 
@@ -17,7 +21,6 @@
   const me = getCurrentAccount()
   $: L = (zhText: string, enText: string): string => ($languageStore === 'zh' ? zhText : enText)
 
-  let photos: OrderPhoto[] = []
   let busy = false
   let progress = ''
   let error = ''
@@ -27,7 +30,7 @@
   $: shown = showAll ? photos : photos.slice(0, 8)
   $: asked = order.stages.find((it) => it.id === ask)
   const stageName = (id: string): string => order.stages.find((it) => it.id === id)?.name ?? ''
-  const mine = (photo: OrderPhoto): boolean => admin || me.socialIds.includes(photo.createdBy ?? photo.modifiedBy)
+  const mine = (photo: OrderPhoto): boolean => admin || photo.actor === me.uuid
   const time = (value: number | undefined, language: string): string => value === undefined ? '' : new Date(value).toLocaleString(
     language === 'zh' ? 'zh-CN' : 'en-SG', { timeZone: 'Asia/Singapore', month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false })
 
@@ -71,7 +74,7 @@
         bitmap.close()
         if (full === null) throw new Error('not readable')
         const { uuid } = await uploadFile(new File([full], `${order.number}.jpg`, { type: 'image/jpeg' }))
-        await client.createDoc(departments.class.OrderPhoto, core.space.Workspace, { order: order._id, stage, thumb, file: uuid })
+        await client.createDoc(departments.class.OrderPhoto, core.space.Workspace, { order: order._id, actor: me.uuid, stage, thumb, file: uuid })
         ask = ''
       } catch {
         failed++
@@ -99,9 +102,6 @@
   async function remove (photo: OrderPhoto): Promise<void> {
     if (!window.confirm(L('删除这张照片？删除后不能恢复。', 'Delete this photo? This cannot be undone.'))) return
     await change(async () => await client.remove(photo))
-  }
-  function open (photo: OrderPhoto): void {
-    showPopup(FilePreviewPopup, { file: photo.file, name: `${order.number}.jpg`, contentType: 'image/jpeg', metadata: undefined, props: {} }, 'centered')
   }
 </script>
 
@@ -131,15 +131,15 @@
     <ul>
       {#each shown as photo (photo._id)}
         <li class:off={photo.hidden === true}>
-          <button type="button" class="open" aria-label={L('看大图', 'Open photo')} on:click={() => { open(photo) }}>
+          <button type="button" class="open" aria-label={L('看大图', 'Open photo')} on:click={() => { openOrderPhoto(photo, order.number) }}>
             <img src={photo.thumb} alt={stageName(photo.stage)} />
             {#if photo._id === onTv}<span class="badge">{L('电视显示中', 'On the TV')}</span>{/if}
           </button>
-          <span class="info">{stageName(photo.stage)} · {time(photo.createdOn, $languageStore)}</span>
+          <span class="info"><b>{person(photo.actor)}</b><br />{stageName(photo.stage)} · {time(photo.createdOn, $languageStore)}</span>
           {#if mine(photo)}
             <span class="tools">
               <button type="button" disabled={busy} on:click={() => toggle(photo)}>{photo.hidden === true ? L('可以上电视', 'Allow on TV') : L('不上电视', 'Keep off TV')}</button>
-              <button type="button" class="danger" disabled={busy} on:click={() => remove(photo)}>{L('删除', 'Delete')}</button>
+              {#if admin}<button type="button" class="danger" disabled={busy} on:click={() => remove(photo)}>{L('删除', 'Delete')}</button>{/if}
             </span>
           {/if}
         </li>
@@ -168,6 +168,7 @@
   li { display: grid; gap: .35rem; align-content: start; min-width: 0; }
   .open { position: relative; padding: 0; overflow: hidden; width: 100%; aspect-ratio: 16 / 9; }
   .open img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .info b { color: var(--theme-heading); }
   .off img { opacity: .45; }
   .badge { position: absolute; left: .4rem; top: .4rem; padding: .1rem .5rem; border-radius: .3rem; background: #14265c; color: #fff; font-size: .75rem; }
   .info { font-size: .8125rem; overflow-wrap: anywhere; }
