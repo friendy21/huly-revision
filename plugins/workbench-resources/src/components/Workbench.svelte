@@ -232,6 +232,7 @@
   $: if (moduleReady) departmentModuleLevel.set(available)
   // A permission refresh must not restart navigation while the current application remains available.
   // Auraplex tracking widget, loaded by id so the workbench does not depend on the departments plugin.
+  const joinBadge = 'setting:component:JoinRequestBadge' as AnyComponent
   const todayActivity = 'departments:component:TodayActivity' as AnyComponent
   $: currentModuleAllowed = $location.path[2] === undefined || available($location.path[2]) !== 'none'
   $: if (moduleReady) refreshModuleRoute(currentModuleAllowed)
@@ -1061,6 +1062,7 @@
         {#if phone && $sidebarStore.variant === SidebarVariant.MINI}<WidgetsBar />{/if}
         <AppItem icon={IconSettings} label={setting.string.Customize} on:click={() => showPopup(AppSwitcher, { apps }, popupPosition)} />
         {#if contactLink !== ''}<a href={contactLink} target="_blank" rel="noopener noreferrer"><AppItem icon={support.icon.Support} label={support.string.ContactUs} /></a>{/if}
+        {#if account.role === AccountRole.Owner}<Component is={joinBadge} />{/if}
         <button class="mobile-account" on:click={() => showPopup(AccountPopup, {}, popupPosition)}>
           <Component is={contact.component.Avatar} props={{ person: $myEmployeeStore, name: $myEmployeeStore?.name, size: 'small', showStatus: true }} />
           <Label label={setting.string.Settings} />
@@ -1073,6 +1075,7 @@
         class:vertical-mobile={$deviceInfo.navigator.direction === 'vertical'}
         class:mini={appsMini}
       >
+        {#if account.role === AccountRole.Owner}<Component is={joinBadge} />{/if}
         <AppItem
           icon={IconSettings}
           label={setting.string.Customize}

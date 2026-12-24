@@ -20,6 +20,7 @@
   import { Breadcrumb, Button, DropdownIntlItem, DropdownLabelsIntl, Header, Label, Scroller, SearchInput, getCurrentResolvedLocation, navigate } from '@hcengineering/ui'
   import { onMount } from 'svelte'
 
+  import JoinRequests from './JoinRequests.svelte'
   import MemberModulePermissions from './MemberModulePermissions.svelte'
   import setting from '../plugin'
   import { getAccountClient } from '../utils'
@@ -58,22 +59,34 @@
     departmentError = ''
   }
 
+  async function updateDepartment (
+    person: AccountUuid, { doc, access }: typeof departmentRows[number], selectedRole: RoleField | ''
+  ): Promise<void> {
+    const changes = Object.fromEntries(roleFields.map((field) => [field,
+      field === selectedRole ? [...new Set([...access[field], person])] : access[field].filter((id) => id !== person)
+    ])) as Record<RoleField, AccountUuid[]>
+    const ops = client.apply('edit-department-membership')
+    ops.match(departmentClass, { _id: doc._id, modifiedOn: doc.modifiedOn })
+    await ops.updateMixin(doc._id, departmentClass, doc.space, accessMixin, changes)
+    if (!(await ops.commit()).result) throw new Error('Department membership was not saved')
+  }
+
+  async function addEmployee (person: AccountUuid, id: string): Promise<void> {
+    const row = departmentRows.find((it) => it.doc._id === id && !it.access.archived)
+    if (!row || currentAccount.role !== AccountRole.Owner) throw new Error('Department unavailable')
+    if (!roleFields.some((field) => row.access[field].includes(person))) await updateDepartment(person, row, 'employees')
+  }
+
   async function saveDepartment (person: AccountUuid): Promise<void> {
     if (selectedRow === undefined || departmentBusy) return
-    const { doc, access } = selectedRow
+    const { access } = selectedRow
     const owner = currentAccount.role === AccountRole.Owner
     const actor = currentAccount.uuid
     if (!owner && !access.administrators.includes(actor)) return
-    const changes = Object.fromEntries(roleFields.map((field) => [field,
-      field === selection ? [...new Set([...access[field], person])] : access[field].filter((id) => id !== person)
-    ])) as Record<RoleField, AccountUuid[]>
     departmentBusy = true
     departmentError = ''
     try {
-      const ops = client.apply('edit-department-membership')
-      ops.match(departmentClass, { _id: doc._id, modifiedOn: doc.modifiedOn })
-      await ops.updateMixin(doc._id, departmentClass, doc.space, accessMixin, changes)
-      if (!(await ops.commit()).result) throw new Error('Department membership was not saved')
+      await updateDepartment(person, selectedRow, selection)
       editingPerson = undefined
     } catch {
       departmentError = await translate(setting.string.MemberPageMemberUpdateFailed, {}, $languageStore)
@@ -236,6 +249,11 @@
     <Breadcrumb icon={setting.icon.Members} label={setting.string.Members} size={'large'} isCurrent />
 
   </Header>
+  {#if currentAccount.role === AccountRole.Owner}
+    <JoinRequests {addEmployee}
+      teams={departmentRows.filter((row) => !row.access.archived).map((row) => ({ id: row.doc._id, name: row.name }))}
+      on:approved={({ detail }) => { workspaceMembers[detail.uuid] = detail.role }} />
+  {/if}
   <div class="member-filters work-controls">
     <label><Label label={setting.string.MemberPageNameOrEmail} /> <SearchInput bind:value={search} /></label>
     <label><Label label={setting.string.MemberPageDepartment} />
