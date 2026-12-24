@@ -201,3 +201,70 @@ test('current assignee and department members can record scans without gaining c
   expect(canOrderAction(value, { ...scan, kind: 'complete' }, 'li', false, roleOf)).toBe(false)
   expect(canOrderAction(value, { ...scan, kind: 'approve' }, 'li', false, roleOf)).toBe(false)
 })
+
+const draftStage = { id: 'p', name: 'Production', department: 'production', steps: [{ name: 'Cut', assignee: 'li', estimateDays: 1 }] }
+
+test('presets keep the existing create gate, free flows require a live admin or owner', () => {
+  for (const flow of [undefined, 'standard', 'custom', 'overhaul', 'procurement']) {
+    expect(canCreateOrder({ flow, salesOwner: 'li' }, 'li', false, true)).toBe(true)
+    expect(canCreateOrder({ flow, salesOwner: 'li' }, 'li', false, false)).toBe(false)
+    expect(canCreateOrder({ flow, customStages: [draftStage] }, 'boss', true, true)).toBe(false)
+  }
+  expect(canCreateOrder({ flow: 'other' }, 'boss', true, true)).toBe(false)
+  const create = (actor: string, ids = ['production']): boolean => canCreateOrder({
+    salesOwner: actor, flow: 'free', customStages: [draftStage]
+  }, actor, actor === 'boss', true, ids, roleOf)
+  expect(create('ming')).toBe(true)
+  expect(create('boss')).toBe(true)
+  expect(create('ming', [])).toBe(false)
+  for (const actor of ['maintainer', 'qiang', 'li']) expect(create(actor)).toBe(false)
+  for (const change of [{ flow: 'free' }, { customStages: [draftStage] }]) {
+    expect(canEditOrder(change, 'boss', true, order())).toBe(false)
+  }
+})
+
+test('templates and custom flows validate all stages, including assignees and bounds', () => {
+  const step = draftStage.steps[0]
+  for (const stages of [[], [draftStage, draftStage], [{ ...draftStage, name: ' ' }],
+    [{ ...draftStage, department: 'archived' }], [{ ...draftStage, limitDays: 0 }],
+    [{ ...draftStage, steps: Array(51).fill(step) }],
+    Array.from({ length: 31 }, (_, i) => ({ ...draftStage, id: String(i) })),
+    ...[{ name: '' }, { assignee: 'zhao' }, { assignee: 'wang' }, { estimateDays: -1 }, { estimateDays: 1.2 }]
+      .map((patch) => [{ ...draftStage, steps: [{ ...step, ...patch }] }])]) {
+    expect(canChangeFlow([], stages, 'boss', true, roleOf, ['production'])).toBe(false)
+    expect(canCreateOrder({ flow: 'free', customStages: stages }, 'boss', true, true, ['production'], roleOf)).toBe(false)
+  }
+  const unassigned = [{ ...draftStage, department: undefined, steps: ['Legacy'] }]
+  expect(canChangeFlow([], unassigned, 'boss', true, roleOf, [])).toBe(true)
+  expect(canCreateOrder({ flow: 'free', customStages: unassigned }, 'boss', true, true)).toBe(false)
+  expect(canChangeFlow([draftStage], [draftStage], 'wang', false, roleOf)).toBe(true)
+  expect(canChangeFlow([draftStage], [{ ...draftStage, steps: [] }], 'wang', false, roleOf)).toBe(false)
+})
+
+test.each(['stepAdd', 'stepEdit', 'stepRemove'])('%s requires a lead on an unfinished stage', (kind) => {
+  const doc = order()
+  const action = { kind, stage: 'p', step: 0, name: 'Cut', assignee: 'li' }
+  for (const actor of ['boss', 'ming', 'qiang', 'li', 'wang', 'zhao', 'maintainer']) {
+    expect(canOrderAction(doc, action, actor, actor === 'boss', roleOf)).toBe(['boss', 'ming', 'qiang'].includes(actor))
+  }
+  if (kind !== 'stepRemove') {
+    expect(canOrderAction(doc, { ...action, assignee: 'zhao' }, 'boss', true, roleOf)).toBe(false)
+    expect(canOrderAction(doc, { ...action, estimateDays: 0 }, 'boss', true, roleOf)).toBe(false)
+  }
+  doc.state = 'pending'
+  doc.stages[1].status = 'waiting'
+  expect(canOrderAction(doc, action, 'ming', false, roleOf)).toBe(true)
+  doc.stages[1].status = 'done'
+  expect(canOrderAction(doc, action, 'boss', true, roleOf)).toBe(false)
+  doc.stages[1].status = 'active'
+  for (const state of ['cancelled', 'done']) expect(canOrderAction({ ...doc, state }, action, 'boss', true, roleOf)).toBe(false)
+})
+
+test('a step assignee may only check their own step, never finish the stage', () => {
+  const doc = order()
+  doc.stages[1].steps.push({ id: 'mine', name: 'Polish', assignee: 'helper', done: false })
+  const action = { kind: 'step', stage: 'p', stepId: 'mine' }
+  expect(canOrderAction(doc, action, 'helper', false, roleOf)).toBe(true)
+  expect(canOrderAction(doc, { kind: 'step', stage: 'p', step: 0 }, 'helper', false, roleOf)).toBe(false)
+  expect(canOrderAction(doc, { ...action, kind: 'complete' }, 'helper', false, roleOf)).toBe(false)
+})

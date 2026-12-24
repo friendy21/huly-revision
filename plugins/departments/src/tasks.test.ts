@@ -1,4 +1,6 @@
 // Copyright © 2026 Auraplex. Licensed under the Eclipse Public License, Version 2.0.
+import { stepCountdown } from './tasks'
+import { normalizeOrderStep } from '@hcengineering/core'
 import type { AccountUuid, Doc } from '@hcengineering/core'
 import type { DepartmentAccess } from './index'
 import { managedTaskPeople, taskSection, type ScheduledTask } from './tasks'
@@ -26,4 +28,19 @@ test('only includes people in departments the actor leads, even when the person 
   ] as unknown as DepartmentAccess[]
   expect(managedTaskPeople(teams, actor)).toEqual({ manages: true, people: new Set([actor, member]) })
   expect(managedTaskPeople(teams, unrelated)).toEqual({ manages: false, people: new Set() })
+})
+
+test('sub-step estimates follow Singapore dates, including the first minute after midnight', () => {
+  const startedOn = Date.parse('2026-12-20T23:59:00+08:00')
+  const step = { startedOn, estimateDays: 3, done: false }
+  expect(stepCountdown(step, startedOn)).toEqual({ state: 'remaining', count: 3 })
+  for (const [i, count] of [2, 1, 1, 2].entries()) {
+    expect(stepCountdown(step, startedOn + 60000 + i * 86400000)).toEqual({
+      state: i < 2 ? 'remaining' : 'overdue', count
+    })
+  }
+  expect(stepCountdown({ ...step, startedOn: undefined }, startedOn)?.state).toBe('estimate')
+  expect(stepCountdown({ ...step, done: true }, startedOn)?.state).toBe('done')
+  expect(stepCountdown({ ...step, estimateDays: undefined }, startedOn)).toBeUndefined()
+  expect(normalizeOrderStep('Legacy')).toEqual({ name: 'Legacy' })
 })
