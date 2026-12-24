@@ -2,7 +2,7 @@
   "name": "@hcengineering/communication-resources",
   "version": "0.7.0",
   "main": "src/index.ts",
-  "author": "Copyright © Hardcore Engineering Inc.",
+  "author": "Copyright \u00a9 Hardcore Engineering Inc.",
   "license": "EPL-2.0",
   "scripts": {
     "build": "compile ui",
@@ -34,7 +34,7 @@
     "svelte-check": "^3.6.9",
     "svelte-preprocess": "^5.1.4",
     "svelte-loader": "^3.2.0",
-    "postcss": "^8.4.20",
+    "postcss": "^8.5.18",
     "autoprefixer": "^10.4.14",
     "tailwindcss": "^3.3.5",
     "sass": "^1.80.0",

@@ -33,10 +33,11 @@ COPY . ./
 
 RUN set -xe && GOOS=$TARGETOS GOARCH=$TARGETARCH go build -o /go/bin/stream ./cmd/stream
 
-FROM alpine
+# Pinned Alpine (Phase D 2026-12-19). Bare `alpine` was a floating-tag
+# anti-pattern in a production image. Renovate will PR digest pins on top.
+FROM alpine:3.20
 
-RUN set -xe && apk add --no-cache ffmpeg
-RUN apk add --no-cache ca-certificates jq bash \
+RUN set -xe && apk add --no-cache ffmpeg ca-certificates jq bash \
     && addgroup -g 1000 stream \
     && adduser -u 1000 -G stream -s /bin/sh -D stream \
     && chown stream:stream /.

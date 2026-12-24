@@ -15,6 +15,7 @@
 
 import { addLocation } from '@hcengineering/platform'
 import { type SvelteComponent } from 'svelte'
+import { createClassComponent } from 'svelte/legacy'
 import { readable, writable } from 'svelte/store'
 import Root from './components/internal/Root.svelte'
 import { uiId, uis } from './plugin'
@@ -319,7 +320,10 @@ export * from './lazy'
 export * from './stores'
 
 export function createApp (target: HTMLElement): SvelteComponent {
-  return new Root({ target })
+  // Svelte 5 removed `new Component({ target })`. createClassComponent (from
+  // svelte/legacy) returns a v4-compatible instance so callers that rely on
+  // `.destroy()` / `.$set()` keep working.
+  return createClassComponent({ component: Root, target }) as unknown as SvelteComponent
 }
 
 export const ticker = readable(Date.now(), (set) => {

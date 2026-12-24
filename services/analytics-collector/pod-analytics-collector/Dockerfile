@@ -1,17 +1,13 @@
-FROM hardcoreeng/base-slim:v20250916
+FROM hardcoreeng/base-slim:v20261219
 WORKDIR /usr/src/app
 
 COPY bundle/bundle.js ./
 
-# Create geodb directory and optionally copy MaxMind databases
+# GeoLite2 databases are populated at runtime by a sidecar/init-container
+# running ghcr.io/maxmind/geoipupdate (see dev/docker-compose.yaml). The
+# directory is created empty; geoip.ts gracefully no-ops if the files are
+# absent ("IP geolocation disabled").
 RUN mkdir -p /usr/src/geodb
-# Copy entire geodb directory
-COPY geodb/ /usr/src/geodb/
-
-# Log what databases are available
-RUN echo "GeoIP databases status:" && \
-    (ls -la /usr/src/geodb/*.mmdb 2>/dev/null && echo "MaxMind databases found") || \
-    echo "No MaxMind databases found - geolocation will be disabled"
 
 EXPOSE 4007
 CMD [ "node", "bundle.js" ]

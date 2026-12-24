@@ -1,0 +1,123 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "extends": [
+    "config:recommended",
+    ":dependencyDashboard",
+    ":semanticCommitTypeAll(chore)",
+    ":prImmediately",
+    "security:openssf-scorecard",
+    "group:allNonMajor",
+    "group:recommended",
+    "helpers:pinGitHubActionDigests"
+  ],
+  "description": "Renovate for the Auraplex Rush+pnpm monorepo. Phase E of docs/SECURITY_AUDIT_2026-12-19.md.",
+  "baseBranches": ["develop"],
+  "labels": ["deps"],
+  "prConcurrentLimit": 5,
+  "prHourlyLimit": 3,
+  "rangeStrategy": "bump",
+  "rebaseWhen": "conflicted",
+  "schedule": ["before 6am on monday"],
+  "timezone": "UTC",
+  "lockFileMaintenance": {
+    "enabled": true,
+    "schedule": ["before 6am on monday"]
+  },
+  "vulnerabilityAlerts": {
+    "labels": ["deps", "security"],
+    "schedule": ["at any time"],
+    "prPriority": 10,
+    "minimumReleaseAge": "0 days",
+    "dependencyDashboardApproval": false
+  },
+  "osvVulnerabilityAlerts": true,
+  "configMigration": true,
+  "dependencyDashboard": true,
+  "dependencyDashboardOSVVulnerabilitySummary": "unresolved",
+  "packageRules": [
+    {
+      "description": "Security patches → high priority, bypass schedule, auto-merge patch",
+      "matchDepTypes": ["dependencies", "devDependencies", "optionalDependencies", "peerDependencies"],
+      "isVulnerabilityAlert": true,
+      "prPriority": 10,
+      "schedule": ["at any time"],
+      "automerge": true,
+      "automergeType": "pr",
+      "platformAutomerge": true
+    },
+    {
+      "description": "Keep major bumps opt-in — never auto-merge, always surface for human review",
+      "matchUpdateTypes": ["major"],
+      "automerge": false,
+      "dependencyDashboardApproval": true,
+      "labels": ["deps", "major"]
+    },
+    {
+      "description": "OpenTelemetry (many packages, release in lockstep)",
+      "matchPackagePatterns": ["^@opentelemetry/"],
+      "groupName": "opentelemetry",
+      "prPriority": 3
+    },
+    {
+      "description": "TypeScript toolchain",
+      "matchPackageNames": ["typescript", "@typescript/native-preview", "ts-jest", "tslib", "typescript-eslint"],
+      "matchPackagePatterns": ["^@typescript-eslint/"],
+      "groupName": "typescript toolchain"
+    },
+    {
+      "description": "ESLint ecosystem",
+      "matchPackageNames": ["eslint", "prettier"],
+      "matchPackagePatterns": ["^eslint-", "^prettier-", "^@eslint/"],
+      "groupName": "linting"
+    },
+    {
+      "description": "Svelte ecosystem",
+      "matchPackageNames": ["svelte", "svelte-loader", "svelte-preprocess", "svelte-check", "svelte2tsx", "svelte-eslint-parser", "esbuild-svelte"],
+      "matchPackagePatterns": ["^prettier-plugin-svelte"],
+      "groupName": "svelte"
+    },
+    {
+      "description": "esbuild (bundler)",
+      "matchPackageNames": ["esbuild", "esbuild-plugin-copy", "esbuild-svelte"],
+      "groupName": "esbuild"
+    },
+    {
+      "description": "Jest ecosystem",
+      "matchPackageNames": ["jest", "@types/jest", "ts-jest", "jest-environment-jsdom"],
+      "matchPackagePatterns": ["^jest-"],
+      "groupName": "jest"
+    },
+    {
+      "description": "Electron — all three desktop packages in lockstep",
+      "matchPackageNames": ["electron", "electron-builder", "electron-updater"],
+      "groupName": "electron",
+      "prPriority": 5
+    },
+    {
+      "description": "Rush itself — require manual approval; version pins live in rush.json",
+      "matchManagers": ["rush"],
+      "dependencyDashboardApproval": true,
+      "labels": ["deps", "rush"]
+    },
+    {
+      "description": "pnpm lockfile maintenance",
+      "matchManagers": ["pnpm"],
+      "dependencyDashboardApproval": true
+    },
+    {
+      "description": "Node version (.nvmrc) — only track LTS lines",
+      "matchManagers": ["nvm"],
+      "matchUpdateTypes": ["major"],
+      "enabled": false
+    },
+    {
+      "description": "Docker base images — pin by digest, group the hardcoreeng custom bases",
+      "matchDatasources": ["docker"],
+      "pinDigests": true,
+      "matchPackagePatterns": ["^hardcoreeng/"],
+      "groupName": "hardcoreeng base images"
+    }
+  ],
+  "customManagers": [],
+  "ignoreDeps": []
+}

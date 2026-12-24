@@ -13,7 +13,10 @@
 // limitations under the License.
 //
 
-import { getDocument, OPS, type PDFPageProxy } from 'pdfjs-dist/legacy/build/pdf'
+// pdfjs-dist 4 ships ESM-only; Node 22.12+ loads it via require(esm) when
+// TypeScript emits CJS. The .mjs suffix is required because the legacy build
+// directory in v4 only contains .mjs files (v2's pdf.js file is gone).
+import { getDocument, OPS, type PDFPageProxy } from 'pdfjs-dist/legacy/build/pdf.mjs'
 import { type TextItem, type TypedArray } from 'pdfjs-dist/types/src/display/api'
 import sharp from 'sharp'
 import { type RekoniModel } from './types'
@@ -69,9 +72,9 @@ export async function extractData (data: string | TypedArray): Promise<RekoniMod
 }
 
 async function processPage (text: RekoniModel, page: PDFPageProxy): Promise<void> {
+  // pdfjs-dist 4 removed `normalizeWhitespace` (always-on) and
+  // `disableCombineTextItems` (behavior now baked into the text layer).
   const textContent = await page.getTextContent({
-    normalizeWhitespace: true,
-    disableCombineTextItems: false,
     includeMarkedContent: false
   })
 

@@ -1,4 +1,4 @@
-FROM hardcoreeng/preview-base:v20250916
+FROM hardcoreeng/preview-base:v20261219
 
 WORKDIR /app
 

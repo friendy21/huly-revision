@@ -115,8 +115,8 @@
     "@hcengineering/task": "workspace:^0.7.0",
     "express": "^4.21.2",
     "cors": "^2.8.5",
-    "body-parser": "^1.20.3",
-    "mongodb": "^6.16.0",
+    "body-parser": "^1.20.9",
+    "mongodb": "^7.8.0",
     "@hcengineering/setting": "workspace:^0.7.0",
     "@hcengineering/preference": "workspace:^0.7.0",
     "@hcengineering/login": "workspace:^0.7.0",
@@ -172,6 +172,6 @@
     "@hcengineering/server-guest-resources": "workspace:^0.7.0",
     "@hcengineering/analytics": "workspace:^0.7.19",
     "@hcengineering/analytics-service": "workspace:^0.7.19",
-    "ws": "^8.18.2"
+    "ws": "^8.21.0"
   }
 }

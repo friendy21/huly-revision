@@ -1,0 +1,106 @@
+name: Dependency audit
+
+# Phase E of docs/SECURITY_AUDIT_2026-12-19.md.
+# Non-blocking first — flip `continue-on-error` to `false` once Phase C
+# criticals are retired and the audit floor is stable.
+
+on:
+  pull_request:
+    branches: [develop, staging, staging-new, main]
+    paths:
+      - '**/package.json'
+      - 'common/config/rush/pnpm-lock.yaml'
+      - 'common/config/rush/pnpm-config.json'
+      - 'rush.json'
+      - '.github/workflows/audit.yml'
+  schedule:
+    - cron: '17 6 * * *'  # 06:17 UTC daily
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  pnpm-audit:
+    name: pnpm audit (high+)
+    runs-on: ubuntu-latest
+    continue-on-error: true  # non-blocking until the audit floor is stable
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+        with:
+          fetch-depth: 1
+
+      - name: Set up Node
+        uses: actions/setup-node@v5
+        with:
+          node-version-file: '.nvmrc'
+
+      - name: Audit
+        id: audit
+        working-directory: common/config/rush
+        run: |
+          set +e
+          npx --yes pnpm@12.30.1 audit --audit-level=low --json > audit.json
+          code=$?
+          set -e
+
+          # pnpm audit exits 1 when it finds anything; that's expected.
+          # Fail only if the command itself errored (exit > 1 — e.g. network).
+          if [ "$code" -gt 1 ]; then
+            echo "::error::pnpm audit failed to run (exit $code)"
+            exit "$code"
+          fi
+
+          # Produce a markdown summary.
+          python - <<'PY' >> "$GITHUB_STEP_SUMMARY"
+          import json, collections
+          d = json.load(open('audit.json', encoding='utf-8'))
+          advs = d.get('advisories', {})
+          by_sev = collections.Counter()
+          prod = collections.Counter()
+          for a in advs.values():
+              sev = a.get('severity', '?')
+              by_sev[sev] += 1
+              if any(not f.get('dev', False) for f in a.get('findings', [])):
+                  prod[sev] += 1
+          print('## Dependency audit')
+          print()
+          print(f'**{sum(by_sev.values())} advisories** against `common/config/rush/pnpm-lock.yaml`.')
+          print()
+          print('| Severity | Total | Reaches prod |')
+          print('|---|---:|---:|')
+          for s in ('critical', 'high', 'moderate', 'low'):
+              print(f'| {s} | {by_sev.get(s, 0)} | {prod.get(s, 0)} |')
+          print()
+          print('See [docs/SECURITY_AUDIT_2026-12-19.md](../blob/develop/docs/SECURITY_AUDIT_2026-12-19.md) for the remediation plan.')
+          # Also surface HIGH + CRITICAL titles.
+          hi = [(a.get('severity'), a.get('module_name'), a.get('title', ''), a.get('url', ''))
+                for a in advs.values() if a.get('severity') in ('critical', 'high')]
+          hi.sort(key=lambda x: (0 if x[0] == 'critical' else 1, x[1]))
+          if hi:
+              print()
+              print(f'### {len(hi)} high+critical')
+              print('| Severity | Package | Title |')
+              print('|---|---|---|')
+              for sev, pkg, title, url in hi[:60]:
+                  t = (title or '').replace('|', '\\|')[:80]
+                  print(f'| {sev} | [`{pkg}`]({url}) | {t} |')
+              if len(hi) > 60:
+                  print(f'\n…and {len(hi) - 60} more.')
+          PY
+
+          # Exit code reflects CVE findings; continue-on-error at job level
+          # keeps the PR green until we flip the toggle.
+          if [ "$code" -eq 1 ]; then
+            echo "Advisories present (non-blocking). Flip continue-on-error to false once the floor is stable."
+          fi
+
+      - name: Upload audit JSON
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: pnpm-audit-${{ github.run_id }}
+          path: common/config/rush/audit.json
+          retention-days: 30

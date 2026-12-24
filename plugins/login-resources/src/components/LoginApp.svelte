@@ -46,12 +46,10 @@
   import { Pages, getAccount, pages } from '..'
   import login from '../plugin'
 
-  import loginBack from '../../img/login_back.png'
-  import loginBack2x from '../../img/login_back_2x.png'
-  import loginBackAvif from '../../img/login_back.avif'
-  import loginBack2xAvif from '../../img/login_back_2x.avif'
-  import loginBackWebp from '../../img/login_back.webp'
-  import loginBack2xWebp from '../../img/login_back_2x.webp'
+  import loginBackAvif from '@hcengineering/auth-assets/images/login_back.avif'
+  import loginBack2xAvif from '@hcengineering/auth-assets/images/login_back_2x.avif'
+  import loginBackWebp from '@hcengineering/auth-assets/images/login_back.webp'
+  import loginBack2xWebp from '@hcengineering/auth-assets/images/login_back_2x.webp'
   import AdminWorkspaces from './AdminWorkspaces.svelte'
   import ChangePassword from './ChangePassword.svelte'
 
@@ -137,9 +135,9 @@
 
         <img
           class="back-image"
-          src={loginBack}
+          src={loginBackWebp}
           style:display={$deviceInfo.docWidth <= 768 ? 'none' : 'block'}
-          srcset={`${loginBack} 1x, ${loginBack2x} 2x`}
+          srcset={`${loginBackWebp} 1x, ${loginBack2xWebp} 2x`}
           alt=""
         />
       </picture>

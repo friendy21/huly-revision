@@ -42,7 +42,7 @@ import {
   NotificationType,
   SortingOrder
 } from '@hcengineering/communication-types'
-import { z, ZodString, ZodType, ZodTypeDef } from 'zod'
+import { z, ZodString, ZodType } from 'zod'
 import { isBlobAttachmentType, isLinkPreviewAttachmentType } from '@hcengineering/communication-shared'
 
 import type { Enriched, Middleware, Subscription } from '../types'
@@ -50,10 +50,11 @@ import { BaseMiddleware } from './base'
 import { ApiError } from '../error'
 
 export class ValidateMiddleware extends BaseMiddleware implements Middleware {
-  private validate<T>(data: unknown, schema: z.ZodType<T, ZodTypeDef, any>): T {
+  private validate<T>(data: unknown, schema: z.ZodType<T>): T {
     const validationResult = schema.safeParse(data)
     if (!validationResult.success) {
-      const errors = validationResult.error.errors.map((err) => err.message)
+      // zod v4: `.errors` renamed to `.issues`.
+      const errors = validationResult.error.issues.map((err) => err.message)
       this.context.ctx.error(validationResult.error.message, data as any)
       throw ApiError.badRequest(errors.join(', '))
     }
@@ -150,7 +151,7 @@ export class ValidateMiddleware extends BaseMiddleware implements Middleware {
   }
 }
 
-function brandedString<Type extends string> (base: ZodString): ZodType<Type, ZodTypeDef, string> {
+function brandedString<Type extends string> (base: ZodString): ZodType<Type, string> {
   return base.transform((s): Type => s as Type)
 }
 
