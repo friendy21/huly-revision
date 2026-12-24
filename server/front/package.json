@@ -47,6 +47,7 @@
     "@types/morgan": "~1.9.9"
   },
   "dependencies": {
+    "@redis/client": "6.4.0",
     "@hcengineering/core": "workspace:^0.7.26",
     "@hcengineering/platform": "workspace:^0.7.20",
     "express": "^4.21.2",

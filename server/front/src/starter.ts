@@ -129,6 +129,8 @@ export function startFront (ctx: MeasureContext, extraConfig?: Record<string, st
 
   const datalakeUrl = process.env.DATALAKE_URL
 
+  const pictureCacheUrl = process.env.PICTURE_CACHE_REDIS_URL // Auraplex: optional
+
   setMetadata(serverToken.metadata.Secret, serverSecret)
   setMetadata(serverToken.metadata.Service, 'front')
 
@@ -166,7 +168,8 @@ export function startFront (ctx: MeasureContext, extraConfig?: Record<string, st
     datalakeUrl
   }
   console.log('Starting Front service with', config)
-  const shutdown = start(ctx, config, SERVER_PORT, extraConfig)
+  // Auraplex: this address may hold a password, so it stays out of the line above.
+  const shutdown = start(ctx, { ...config, pictureCacheUrl }, SERVER_PORT, extraConfig)
 
   const close = (): void => {
     void storageAdapter.close()

@@ -33,6 +33,7 @@ import { getClient as getAccountClient } from '@hcengineering/account-client'
 import { preConditions } from './utils'
 import { registerTv } from './tv'
 import { registerVisitor } from './visitor'
+import { connectPictureStore, createPictureCache, maxCachedPicture, pictureKey, type CachedPicture } from './pictureCache'
 import { createWorkspaceCache } from './workspaceCache'
 import { downloadProblemFile, encryptProblemFile, problemFileOverhead, problemFilePrefix, problemFileType } from './problemFiles'
 
@@ -44,6 +45,7 @@ import { request as httpRequest } from 'http'
 const cacheControlValue = 'public, no-cache, must-revalidate, max-age=365d'
 // Auraplex: a stored picture never changes, so the browser of the person who saw it keeps it for a day.
 const cacheControlPicture = 'private, max-age=86400'
+const pictureVary = 'Cookie, Authorization, Accept'
 const cacheControlNoCache = 'public, no-store, no-cache, must-revalidate, max-age=0'
 
 const KEEP_ALIVE_TIMEOUT = 5 // seconds
@@ -297,6 +299,7 @@ export function start (
     pulseUrl?: string
     hulylakeUrl?: string
     datalakeUrl?: string
+    pictureCacheUrl?: string
   },
   port: number,
   extraConfig?: Record<string, string | undefined>
@@ -523,6 +526,8 @@ export function start (
     })
   )
 
+  const pictures = createPictureCache(connectPictureStore(config.pictureCacheUrl, (message) => { ctx.info(message) }))
+
   const getWorkspaceInfo = createWorkspaceCache(
     async (token: string) => await getAccountClient(config.accountsUrlInternal ?? config.accountsUrl, token).getWorkspaceInfo()
   )
@@ -588,6 +593,34 @@ export function start (
             return
           }
           if (download.restricted) res.setHeader('Cache-Control', 'private, no-store')
+
+          // Auraplex: small pictures that need no protection may come from Redis.
+          const wanted = parseInt(req.query.size as string)
+          const wantedFormat = previewFormat(req.headers.accept ?? '')
+          const key = req.method === 'GET' && !download.restricted && req.headers.range === undefined && wanted > 0 && wantedFormat !== undefined
+            ? pictureKey(wsIds.uuid, uuid, Math.min(wanted, 2048), wantedFormat)
+            : undefined
+          const sendPicture = (picture: CachedPicture): void => {
+            res.set({
+              'Cache-Control': cacheControlPicture,
+              Vary: pictureVary,
+              ETag: picture.etag,
+              'Last-Modified': new Date(picture.modifiedOn).toUTCString(),
+              'Content-Security-Policy': "default-src 'none';"
+            })
+            if (preConditions.IfNoneMatch(req.headers, { etag: picture.etag }) === 'notModified') {
+              res.status(304).end()
+              return
+            }
+            res.type(picture.contentType).send(picture.data)
+          }
+          if (key !== undefined) {
+            const picture = await pictures.get(key)
+            if (picture !== undefined) {
+              sendPicture(picture)
+              return
+            }
+          }
           let blobInfo = await ctx.with('stat', {}, (ctx) => config.storageAdapter.stat(ctx, wsIds, uuid), {
             workspace: wsIds.uuid
           })
@@ -625,7 +658,7 @@ export function start (
 
           if (!download.restricted && blobInfo.contentType.startsWith('image/')) {
             res.setHeader('Cache-Control', cacheControlPicture)
-            res.setHeader('Vary', 'Cookie, Authorization, Accept')
+            res.setHeader('Vary', pictureVary)
           }
 
           const size = req.query.size !== undefined ? parseInt(req.query.size as string) : undefined
@@ -636,6 +669,15 @@ export function start (
                 join(tempFileDir, `${++temoFileIndex}`)
               )
             )
+            // A generated preview has its own id; anything else is the original and is not kept.
+            const small = blobInfo as PlatformBlob
+            if (key !== undefined && small._id !== uuid && small.contentType.startsWith('image/') && small.size <= maxCachedPicture) {
+              const data = Buffer.concat((await config.storageAdapter.read(ctx, wsIds, small._id)) as any)
+              const picture = { contentType: small.contentType, etag: small.etag, modifiedOn: small.modifiedOn, data }
+              if (data.length === small.size) pictures.set(key, picture)
+              sendPicture(picture)
+              return
+            }
           }
 
           const range = req.headers.range
@@ -862,6 +904,15 @@ export function start (
 
 const supportedFormats = ['avif', 'webp', 'heif', 'jpeg', 'png']
 
+/** The first picture format the browser accepts. */
+function previewFormat (accept: string): string | undefined {
+  for (const f of accept.split(',')) {
+    const [type] = f.trim().split(';')
+    const [clazz, kind] = type.split('/')
+    if (clazz === 'image' && supportedFormats.includes(kind)) return kind
+  }
+}
+
 async function getGeneratePreview (
   ctx: MeasureContext,
   blob: PlatformBlob,
@@ -876,19 +927,7 @@ async function getGeneratePreview (
     return blob
   }
 
-  const formats = accept.split(',').map((it) => it.trim())
-
-  // Select appropriate format
-  let format: string | undefined
-
-  for (const f of formats) {
-    const [type] = f.split(';')
-    const [clazz, kind] = type.split('/')
-    if (clazz === 'image' && supportedFormats.includes(kind)) {
-      format = kind
-      break
-    }
-  }
+  const format = previewFormat(accept)
   if (format === undefined) {
     return blob
   }
