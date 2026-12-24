@@ -27,6 +27,7 @@
   import StatusTag from './StatusTag.svelte'
   import QrScanner from './QrScanner.svelte'
   import OrderLinks from './OrderLinks.svelte'
+  import OrderPhotos from './OrderPhotos.svelte'
   import QRCode from 'qrcode'
   import { getCurrentLocation } from '@hcengineering/ui'
   import { recordAudit } from '../audit'
@@ -573,6 +574,9 @@
     }
   }
 
+  /** The stage that was just finished: ask for a photo of the result. */
+  let photoStage = ''
+  $: if (selectedId !== undefined) photoStage = ''
   async function act (kind: OrderActionKind, extra: Partial<OrderAction> = {}): Promise<void> {
     const stageId = extra.stage ?? stage?.id
     if (busy || selected === undefined || stageId === undefined) return
@@ -600,6 +604,7 @@
       })
       // The server checks who may do this; a refusal must show as an error, not as success.
       if (!(await ops.commit()).result) throw new Error('refused')
+      if (kind === 'complete') photoStage = stageId
       if (kind !== 'step') notice = kind === 'complete' && stage?.approval ? local(departments.string.OrderSubmitted) : local(departments.string.OrderActionDone)
       reason = ''
       returnTarget = ''
@@ -1062,6 +1067,10 @@
         {:else if selected.state === 'done'}
           <p class="ok"><Label label={departments.string.OrderPage27} /></p>
         {/if}
+
+        {#key selected._id}
+          <OrderPhotos order={selected} admin={canScanGlobally} bind:ask={photoStage} />
+        {/key}
 
         <h4><Label label={departments.string.OrderPage24} /></h4>
         <ul class="people">

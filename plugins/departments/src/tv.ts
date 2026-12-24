@@ -1,5 +1,6 @@
 // Copyright © 2026 Auraplex. Licensed under the Eclipse Public License, Version 2.0.
-import type { Doc } from '@hcengineering/core'
+import type { Blob as PlatformBlob, Doc, Ref } from '@hcengineering/core'
+import type { Order } from './index'
 
 /** Welcome line, pictures and the secret of the TV link. One per workspace. */
 export interface TvSettings extends Doc {
@@ -26,4 +27,16 @@ export interface TvCard extends Doc {
   /** Expected time: the card shows on that day only, with a countdown. Without a time it stays until deleted. */
   at?: number
   status?: 'waiting' | 'arrived' | 'left'
+}
+
+/** A photo of finished work on an order. The TV shows the newest one that is not hidden. */
+export interface OrderPhoto extends Doc {
+  order: Ref<Order>
+  /** Id of the order stage it was taken in. */
+  stage: string
+  /** Small JPEG as a data URL, so the TV needs no access to stored files. */
+  thumb: string
+  /** The full picture, for people who are signed in. */
+  file: Ref<PlatformBlob>
+  hidden?: boolean
 }

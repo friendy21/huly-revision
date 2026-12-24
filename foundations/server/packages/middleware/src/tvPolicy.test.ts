@@ -1,5 +1,5 @@
 // Copyright © 2026 Auraplex. Licensed under the Eclipse Public License, Version 2.0.
-import { validTvCard, validTvSettings } from './tvPolicy'
+import { validOrderPhoto, validTvCard, validTvSettings } from './tvPolicy'
 
 test('only super admins change the link key, and it must be long and random or empty', () => {
   const key = 'a1'.repeat(24)
@@ -31,5 +31,14 @@ test('cards need a known kind and a title', () => {
   for (const bad of [{ title: 'x' }, { kind: 'other', title: 'x' }, { kind: 'notice', title: ' ' }, { kind: 'pickup', title: 'x', at: '10:00' },
     { kind: 'pickup', title: 'x', status: 'gone' }, { kind: 'custom', title: 'x', text: 'y'.repeat(301) }, { kind: 'custom', title: 'x', space: 'y' }]) {
     expect(validTvCard(bad, true)).toBe(false)
+  }
+})
+
+test('order photos are small JPEGs for a stage of that order', () => {
+  const photo = { order: 'o1', stage: 'a', thumb: 'data:image/jpeg;base64,AAAA', file: '2ce45a04-b158-4fe8' }
+  expect(validOrderPhoto(photo, ['a', 'b'])).toBe(true)
+  for (const bad of [{ stage: 'c' }, { stage: undefined }, { thumb: 'https://example.test/a.jpg' }, { thumb: 'data:image/svg+xml;base64,AAAA' },
+    { thumb: 'data:image/jpeg;base64,' + 'A'.repeat(80_000) }, { file: '../x' }, { file: undefined }, { hidden: false }, { order: 1 }]) {
+    expect(validOrderPhoto({ ...photo, ...bad }, ['a', 'b'])).toBe(false)
   }
 })

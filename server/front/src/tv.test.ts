@@ -4,7 +4,7 @@ import express from 'express'
 import type { AddressInfo } from 'net'
 import type { Server } from 'http'
 import { decodeToken } from '@hcengineering/server-token'
-import { buildBoard, keyMatches, registerTv, type TvData } from './tv'
+import { buildBoard, keyMatches, newestPhotos, registerTv, type TvData } from './tv'
 import { tvPage } from './tvPage'
 
 jest.mock('@hcengineering/server-token', () => ({ decodeToken: jest.fn(), generateToken: jest.fn() }))
@@ -61,6 +61,11 @@ test('the page script is valid and the page allows nothing from elsewhere', () =
   expect(script).not.toMatch(/=>|innerHTML|`/)
 })
 
+test('the newest visible photo of each order wins', () => {
+  const photo = (order: string, createdOn: number, hidden?: boolean): any => ({ order, createdOn, hidden })
+  expect(newestPhotos([photo('a', 1), photo('a', 3), photo('a', 2), photo('a', 4, true), photo('b', 9, true)])).toEqual([photo('a', 3)])
+})
+
 describe('routes', () => {
   let server: Server
   let base: string
@@ -85,6 +90,19 @@ describe('routes', () => {
     expect(ok.status).toBe(200)
     expect((await ok.json()).orders[0].qr).toMatch(/^data:image\/png;base64,/)
     expect(load).toHaveBeenCalledTimes(1)
+  })
+
+  test('a photo needs the key and must be on the board; the board only names it', async () => {
+    const thumb = 'data:image/jpeg;base64,AAAA'
+    load.mockImplementation(async () => data({ orders: [order('ORD-0001', { _id: 'o1' })], photos: [{ _id: 'p1', order: 'o1', stage: 'a', createdOn: now, thumb } as any] }))
+    const photo = async (id: string, given = key): Promise<globalThis.Response> =>
+      await fetch(`${base}/tv-api/photo`, { headers: { 'x-tv-workspace': ws, 'x-tv-key': given, 'x-tv-photo': id } })
+    expect((await photo('p1', 'b'.repeat(48))).status).toBe(403)
+    expect((await photo('p2')).status).toBe(404)
+    expect(await (await photo('p1')).json()).toEqual({ src: thumb })
+    const result = await (await board({ 'x-tv-workspace': ws, 'x-tv-key': key })).json()
+    expect(result.orders[0].photo).toEqual({ id: 'p1', stage: 'Design', at: now })
+    expect(JSON.stringify(result)).not.toContain(thumb)
   })
 
   test('a TV is paired once, only by someone signed in who has the key', async () => {

@@ -5,18 +5,21 @@
 import { createHash, randomBytes, randomInt, timingSafeEqual } from 'crypto'
 import { getClient as getAccountClient } from '@hcengineering/account-client'
 import { systemAccountUuid, type WorkspaceUuid } from '@hcengineering/core'
-import departments, { singaporeClock, stepCountdown, type Order, type TvCard, type TvSettings } from '@hcengineering/departments'
+import departments, { singaporeClock, stepCountdown, type Order, type OrderPhoto, type TvCard, type TvSettings } from '@hcengineering/departments'
 import { createClient } from '@hcengineering/server-client'
 import { decodeToken, generateToken } from '@hcengineering/server-token'
 import type { Express, Request, Response } from 'express'
 import QRCode from 'qrcode'
 import { tvPage } from './tvPage'
 
+export type TvPhoto = Pick<OrderPhoto, '_id' | 'order' | 'stage' | 'createdOn'> & { thumb: string }
 export interface TvData {
   url: string
   settings?: TvSettings
   cards: TvCard[]
   orders: Order[]
+  /** The newest visible photo of each order. */
+  photos?: TvPhoto[]
 }
 export interface TvOrder {
   number: string
@@ -28,6 +31,8 @@ export interface TvOrder {
   step?: string
   state: 'payment' | 'approval' | 'remaining' | 'overdue' | 'active'
   days?: number
+  /** Fetched on its own by the screen, once per photo. */
+  photo?: { id: string, stage?: string, at?: number }
 }
 
 const urgency = (it: TvOrder): number =>
@@ -36,12 +41,15 @@ const urgency = (it: TvOrder): number =>
 /** Only what the screen shows. Customers, prices, notes and accounts stay on the server. */
 export function buildBoard (data: TvData, now: number): Record<string, unknown> {
   const today = singaporeClock(now).end
+  const photos = new Map((data.photos ?? []).map((it) => [it.order as string, it]))
   const orders = data.orders.filter((it) => it.state === 'active' && it.stages[it.current] !== undefined).map((order): TvOrder => {
     const stage = order.stages[order.current]
     const step = stage.steps.find((it) => !it.done)
     const left = (step !== undefined ? stepCountdown(step, now) : undefined) ??
       stepCountdown({ estimateDays: stage.limitDays, startedOn: stage.startedOn, done: false }, now)
+    const photo = photos.get(order._id)
     const base = {
+      photo: photo === undefined ? undefined : { id: photo._id, stage: order.stages.find((it) => it.id === photo.stage)?.name, at: photo.createdOn },
       number: order.number, title: order.title, flow: order.flow, flowName: order.flowName,
       stages: order.stages.map((it) => it.name), current: order.current, step: step?.name
     }
@@ -64,6 +72,18 @@ export function keyMatches (expected: string | undefined, given: unknown): boole
   return timingSafeEqual(hash(expected), hash(given))
 }
 
+/** The newest photo of each order that nobody took off the screen. */
+export function newestPhotos<T extends Pick<OrderPhoto, 'order' | 'createdOn' | 'hidden'>> (photos: T[]): T[] {
+  const newest = new Map<string, T>()
+  for (const it of photos) {
+    if (it.hidden !== true && (it.createdOn ?? 0) >= (newest.get(it.order)?.createdOn ?? 0)) newest.set(it.order, it)
+  }
+  return [...newest.values()]
+}
+
+// Photos never change once added, so each one is read from the database once.
+const thumbs = new Map<string, string>()
+
 async function loadBoard (accountsUrl: string, workspace: WorkspaceUuid): Promise<TvData> {
   const token = generateToken(systemAccountUuid, workspace, { service: 'tv' })
   const login = await getAccountClient(accountsUrl, token, 5000).selectWorkspace('', 'internal')
@@ -77,7 +97,19 @@ async function loadBoard (accountsUrl: string, workspace: WorkspaceUuid): Promis
       client.findAll(departments.class.TvCard, {}),
       client.findAll(departments.class.Order, { state: 'active' })
     ])
-    return { url: login.workspaceUrl, settings, cards, orders }
+    const list = newestPhotos(orders.length === 0 ? [] : await client.findAll(departments.class.OrderPhoto,
+      { order: { $in: orders.map((it) => it._id) } }, { projection: { _id: 1, order: 1, stage: 1, createdOn: 1, hidden: 1 } }))
+    const missing = list.filter((it) => !thumbs.has(it._id)).map((it) => it._id)
+    if (missing.length > 0) {
+      if (thumbs.size > 1000) thumbs.clear()
+      const wanted = thumbs.size === 0 ? list.map((it) => it._id) : missing
+      for (const it of await client.findAll(departments.class.OrderPhoto, { _id: { $in: wanted } })) thumbs.set(it._id, it.thumb)
+    }
+    const photos = list.flatMap(({ _id, order, stage, createdOn }) => {
+      const thumb = thumbs.get(_id)
+      return thumb === undefined ? [] : [{ _id, order, stage, createdOn, thumb }]
+    })
+    return { url: login.workspaceUrl, settings, cards, orders, photos }
   } finally {
     await client.close()
   }
@@ -130,6 +162,23 @@ export function registerTv (
       const orders = await Promise.all((result.orders as TvOrder[]).map(async (it) =>
         ({ ...it, qr: await QRCode.toDataURL(link + encodeURIComponent(it.number), { margin: 1, width: 260 }) })))
       res.json({ ...result, orders })
+    })().catch((err) => {
+      onError(err)
+      if (!res.headersSent) res.sendStatus(503)
+    })
+  })
+
+  // One picture, only while it is on the board of a screen with the right key.
+  app.get('/tv-api/photo', (req: Request, res: Response) => {
+    void (async () => {
+      res.setHeader('Cache-Control', 'no-store')
+      const workspace = req.headers['x-tv-workspace']
+      if (typeof workspace !== 'string' || !uuid.test(workspace)) { res.sendStatus(403); return }
+      const data = await board(workspace)
+      if (!keyMatches(data.settings?.key, req.headers['x-tv-key'])) { res.sendStatus(403); return }
+      const photo = data.photos?.find((it) => it._id === req.headers['x-tv-photo'])
+      if (photo === undefined) { res.sendStatus(404); return }
+      res.json({ src: photo.thumb })
     })().catch((err) => {
       onError(err)
       if (!res.headersSent) res.sendStatus(503)

@@ -70,7 +70,7 @@ import {
 } from './departmentPolicy'
 import { ruleDepartments, validRule, type RuleLike } from './ruleShape'
 import { isPresetFlow, validFlowName, canChangeFlow, canCreateOrder, canEditOrder, canOrderAction, orderPaymentBlocksAction, type OrderLike, type RoleOf } from './orderPolicy'
-import { tvSettingsId, validTvCard, validTvSettings } from './tvPolicy'
+import { tvSettingsId, validOrderPhoto, validTvCard, validTvSettings } from './tvPolicy'
 import { isOwner, isSystem } from './utils'
 import { problemClass, problemDomain, problemsRequest } from './problems'
 import { auditEventClass, materialClass, materialRemovalPermissions } from './materialRemoval'
@@ -103,6 +103,7 @@ export const orderActionClass = 'departments:class:OrderAction' as Ref<Class<Doc
 export const orderFlowClass = 'departments:class:OrderFlow' as Ref<Class<Doc>>
 export const tvSettingsClass = 'departments:class:TvSettings' as Ref<Class<Doc>>
 export const tvCardClass = 'departments:class:TvCard' as Ref<Class<Doc>>
+export const orderPhotoClass = 'departments:class:OrderPhoto' as Ref<Class<Doc>>
 export const orderRuleClass = 'departments:class:OrderRule' as Ref<Class<Doc>>
 export const ruleRunClass = 'departments:class:RuleRun' as Ref<Class<Doc>>
 export const trackingSettingsClass = 'departments:class:TrackingSettings' as Ref<Class<Doc>>
@@ -281,7 +282,7 @@ export class DepartmentGuardMiddleware extends BaseMiddleware implements Middlew
   }
 
   private protectedModule (_class: Ref<Class<Doc>>): string | undefined {
-    if ([orderClass, orderActionClass, orderFlowClass, orderRuleClass, ruleRunClass, tvSettingsClass, tvCardClass].includes(_class)) return 'orders'
+    if ([orderClass, orderActionClass, orderFlowClass, orderRuleClass, ruleRunClass, tvSettingsClass, tvCardClass, orderPhotoClass].includes(_class)) return 'orders'
     if ([auditEventClass, trackingSettingsClass].includes(_class)) return 'tracking'
     if (_class === 'whatsapp:class:Message') return 'whatsapp'
     const alias = _class.split(':')[0]
@@ -1195,7 +1196,7 @@ export class DepartmentGuardMiddleware extends BaseMiddleware implements Middlew
       (cud.attachedToClass === undefined ? undefined : this.protectedModule(cud.attachedToClass))
     if (alias !== undefined) {
       const level = (await this.moduleAccess(ctx))?.(alias) ?? 'edit'
-      if (level === 'none' || (level === 'view' && cud.objectClass !== orderActionClass)) forbidden()
+      if (level === 'none' || (level === 'view' && cud.objectClass !== orderActionClass && cud.objectClass !== orderPhotoClass)) forbidden()
     }
     // Automation rules: run records are written by the server only; rules by admins (see checkRule).
     if (cud.objectClass === ruleRunClass) forbidden()
@@ -1243,6 +1244,10 @@ export class DepartmentGuardMiddleware extends BaseMiddleware implements Middlew
     }
     if (cud.objectClass === tvSettingsClass || cud.objectClass === tvCardClass) {
       this.checkTv(ctx, cud)
+      return
+    }
+    if (cud.objectClass === orderPhotoClass) {
+      await this.checkOrderPhoto(ctx, cud)
       return
     }
     if (cud.objectClass === orderClass || cud.objectClass === orderActionClass || cud.objectClass === orderFlowClass) {
@@ -1481,6 +1486,28 @@ export class DepartmentGuardMiddleware extends BaseMiddleware implements Middlew
     }
     if (tx._class === core.class.TxRemoveDoc && !settings) return
     if (tx._class !== core.class.TxUpdateDoc || !valid((tx as TxUpdateDoc<Doc>).operations, false)) forbidden()
+  }
+
+  /** Every employee may add photos to an order; the author and admins may hide or delete them. */
+  private async checkOrderPhoto (ctx: MeasureContext<SessionData>, tx: TxCUD<Doc>): Promise<void> {
+    const account = ctx.contextData.account
+    if (!hasAccountRole(account, AccountRole.User)) forbidden()
+    if (tx._class === core.class.TxCreateDoc) {
+      const values = (tx as TxCreateDoc<Doc>).attributes as unknown as Record<string, unknown>
+      const order = await this.findOne(ctx, orderClass, values.order as Ref<Doc>) as unknown as (OrderLike & { state: string }) | undefined
+      if (tx.objectSpace !== core.space.Workspace || order === undefined || order.state === 'cancelled' ||
+        !validOrderPhoto(values, order.stages.map((it) => it.id))) forbidden()
+      return
+    }
+    const photo = await this.findOne(ctx, orderPhotoClass, tx.objectId)
+    if (photo === undefined) forbidden()
+    const admin = isOwner(account, ctx) || account.role === AccountRole.Maintainer ||
+      this.departments.some((d) => !d.archived && d.members.admin.includes(account.uuid))
+    if (!admin && !account.socialIds.includes(photo.createdBy ?? photo.modifiedBy)) forbidden()
+    if (tx._class === core.class.TxRemoveDoc) return
+    if (tx._class !== core.class.TxUpdateDoc) forbidden()
+    const ops = (tx as TxUpdateDoc<Doc>).operations as Record<string, unknown>
+    if (Object.keys(ops).some((key) => key !== 'hidden') || typeof ops.hidden !== 'boolean') forbidden()
   }
 
   /** Orders move only through checked OrderAction records; the system applies them. */

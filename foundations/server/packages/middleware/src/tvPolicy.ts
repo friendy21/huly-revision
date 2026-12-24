@@ -31,3 +31,11 @@ export function validTvCard (values: Record<string, unknown>, create: boolean): 
   if (values.at != null && !(Number.isSafeInteger(values.at) && (values.at as number) > 0)) return false
   return values.status == null || states.includes(values.status as string)
 }
+
+/** A new order photo: a small inline JPEG for the TV, the stored file, and a stage of that order. */
+export function validOrderPhoto (values: Record<string, unknown>, stages: string[]): boolean {
+  if (Object.keys(values).some((key) => !['order', 'stage', 'thumb', 'file'].includes(key))) return false
+  return typeof values.order === 'string' && stages.includes(values.stage as string) &&
+    typeof values.thumb === 'string' && values.thumb.length <= 80_000 && /^data:image\/jpeg;base64,[A-Za-z0-9+/]+=*$/.test(values.thumb) &&
+    typeof values.file === 'string' && /^[\w-]{8,100}$/.test(values.file)
+}

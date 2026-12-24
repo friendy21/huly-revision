@@ -5,7 +5,7 @@ import type { CompanyModuleDefaults, AccountUuid, Class, Client, Doc, Mixin, Mod
 import type { Department } from '@hcengineering/hr'
 import type { OrderRule, RuleRun } from './rules'
 import type { Problem } from './problems'
-import type { TvCard, TvSettings } from './tv'
+import type { OrderPhoto, TvCard, TvSettings } from './tv'
 import { plugin, type IntlString, type Plugin, type Resource } from '@hcengineering/platform'
 import type { AnyComponent } from '@hcengineering/ui'
 
@@ -241,6 +241,7 @@ export default plugin(departmentsId, {
     OrderFlow: '' as Ref<Class<OrderFlow>>,
     TvSettings: '' as Ref<Class<TvSettings>>,
     TvCard: '' as Ref<Class<TvCard>>,
+    OrderPhoto: '' as Ref<Class<OrderPhoto>>,
     OrderAction: '' as Ref<Class<OrderAction>>,
     Problem: '' as Ref<Class<Problem>>,
     AuditEvent: '' as Ref<Class<AuditEvent>>,

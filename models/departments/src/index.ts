@@ -32,6 +32,7 @@ import departments, {
   type DashboardLayout,
   type CustomerWork,
   type OrderFlow,
+  type OrderPhoto,
   type TvCard,
   type TvSettings,
   type OrderRule,
@@ -101,6 +102,15 @@ export class TTvCard extends TDoc implements TvCard {
   @Hidden() lines?: TvCard['lines']
   @Hidden() at?: number
   @Hidden() status?: TvCard['status']
+}
+
+@Model(departments.class.OrderPhoto, core.class.Doc, DOMAIN_ORDERS)
+export class TOrderPhoto extends TDoc implements OrderPhoto {
+  @Hidden() order!: OrderPhoto['order']
+  @Hidden() stage!: string
+  @Hidden() thumb!: string
+  @Hidden() file!: OrderPhoto['file']
+  @Hidden() hidden?: boolean
 }
 
 @Model(departments.class.OrderFlow, core.class.Doc, DOMAIN_ORDERS)
@@ -242,7 +252,7 @@ export class TCustomerWork extends TDoc implements CustomerWork {
   @Hidden() labels?: string[]
 }
 export function createModel (builder: Builder): void {
-  builder.createModel(TProblem, TCustomerWork, TDashboardLayout, TDepartmentAccess, TDepartmentAutoMembers, TOrderFlow, TTvSettings, TTvCard, TOrder, TOrderAction, TOrderRule, TRuleRun, TAuditEvent, TTrackingSettings, TModuleSettings, TModuleGrant)
+  builder.createModel(TProblem, TCustomerWork, TDashboardLayout, TDepartmentAccess, TDepartmentAutoMembers, TOrderFlow, TTvSettings, TTvCard, TOrderPhoto, TOrder, TOrderAction, TOrderRule, TRuleRun, TAuditEvent, TTrackingSettings, TModuleSettings, TModuleGrant)
   builder.mixin(departments.class.Problem, core.class.Class, core.mixin.IndexConfiguration, {
     indexes: [],
     searchDisabled: true
