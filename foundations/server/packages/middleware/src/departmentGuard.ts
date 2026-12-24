@@ -69,8 +69,7 @@ import {
   type DepartmentPolicy
 } from './departmentPolicy'
 import { ruleDepartments, validRule, type RuleLike } from './ruleShape'
-import { orderFlowIds } from '@hcengineering/core'
-import { canChangeFlow, canCreateOrder, canEditOrder, canOrderAction, orderPaymentBlocksAction, type OrderLike, type RoleOf } from './orderPolicy'
+import { isPresetFlow, validFlowName, canChangeFlow, canCreateOrder, canEditOrder, canOrderAction, orderPaymentBlocksAction, type OrderLike, type RoleOf } from './orderPolicy'
 import { isOwner, isSystem } from './utils'
 import { problemClass, problemDomain, problemsRequest } from './problems'
 import { auditEventClass, materialClass, materialRemovalPermissions } from './materialRemoval'
@@ -1521,7 +1520,9 @@ export class DepartmentGuardMiddleware extends BaseMiddleware implements Middlew
         const works = this.departments.some(
           (d) => !d.archived && departmentRoles.some((r) => r !== 'reader' && d.members[r].includes(actor))
         )
-        if (!canCreateOrder(attributes, actor, owner, works, ids, this.roleOf)) forbidden()
+        const addedFlow = typeof attributes.flow === 'string' && attributes.flow.length > 0 && !isPresetFlow(attributes.flow) &&
+          await this.findOne(ctx, orderFlowClass, attributes.flow as Ref<Doc>) !== undefined
+        if (!canCreateOrder(attributes, actor, owner, works, ids, this.roleOf, addedFlow)) forbidden()
         return
       }
       if (tx._class !== core.class.TxUpdateDoc) {
@@ -1538,16 +1539,22 @@ export class DepartmentGuardMiddleware extends BaseMiddleware implements Middlew
       return
     }
     // Order flow template
-    if (!Object.values<string>(orderFlowIds).includes(tx.objectId)) forbidden()
     if (create) {
-      if (!owner || !Array.isArray(attributes.stages) ||
+      if (!owner || !validFlowName(tx.objectId, attributes.name) || !Array.isArray(attributes.stages) ||
         !canChangeFlow([], attributes.stages, actor, owner, this.roleOf, ids)) forbidden()
+      return
+    }
+    if (tx._class === core.class.TxRemoveDoc) {
+      // Orders keep their own copy of the stages, so an added flow can go; the presets stay.
+      if (!owner || isPresetFlow(tx.objectId)) forbidden()
       return
     }
     if (tx._class !== core.class.TxUpdateDoc) forbidden()
     const ops = (tx as TxUpdateDoc<Doc>).operations as Record<string, unknown>
-    if (Object.keys(ops).some((key) => key !== 'stages') || !Array.isArray(ops.stages)) forbidden()
+    if (Object.keys(ops).some((key) => key !== 'stages' && key !== 'name') || !Array.isArray(ops.stages)) forbidden()
+    if ('name' in ops && (!owner || !validFlowName(tx.objectId, ops.name))) forbidden()
     const flow = await this.findOne(ctx, orderFlowClass, tx.objectId)
+    if (flow === undefined) forbidden()
     const before = ((flow as unknown as { stages?: unknown[] } | undefined)?.stages ?? []) as any[]
     if (!canChangeFlow(before, ops.stages, actor, owner, this.roleOf, ids)) forbidden()
   }

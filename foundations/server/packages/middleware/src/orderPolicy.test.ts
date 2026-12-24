@@ -1,6 +1,6 @@
 // Copyright © 2026 Auraplex. Licensed under the Eclipse Public License, Version 2.0.
 import { type DepartmentRole } from './departmentPolicy'
-import { canChangeFlow, canCreateOrder, canEditOrder, canOrderAction, type OrderLike, type RoleOf } from './orderPolicy'
+import { canChangeFlow, canCreateOrder, validFlowName, canEditOrder, canOrderAction, type OrderLike, type RoleOf } from './orderPolicy'
 
 // sales: Wang (employee); production: Ming (admin), Qiang (supervisor), Li (employee), Wang reader
 const roles: Record<string, Record<string, DepartmentRole>> = {
@@ -267,4 +267,17 @@ test('a step assignee may only check their own step, never finish the stage', ()
   expect(canOrderAction(doc, action, 'helper', false, roleOf)).toBe(true)
   expect(canOrderAction(doc, { kind: 'step', stage: 'p', step: 0 }, 'helper', false, roleOf)).toBe(false)
   expect(canOrderAction(doc, { ...action, kind: 'complete' }, 'helper', false, roleOf)).toBe(false)
+})
+
+test('added flows need a name, presets never take one, and orders may only use a stored flow', () => {
+  expect(validFlowName('new-flow', 'After-sales')).toBe(true)
+  for (const name of [undefined, '', '  ', 5, 'x'.repeat(41)]) expect(validFlowName('new-flow', name)).toBe(false)
+  expect(validFlowName('departments:ids:OrderFlow', undefined)).toBe(true)
+  expect(validFlowName('departments:ids:OrderFlow', 'Renamed')).toBe(false)
+  const create = (extra: Record<string, unknown>, stored: boolean): boolean =>
+    canCreateOrder({ salesOwner: 'li', flow: 'new-flow', ...extra }, 'li', false, true, ['production'], roleOf, stored)
+  expect(create({}, true)).toBe(true)
+  expect(create({}, false)).toBe(false)
+  expect(create({ customStages: [draftStage] }, true)).toBe(false)
+  expect(create({ flowName: 'Fake' }, true)).toBe(false)
 })

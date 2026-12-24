@@ -1903,8 +1903,9 @@ async function notifyStep (
 
 async function setupOrder (control: TriggerControl, tx: TxCreateDoc<Order>): Promise<Tx[]> {
   const key = tx.attributes.flow ?? 'standard'
-  const template = key === 'free' ? tx.attributes.customStages ?? [] : templateStages(key,
-    await control.findAll(control.ctx, departments.class.OrderFlow, { _id: flowId(key) }, { limit: 1 }))
+  const flows = key === 'free' ? [] : await control.findAll(control.ctx, departments.class.OrderFlow, { _id: flowId(key) }, { limit: 1 })
+  const template = key === 'free' ? tx.attributes.customStages ?? [] : templateStages(key, flows)
+  const flowName = flows[0]?.name
   const now = tx.modifiedOn
   // A pending order waits until someone starts it (for example by scanning its QR code).
   const pending = tx.attributes.state === 'pending' || template[0]?.waitForPayment === true
@@ -1935,6 +1936,7 @@ async function setupOrder (control: TriggerControl, tx: TxCreateDoc<Order>): Pro
     control.txFactory.createTxUpdateDoc(departments.class.Order, tx.objectSpace, tx.objectId, {
       stages,
       number,
+      ...(flowName !== undefined ? { flowName } : {}),
       current: 0,
       state: pending ? 'pending' : 'active'
     })

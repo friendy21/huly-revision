@@ -1,12 +1,16 @@
 // Copyright © 2026 Auraplex. Licensed under the Eclipse Public License, Version 2.0.
-import departments, { flowDefaults, templateStages, type Order, type FlowKey, type OrderFlow, type OrderFlowStage } from '@hcengineering/departments'
-import { normalizeOrderStep, type AccountUuid, type StepFields } from '@hcengineering/core'
+import departments, { flowDefaults, templateStages, isPreset, type Order, type FlowChoice, type FlowKey, type OrderFlow, type OrderFlowStage } from '@hcengineering/departments'
+import { normalizeOrderStep, type Ref, type AccountUuid, type StepFields } from '@hcengineering/core'
 
 export const flowLabels = {
   standard: departments.string.FlowStandard, custom: departments.string.FlowCustom,
   procurement: departments.string.FlowProcurement, overhaul: departments.string.FlowOverhaul,
   free: departments.string.FlowFree
 }
+
+// Added flows show their own name (Order.flowName) instead.
+export const presetLabel = (flow: FlowChoice): typeof flowLabels.free =>
+  flow !== 'free' && isPreset(flow) ? flowLabels[flow as FlowKey] : flowLabels.free
 
 const english: Record<string, string> = {
   sales: 'Sales', design: 'Design', confirmation: 'Customer confirmation', materials: 'Material sourcing',
@@ -16,7 +20,7 @@ const english: Record<string, string> = {
 }
 // Translate only unchanged preset names. Never write display names back into the order.
 export function displayOrder (order: Order, language: string): Order {
-  if (language === 'zh' || !order.flow || order.flow === 'free') return order
+  if (language === 'zh' || !order.flow || order.flow === 'free' || !isPreset(order.flow)) return order
   const defaults = flowDefaults[order.flow]
   return {
     ...order,
@@ -28,7 +32,7 @@ export function displayOrder (order: Order, language: string): Order {
 
 export type DraftStage = Omit<OrderFlowStage, 'steps'> & { steps: Array<StepFields<AccountUuid>> }
 
-export function draftStages (key: FlowKey, docs: OrderFlow[], language: string): DraftStage[] {
+export function draftStages (key: FlowKey | Ref<OrderFlow>, docs: OrderFlow[], language: string): DraftStage[] {
   const stages = templateStages(key, docs)
   const saved = docs.some((doc) => doc.stages === stages)
   return stages.map((it, i) => ({

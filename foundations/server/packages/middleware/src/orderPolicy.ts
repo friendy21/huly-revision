@@ -175,7 +175,8 @@ export function canCreateOrder (
   owner: boolean,
   worksSomewhere: boolean,
   departments: string[] = [],
-  roleOf: RoleOf = () => undefined
+  roleOf: RoleOf = () => undefined,
+  addedFlow = false
 ): boolean {
   if (!owner && !worksSomewhere) return false
   if (!owner && attributes.salesOwner !== actor) return false
@@ -183,12 +184,14 @@ export function canCreateOrder (
   // A new order runs at once, or waits until someone starts it (for example by scanning its QR code).
   if (attributes.state !== undefined && attributes.state !== 'active' && attributes.state !== 'pending') return false
   if (['paidOn', 'paidBy', 'paidAmount', 'paidNote'].some((field) => field in attributes)) return false
+  // The system copies the name of an added flow.
+  if ('flowName' in attributes) return false
   const { flow, customStages } = attributes
   if (flow === 'free') {
     if (!owner && !departments.some((id) => roleOf(id, actor) === 'admin')) return false
     if (!Array.isArray(customStages) || !canChangeFlow([], customStages, actor, true, roleOf, departments, true)) return false
   } else if ('customStages' in attributes || (flow !== undefined &&
-    (typeof flow !== 'string' || !Object.keys(orderFlowIds).includes(flow)))) return false
+    (typeof flow !== 'string' || !(Object.keys(orderFlowIds).includes(flow) || addedFlow)))) return false
   const stages = attributes.stages
   // Stages, number and progress are filled in by the system from the current flow.
   return (stages === undefined || (Array.isArray(stages) && stages.length === 0)) && (attributes.current ?? 0) === 0
@@ -220,6 +223,13 @@ export function canEditOrder (
   }
   if (!owner && order.salesOwner !== actor) return false
   return Object.keys(operations).every((key) => key === 'title' || key === 'customer' || key === 'note' || (key === 'workPriority' && isWorkPriority(operations[key])))
+}
+
+/** The four presets have fixed names; a flow the company added needs one. */
+export const isPresetFlow = (id: string): boolean => Object.values<string>(orderFlowIds).includes(id)
+export function validFlowName (id: string, name: unknown): boolean {
+  if (isPresetFlow(id)) return name === undefined
+  return typeof name === 'string' && name.trim() !== '' && name.length <= 40
 }
 
 /**

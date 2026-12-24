@@ -138,3 +138,12 @@ test('assign once without a todo, start estimate on entry, keep it on edit and u
   await apply(doc, { kind: 'stepRemove', stepId })
   expect(doc.stages[0].steps).toHaveLength(1)
 })
+
+test('an added flow gives the order its stages and keeps its name on the order', async () => {
+  const flows = [{ _id: 'repair', name: 'Repair', stages: [{ id: 'sales', name: 'Sales', steps: ['Quote'] }] }]
+  const doc = await create({ flow: 'repair' }, flows)
+  expect(doc.flowName).toBe('Repair')
+  expect(doc.stages).toHaveLength(1)
+  expect(doc.stages[0].steps[0].name).toBe('Quote')
+  expect((await create({ flow: 'custom' }, flows)).flowName).toBeUndefined()
+})

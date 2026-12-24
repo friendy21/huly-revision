@@ -83,6 +83,7 @@ const icon = (id: string): any => id as any
 
 @Model(departments.class.OrderFlow, core.class.Doc, DOMAIN_ORDERS)
 export class TOrderFlow extends TDoc implements OrderFlow {
+  @Hidden() name?: OrderFlow['name']
   @Hidden() stages!: OrderFlow['stages']
 }
 
@@ -96,6 +97,7 @@ export class TOrder extends TDoc implements Order {
   @Prop(TypeString(), departments.string.Note) note!: string
   @Prop(TypeAccountUuid(), departments.string.SalesOwner) salesOwner!: Order['salesOwner']
   @Hidden() flow?: Order['flow']
+  @Hidden() flowName?: Order['flowName']
   @Hidden() customStages?: Order['customStages']
   @Hidden() stages!: Order['stages']
   @Prop(TypeNumber(), departments.string.CurrentStage) current!: number

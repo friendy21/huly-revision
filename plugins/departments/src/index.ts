@@ -57,6 +57,8 @@ export interface OrderFlowStage {
 
 /** The order flow every new order copies. Changes only affect orders created afterwards. */
 export interface OrderFlow extends Doc {
+  /** Only flows the company added; the four presets are named by the interface. */
+  name?: string
   stages: OrderFlowStage[]
 }
 
@@ -79,8 +81,12 @@ export interface OrderStage {
 
 /** A customer order moving through the stages. Only the system changes stages (via OrderAction). */
 export type FlowKey = keyof typeof orderFlowIds
+export type FlowChoice = FlowKey | 'free' | Ref<OrderFlow>
 export interface Order extends Doc {
-  flow?: FlowKey | 'free'
+  /** A preset, 'free' (stages picked for this order only) or the id of a flow the company added. */
+  flow?: FlowChoice
+  /** Name of an added flow when the order was made; kept if the flow is renamed or deleted. */
+  flowName?: string
   customStages?: OrderFlowStage[]
   workPriority?: import('@hcengineering/core').WorkPriority
   number: string
@@ -132,7 +138,11 @@ export interface OrderAction extends Doc {
 }
 
 export const flowKeys = Object.keys(orderFlowIds) as FlowKey[]
-export const flowId = (key: FlowKey): Ref<OrderFlow> => orderFlowIds[key] as Ref<OrderFlow>
+export const isPreset = (key: string): key is FlowKey => Object.keys(orderFlowIds).includes(key)
+export const flowId = (key: FlowKey | Ref<OrderFlow>): Ref<OrderFlow> => (isPreset(key) ? orderFlowIds[key] : key) as Ref<OrderFlow>
+/** Flows the company added next to the four presets. */
+export const addedFlows = (flows: OrderFlow[]): OrderFlow[] =>
+  flows.filter((it) => !Object.values<string>(orderFlowIds).includes(it._id)).sort((a, b) => (a.name ?? '').localeCompare(b.name ?? ''))
 
 const stageNames = {
   sales: '销售', design: '设计', confirmation: '客户确认', materials: '采购备料', assembly: '组装',
@@ -152,9 +162,9 @@ export const flowDefaults = {
 }
 export const defaultOrderStages = flowDefaults.standard
 
-export function templateStages (key: FlowKey, flows: OrderFlow[]): OrderFlowStage[] {
+export function templateStages (key: FlowKey | Ref<OrderFlow>, flows: OrderFlow[]): OrderFlowStage[] {
   const saved = flows.find((it) => it._id === flowId(key))?.stages
-  return saved?.length ? saved : flowDefaults[key]
+  return saved?.length ? saved : isPreset(key) ? flowDefaults[key] : []
 }
 
 export type AuditKind = 'update' | 'delete' | 'login' | 'view' | 'export' | 'search' | 'alert' | 'whatsapp'

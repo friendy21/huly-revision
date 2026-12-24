@@ -7,8 +7,8 @@
   import contact, { type Employee } from '@hcengineering/contact'
   import FlowEditor from './FlowEditor.svelte'
   import { draftStages, flowLabels, validDraft, type DraftStage } from './flow'
-  import core, { AccountRole, getCurrentAccount } from '@hcengineering/core'
-  import departments, { flowKeys, flowId, type FlowKey, type DepartmentAccess, type OrderFlow } from '@hcengineering/departments'
+  import core, { AccountRole, generateId, getCurrentAccount, type Ref } from '@hcengineering/core'
+  import departments, { addedFlows, flowKeys, flowId, isPreset, type FlowKey, type DepartmentAccess, type OrderFlow } from '@hcengineering/departments'
   import hr from '@hcengineering/hr'
   import { createQuery, getClient } from '@hcengineering/presentation'
 
@@ -24,10 +24,16 @@
 
   let flow: OrderFlow | undefined
   let flows: OrderFlow[] = []
-  let key: FlowKey = 'standard'
+  let key: FlowKey | Ref<OrderFlow> = 'standard'
+  // A flow being added: it has an id but is only stored on save.
+  let adding = false
+  let name = ''
+  let copyKey: FlowKey | Ref<OrderFlow> = 'standard'
+  $: L = (zhText: string, enText: string): string => ($languageStore === 'zh' ? zhText : enText)
+  $: added = addedFlows(flows)
   let stages: DraftStage[] = []
   let baseline = ''
-  $: dirty = JSON.stringify(stages) !== baseline
+  $: dirty = adding || JSON.stringify([name, stages]) !== baseline
   let depts: DepartmentAccess[] = []
   let busy = false
   let error = ''
@@ -36,25 +42,66 @@
   let staff: Employee[] = []
   createQuery().query(contact.mixin.Employee, { active: true }, (items) => { staff = items })
 
-  function load (next: FlowKey): void {
+  function load (next: FlowKey | Ref<OrderFlow>): void {
     key = next
     flow = flows.find((doc) => doc._id === flowId(key))
     stages = draftStages(key, flows, $languageStore)
-    baseline = JSON.stringify(stages)
+    name = flow?.name ?? ''
+    adding = false
+    baseline = JSON.stringify([name, stages])
     openStage = ''
     error = ''
     notice = ''
   }
 
-  async function switchTab (next: FlowKey): Promise<void> {
-    if (key === next || busy) return
-    if (dirty && !window.confirm(await translate(departments.string.FlowDiscard, {}, $languageStore))) return
+  async function mayLeave (): Promise<boolean> {
+    return !dirty || window.confirm(await translate(departments.string.FlowDiscard, {}, $languageStore))
+  }
+  async function switchTab (next: FlowKey | Ref<OrderFlow>): Promise<void> {
+    if (key === next || busy || !(await mayLeave())) return
     load(next)
   }
+  async function addFlow (): Promise<void> {
+    if (busy || adding || !(await mayLeave())) return
+    key = generateId<OrderFlow>()
+    flow = undefined
+    adding = true
+    name = ''
+    // The salesperson who takes the order runs the first stage, so a new flow starts with it.
+    stages = draftStages('standard', [], $languageStore).slice(0, 1)
+    openStage = ''
+    error = ''
+    notice = ''
+  }
+  async function copyFlow (): Promise<void> {
+    if (stages.length > 1 && !window.confirm(await translate(departments.string.FlowDiscard, {}, $languageStore))) return
+    stages = draftStages(copyKey, flows, $languageStore)
+    openStage = ''
+  }
+  async function removeFlow (): Promise<void> {
+    if (busy || flow === undefined || isPreset(key)) return
+    if (!window.confirm(L(`删除流程"${flow.name ?? ''}"？已经建好的订单不受影响。`, `Delete the flow "${flow.name ?? ''}"? Existing orders are not affected.`))) return
+    busy = true
+    error = ''
+    try {
+      const ops = client.apply('edit-order-flow')
+      await ops.remove(flow)
+      if (!(await ops.commit()).result) throw new Error('refused')
+      flows = flows.filter((doc) => doc._id !== key)
+      load('standard')
+      notice = L('流程已删除。', 'The flow was deleted.')
+    } catch {
+      error = L('删除失败，请重试。', 'Could not delete the flow. Please try again.')
+    } finally {
+      busy = false
+    }
+  }
 
-  createQuery().query(departments.class.OrderFlow, { _id: { $in: flowKeys.map(flowId) } }, (res) => {
+  createQuery().query(departments.class.OrderFlow, {}, (res) => {
     flows = res
-    if (busy || (baseline && JSON.stringify(stages) !== baseline)) return
+    if (busy || adding || (baseline && JSON.stringify([name, stages]) !== baseline)) return
+    // Someone else deleted the open flow.
+    if (!isPreset(key) && !res.some((doc) => doc._id === key)) { load('standard'); return }
     // A refresh after saving keeps the saved message and the open stage.
     const kept = { notice, openStage }
     load(key)
@@ -74,21 +121,32 @@
       if (!owner && !depts.some((team) => team._id === it.department && team.administrators.includes(me.uuid))) return it
       return { ...it, name: owner ? it.name.trim() : it.name, steps: it.steps.map((step) => ({ ...step, name: step.name.trim() })) }
     })
+    const title = name.trim()
     try {
+      if (!isPreset(key) && title === '') {
+        error = L('请先给流程起个名字。', 'Give the flow a name first.')
+        return
+      }
+      if (owner && !isPreset(key) && added.some((doc) => doc._id !== key && doc.name === title)) {
+        error = L('已经有同名的流程了，请换个名字。', 'A flow with this name already exists.')
+        return
+      }
       if (!validDraft(clean, false)) throw new Error('stage-name')
       const ops = client.apply('edit-order-flow')
       if (flow === undefined) {
         ops.notMatch(departments.class.OrderFlow, { _id: flowId(key) })
-        await ops.createDoc(departments.class.OrderFlow, core.space.Workspace, { stages: clean }, flowId(key))
+        await ops.createDoc(departments.class.OrderFlow, core.space.Workspace, { ...(isPreset(key) ? {} : { name: title }), stages: clean }, flowId(key))
       } else {
         ops.match(departments.class.OrderFlow, { _id: flow._id, modifiedOn: flow.modifiedOn })
-        await ops.update(flow, { stages: clean })
+        await ops.update(flow, { ...(owner && !isPreset(key) ? { name: title } : {}), stages: clean })
       }
       if (!(await ops.commit()).result) throw new Error('Could not save order flow')
       flow = await client.findOne(departments.class.OrderFlow, { _id: flowId(key) })
       if (flow) flows = [...flows.filter((doc) => doc._id !== flowId(key)), flow]
       stages = clean
-      baseline = JSON.stringify(stages)
+      name = title
+      adding = false
+      baseline = JSON.stringify([name, stages])
       notice = await translate(departments.string.FlowSaved, {}, $languageStore)
     } catch (e) {
       error = await translate(e instanceof Error && e.message === 'stage-name' ? departments.string.FlowStageNameRequired : departments.string.FlowSaveFailed, {}, $languageStore)
@@ -108,7 +166,29 @@
     {#each flowKeys as tab}
       <button aria-pressed={key === tab} disabled={busy} on:click={() => switchTab(tab)}><Label label={flowLabels[tab]} /></button>
     {/each}
+    {#each added as item (item._id)}
+      <button aria-pressed={key === item._id} disabled={busy} on:click={() => switchTab(item._id)}>{item.name}</button>
+    {/each}
+    {#if owner && moduleCanEdit}
+      <button class="add" aria-pressed={adding} disabled={busy} on:click={addFlow}>＋ {L('新建流程', 'New flow')}</button>
+    {/if}
   </div>
+  {#if owner && moduleCanEdit && !isPreset(key)}
+    <div class="row">
+      <label>{L('流程名称', 'Flow name')} <input bind:value={name} maxlength="40" disabled={busy} placeholder={L('例如：售后维修', 'For example: After-sales repair')} /></label>
+      {#if adding}
+        <select bind:value={copyKey} disabled={busy}>
+          {#each flowKeys as tab}<option value={tab}><Label label={flowLabels[tab]} /></option>{/each}
+          {#each added as item (item._id)}<option value={item._id}>{item.name}</option>{/each}
+        </select>
+        <button disabled={busy} on:click={copyFlow}><Label label={departments.string.FlowCopy} /></button>
+        <button disabled={busy} on:click={() => { load('standard') }}><Label label={departments.string.OrderPage16} /></button>
+      {:else}
+        <button class="danger" disabled={busy} on:click={removeFlow}>{L('删除这个流程', 'Delete this flow')}</button>
+      {/if}
+    </div>
+    {#if adding}<p class="hint">{L('点下面的部门就会加一步，点圆圈可以改名和加小步骤。排好后点保存，新建订单时就能选。', 'Click a department to add a stage, click a circle to rename it or add sub-steps. After saving, it can be picked for new orders.')}</p>{/if}
+  {/if}
   <fieldset disabled={busy}>
     <FlowEditor bind:stages bind:openStage {staff} {depts} {busy} {moduleCanEdit} {owner} />
   </fieldset>
@@ -123,7 +203,7 @@
   fieldset { border: 0; padding: 0; margin: 0; min-width: 0; }
   button[aria-pressed=true] { color: var(--theme-accent); background: var(--theme-active-surface); border-color: var(--theme-accent); }
   .row { display: flex; gap: 0.5rem; align-items: center; flex-wrap: wrap; }
-  button {
+  button, input, select {
     color: var(--theme-content-color);
     background: var(--theme-button-default);
     border: 1px solid var(--theme-button-border);
@@ -131,6 +211,9 @@
     border-radius: 0.3rem;
     font: inherit;
   }
+  button.add { border-style: dashed; }
+  button.danger { color: var(--theme-error-color); }
+  label { display: flex; gap: .5rem; align-items: center; }
   button { cursor: pointer; }
   button:disabled { opacity: 0.45; cursor: default; }
   .hint { color: var(--theme-dark-color); margin: 0; }

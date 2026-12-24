@@ -7,7 +7,7 @@
   import contact, { formatName, type Channel, type Employee } from '@hcengineering/contact'
   import core, { AccountRole, SortingOrder, generateId, getCurrentAccount, type AccountUuid, type Ref, type WorkPriority, type StepFields as StepData, normalizeOrderStep } from '@hcengineering/core'
   import departments, {
-    flowId, flowKeys, stepCountdown, type FlowKey, type OrderFlow,
+    addedFlows, flowKeys, stepCountdown, type FlowChoice, type FlowKey, type OrderFlow,
     type DepartmentAccess,
     type Order,
     type OrderAction,
@@ -18,7 +18,7 @@
   import hr, { type Department } from '@hcengineering/hr'
   import { getResource, translate, translateCB, type IntlString } from '@hcengineering/platform'
   import { createQuery, getClient } from '@hcengineering/presentation'
-  import { displayOrder, flowLabels, draftStages, validDraft, validDays, type DraftStage } from './flow'
+  import { displayOrder, flowLabels, presetLabel, draftStages, validDraft, validDays, type DraftStage } from './flow'
   import FlowEditor from './FlowEditor.svelte'
   import StepFields from './StepFields.svelte'
   import OrderStepper from './OrderStepper.svelte'
@@ -57,17 +57,18 @@
   let startLater = false
   let showCreate = false
   let flows: OrderFlow[] = []
-  let flow: FlowKey | 'free' = 'standard'
+  let flow: FlowChoice = 'standard'
   let customStages: DraftStage[] = []
   let previewStage = ''
-  let copyKey: FlowKey = 'standard'
+  let copyKey: FlowKey | Ref<OrderFlow> = 'standard'
   let editStep: number | undefined
   let draft: StepData<AccountUuid> = { name: '' }
   const stepLabels = {
     estimate: departments.string.StepExpected, done: departments.string.StepFinished,
     remaining: departments.string.OrderRemainingDays, overdue: departments.string.OrderOverdueDays
   }
-  createQuery().query(departments.class.OrderFlow, { _id: { $in: flowKeys.map(flowId) } }, (docs) => { flows = docs })
+  createQuery().query(departments.class.OrderFlow, {}, (docs) => { flows = docs })
+  $: added = addedFlows(flows)
   $: preview = flow === 'free' ? customStages : draftStages(flow, flows, $languageStore)
   $: previewItem = preview.find((it) => it.id === previewStage)
   // Sub-steps typed while creating an order from a template; added to that order only, right after it is created.
@@ -76,7 +77,7 @@
     const mine = roleOf(stage.department, me.uuid)
     return moduleCanEdit && (owner || mine === 'admin' || mine === 'supervisor')
   }
-  function chooseFlow (value: FlowKey | 'free'): void {
+  function chooseFlow (value: FlowChoice): void {
     if (flow !== value) newSteps = {}
     flow = value
     previewStage = ''
@@ -691,6 +692,12 @@
             <small><Label label={departments.string.FlowCount} params={{ count: draftStages(key, flows, $languageStore).length }} /></small>
           </button>
         {/each}
+        {#each added as item (item._id)}
+          <button aria-pressed={flow === item._id} on:click={() => { chooseFlow(item._id) }}>
+            <strong>{item.name}</strong>
+            <small><Label label={departments.string.FlowCount} params={{ count: item.stages.length }} /></small>
+          </button>
+        {/each}
         {#if canInsert}
           <button aria-pressed={flow === 'free'} on:click={() => { chooseFlow('free') }}>
             <strong><Label label={flowLabels.free} /></strong>
@@ -702,6 +709,7 @@
         <div class="row">
           <select bind:value={copyKey}>
             {#each flowKeys as key}<option value={key}><Label label={flowLabels[key]} /></option>{/each}
+            {#each added as item (item._id)}<option value={item._id}>{item.name}</option>{/each}
           </select>
           <button on:click={() => {
             if (!customStages.length || window.confirm(local(departments.string.FlowDiscard))) {
@@ -717,7 +725,7 @@
         {#if !previewItem}
           <p class="hint">{L('点上面的步骤，可以看和加里面的小步骤。', 'Click a stage above to see or add its sub-steps.')}</p>
         {:else}
-          {@const added = newSteps[previewItem.id] ?? []}
+          {@const typed = newSteps[previewItem.id] ?? []}
           <div class="stage-steps">
           <strong>{previewItem.name}</strong>
           {#each previewItem.steps as part}
@@ -726,14 +734,14 @@
             </div>
           {/each}
           {#if canPrepareSteps(previewItem)}
-            {#each added as _, j (j)}
+            {#each typed as _, j (j)}
               <div class="row">
                 <StepFields bind:value={newSteps[previewItem.id][j]} {staff} team={liveDepts.find((dept) => dept._id === previewItem?.department)} />
-                <button aria-label={L('删除', 'Remove')} on:click={() => { setNewSteps(previewStage, added.filter((_, k) => k !== j)) }}>×</button>
+                <button aria-label={L('删除', 'Remove')} on:click={() => { setNewSteps(previewStage, typed.filter((_, k) => k !== j)) }}>×</button>
               </div>
             {/each}
-            <button disabled={busy || previewItem.steps.length + added.length >= 50}
-              on:click={() => { setNewSteps(previewStage, [...added, { name: '' }]) }}><Label label={departments.string.FlowAddStep} /></button>
+            <button disabled={busy || previewItem.steps.length + typed.length >= 50}
+              on:click={() => { setNewSteps(previewStage, [...typed, { name: '' }]) }}><Label label={departments.string.FlowAddStep} /></button>
           {:else if previewItem.steps.length === 0}
             <p class="hint">{L('这一步还没有小步骤，由这个部门的主管或管理员来加。', 'No sub-steps yet. The supervisors or admins of this department can add them.')}</p>
           {/if}
@@ -759,7 +767,8 @@
               <button on:click|stopPropagation={() => open(it)}>
                 <span><WorkPriorityMark value={it.workPriority ?? 'normal'} />{it.number}</span>
                 <strong>{it.title}</strong>
-                {#if it.flow}<small class="hint"><Label label={flowLabels[it.flow]} /></small>{/if}
+                {#if it.flowName}<small class="hint">{it.flowName}</small>
+                {:else if it.flow}<small class="hint"><Label label={presetLabel(it.flow)} /></small>{/if}
               </button>
             </td>
             <td><span class="cell-caption"><Label label={departments.string.OrderPage7} /></span>{it.customer}</td>

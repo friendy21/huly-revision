@@ -7,7 +7,7 @@
   import contact, { formatName, type Employee } from '@hcengineering/contact'
   import core, { getCurrentAccount, isOwnerOrMaintainer, SortingOrder, type AccountUuid, type Ref } from '@hcengineering/core'
   import departments, {
-    applicationRuleEvent, applicationTargets, flowKeys, flowId, memberDepartments, orderRuleEvent, orderTargets,
+    applicationRuleEvent, applicationTargets, flowKeys, addedFlows, memberDepartments, orderRuleEvent, orderTargets,
     ruleActionKinds, ruleApplies, ruleDepartments, ruleRecipients, ruleText, ruleTriggerKinds, validRule,
     type DepartmentAccess, type Order, type OrderFlowStage, type OrderRule, type RuleAction,
     type RuleActionKind, type RuleCondition, type RuleRun, type RuleTarget, type RuleTrigger, type RuleTriggerKind
@@ -31,8 +31,8 @@
   let orders: Order[] = []
   createQuery().query(departments.class.OrderRule, {}, (docs) => { rules = docs }, { sort: { createdOn: SortingOrder.Ascending } })
   createQuery().query(contact.mixin.Employee, { active: true }, (docs) => { staff = docs })
-  createQuery().query(departments.class.OrderFlow, { _id: { $in: flowKeys.map(flowId) } }, (docs) => {
-    const stages = flowKeys.flatMap((key) => draftStages(key, docs, $languageStore))
+  createQuery().query(departments.class.OrderFlow, {}, (docs) => {
+    const stages = [...flowKeys, ...addedFlows(docs).map((it) => it._id)].flatMap((key) => draftStages(key, docs, $languageStore))
     flow = [...new Map(stages.map((stage) => [stage.id, stage])).values()]
   })
   createQuery().query(departments.class.Order, { state: { $in: ['active', 'pending', 'done'] } }, (docs) => { orders = docs },
