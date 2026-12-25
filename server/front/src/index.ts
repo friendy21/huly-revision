@@ -31,7 +31,24 @@ import sharp, { type Sharp } from 'sharp'
 import { canDownloadApplicationAttachment } from '@hcengineering/server-client'
 import { getClient as getAccountClient } from '@hcengineering/account-client'
 import { preConditions } from './utils'
-import { downloadProblemFile, encryptProblemFile, problemFileOverhead, problemFilePrefix, problemFileType } from './problemFiles'
+import { registerTv } from './tv'
+import { createPairings } from './tvPairing'
+import { registerVisitor } from './visitor'
+import {
+  connectPictureStore,
+  createPictureCache,
+  maxCachedPicture,
+  pictureKey,
+  type CachedPicture
+} from './pictureCache'
+import { createWorkspaceCache } from './workspaceCache'
+import {
+  downloadProblemFile,
+  encryptProblemFile,
+  problemFileOverhead,
+  problemFilePrefix,
+  problemFileType
+} from './problemFiles'
 
 import fs, { createReadStream, mkdtempSync } from 'fs'
 import { rm, writeFile } from 'fs/promises'
@@ -39,6 +56,9 @@ import { tmpdir } from 'os'
 import { request as httpRequest } from 'http'
 
 const cacheControlValue = 'public, no-cache, must-revalidate, max-age=365d'
+// Auraplex: a stored picture never changes, so the browser of the person who saw it keeps it for a day.
+const cacheControlPicture = 'private, max-age=86400'
+const pictureVary = 'Cookie, Authorization, Accept'
 const cacheControlNoCache = 'public, no-store, no-cache, must-revalidate, max-age=0'
 
 const KEEP_ALIVE_TIMEOUT = 5 // seconds
@@ -66,8 +86,15 @@ async function storageUpload (
   const resp = await ctx.with(
     'storage upload',
     {},
-    (ctx) => storageAdapter.put(ctx, wsIds, uuid, data, isProblem ? problemFileType : file.mimetype,
-      file.size + (isProblem ? problemFileOverhead : 0)),
+    (ctx) =>
+      storageAdapter.put(
+        ctx,
+        wsIds,
+        uuid,
+        data,
+        isProblem ? problemFileType : file.mimetype,
+        file.size + (isProblem ? problemFileOverhead : 0)
+      ),
     { file: file.name, contentType: file.mimetype, workspace: wsIds.uuid }
   )
 
@@ -292,6 +319,8 @@ export function start (
     pulseUrl?: string
     hulylakeUrl?: string
     datalakeUrl?: string
+    pictureCacheUrl?: string
+    proxyCount?: number
   },
   port: number,
   extraConfig?: Record<string, string | undefined>
@@ -322,7 +351,12 @@ export function start (
   app.use(cors())
   // Keep this allowlist in sync with the prospect-mail API routes used by the browser.
   app.use('/prospect-mail-api', (req, res) => {
-    if (!['/status', '/send', '/forward', '/task-mail', '/task-mail/test', '/mail-automation'].includes(req.path) || !['GET', 'POST'].includes(req.method)) {
+    if (
+      !['/status', '/send', '/forward', '/task-mail', '/task-mail/test', '/mail-automation', '/work-order'].includes(
+        req.path
+      ) ||
+      !['GET', 'POST'].includes(req.method)
+    ) {
       res.sendStatus(404)
       return
     }
@@ -342,7 +376,9 @@ export function start (
       },
       (response) => {
         res.status(response.statusCode ?? 502)
-        if (response.headers['content-type'] !== undefined) { res.setHeader('content-type', response.headers['content-type']) }
+        if (response.headers['content-type'] !== undefined) {
+          res.setHeader('content-type', response.headers['content-type'])
+        }
         response.pipe(res)
       }
     )
@@ -410,6 +446,23 @@ export function start (
   const myStream = new MyStream()
 
   app.use(morgan('short', { stream: myStream }))
+
+  // Auraplex: the TV screen, a read-only page without sign-in.
+  const pictureStore = connectPictureStore(config.pictureCacheUrl, (message) => {
+    ctx.info(message)
+  })
+  registerTv(
+    app,
+    config.accountsUrlInternal ?? config.accountsUrl,
+    undefined,
+    (err) => {
+      ctx.error('tv-screen', { message: err?.message })
+    },
+    { pairings: createPairings(pictureStore), proxies: config.proxyCount }
+  )
+  registerVisitor(app, config.accountsUrlInternal ?? config.accountsUrl, undefined, (err) => {
+    ctx.error('visitor', { message: err?.message })
+  })
 
   // eslint-disable-next-line @typescript-eslint/no-misused-promises
   app.get('/config.json', async (req, res) => {
@@ -514,9 +567,15 @@ export function start (
     })
   )
 
+  const pictures = createPictureCache(pictureStore)
+
+  const getWorkspaceInfo = createWorkspaceCache(
+    async (token: string) =>
+      await getAccountClient(config.accountsUrlInternal ?? config.accountsUrl, token).getWorkspaceInfo()
+  )
+
   const getWorkspaceIds = async (ctx: MeasureContext, token: string, path?: string): Promise<WorkspaceIds | null> => {
-    const accountClient = getAccountClient(config.accountsUrlInternal ?? config.accountsUrl, token)
-    const workspaceInfo = await accountClient.getWorkspaceInfo()
+    const workspaceInfo = await getWorkspaceInfo(token)
     const wsIds = {
       uuid: workspaceInfo.uuid,
       dataId: workspaceInfo.dataId,
@@ -564,27 +623,65 @@ export function start (
           }
 
           const uuid = req.params.file ?? req.query.file
-          if (uuid === undefined) {
+          // Auraplex: an empty name would also fail the permission check of the pictures asked for together with it.
+          if (typeof uuid !== 'string' || uuid === '') {
             res.status(404).send()
             return
           }
 
           // Auraplex: both normal downloads and range requests need document authorization.
-          const download = await canDownloadApplicationAttachment(config.accountsUrlInternal ?? config.accountsUrl, wsIds.uuid, uuid, token)
+          const download = await canDownloadApplicationAttachment(
+            config.accountsUrlInternal ?? config.accountsUrl,
+            wsIds.uuid,
+            uuid,
+            token
+          )
           if (!download.allowed) {
             res.status(403).send()
             return
           }
           if (download.restricted) res.setHeader('Cache-Control', 'private, no-store')
-          let blobInfo = await ctx.with('stat', {}, (ctx) => config.storageAdapter.stat(ctx, wsIds, uuid), {
-            workspace: wsIds.uuid
-          })
 
-          if (blobInfo === undefined) {
+          // Auraplex: small pictures that need no protection may come from Redis.
+          const wanted = parseInt(req.query.size as string)
+          const wantedFormat = previewFormat(req.headers.accept ?? '')
+          const key =
+            req.method === 'GET' &&
+            !download.restricted &&
+            req.headers.range === undefined &&
+            wanted > 0 &&
+            wantedFormat !== undefined
+              ? pictureKey(wsIds.uuid, uuid, Math.min(wanted, 2048), wantedFormat)
+              : undefined
+          const sendPicture = (picture: CachedPicture): void => {
+            res.set({
+              'Cache-Control': cacheControlPicture,
+              Vary: pictureVary,
+              ETag: picture.etag,
+              'Last-Modified': new Date(picture.modifiedOn).toUTCString(),
+              'Content-Security-Policy': "default-src 'none';"
+            })
+            if (preConditions.IfNoneMatch(req.headers, { etag: picture.etag }) === 'notModified') {
+              res.status(304).end()
+              return
+            }
+            res.type(picture.contentType).send(picture.data)
+          }
+          // Both at once: a deleted picture must not live on in Redis, and asking for it costs no extra time.
+          const [picture, stat] = await Promise.all([
+            key !== undefined ? pictures.get(key) : undefined,
+            ctx.with('stat', {}, (ctx) => config.storageAdapter.stat(ctx, wsIds, uuid), { workspace: wsIds.uuid })
+          ])
+          if (stat === undefined) {
             ctx.error('No such key', { file: uuid, workspace: wsIds.uuid })
             res.status(404).send()
             return
           }
+          if (picture !== undefined) {
+            sendPicture(picture)
+            return
+          }
+          let blobInfo = stat
 
           if (uuid.startsWith(problemFilePrefix)) {
             await downloadProblemFile(config.storageAdapter, ctx, wsIds, blobInfo, req, res)
@@ -611,14 +708,33 @@ export function start (
           const isImage =
             blobInfo.contentType.includes('image/') || blobInfo.contentType.includes('application/octet-stream')
 
+          if (!download.restricted && blobInfo.contentType.startsWith('image/')) {
+            res.setHeader('Cache-Control', cacheControlPicture)
+            res.setHeader('Vary', pictureVary)
+          }
+
           const size = req.query.size !== undefined ? parseInt(req.query.size as string) : undefined
           const accept = req.headers.accept
           if (accept !== undefined && isImage && blobInfo.contentType !== 'image/gif' && size !== undefined) {
             blobInfo = await ctx.with('resize', {}, (ctx) =>
-              getGeneratePreview(ctx, blobInfo as PlatformBlob, size, uuid, config, wsIds, accept, () =>
+              getGeneratePreview(ctx, blobInfo, size, uuid, config, wsIds, accept, () =>
                 join(tempFileDir, `${++temoFileIndex}`)
               )
             )
+            // A generated preview has its own id; anything else is the original and is not kept.
+            const small = blobInfo
+            if (
+              key !== undefined &&
+              small._id !== uuid &&
+              small.contentType.startsWith('image/') &&
+              small.size <= maxCachedPicture
+            ) {
+              const data = Buffer.concat((await config.storageAdapter.read(ctx, wsIds, small._id)) as any)
+              const picture = { contentType: small.contentType, etag: small.etag, modifiedOn: small.modifiedOn, data }
+              if (data.length === small.size) pictures.set(key, picture)
+              sendPicture(picture)
+              return
+            }
           }
 
           const range = req.headers.range
@@ -708,7 +824,10 @@ export function start (
             res.status(403).send()
             return
           }
-          if (file.name.startsWith(problemFilePrefix) && !file.name.startsWith(problemFilePrefix + decodeToken(token).account + '-')) {
+          if (
+            file.name.startsWith(problemFilePrefix) &&
+            !file.name.startsWith(problemFilePrefix + decodeToken(token).account + '-')
+          ) {
             res.status(403).send()
             return
           }
@@ -845,6 +964,15 @@ export function start (
 
 const supportedFormats = ['avif', 'webp', 'heif', 'jpeg', 'png']
 
+/** The first picture format the browser accepts. */
+function previewFormat (accept: string): string | undefined {
+  for (const f of accept.split(',')) {
+    const [type] = f.trim().split(';')
+    const [clazz, kind] = type.split('/')
+    if (clazz === 'image' && supportedFormats.includes(kind)) return kind
+  }
+}
+
 async function getGeneratePreview (
   ctx: MeasureContext,
   blob: PlatformBlob,
@@ -859,19 +987,7 @@ async function getGeneratePreview (
     return blob
   }
 
-  const formats = accept.split(',').map((it) => it.trim())
-
-  // Select appropriate format
-  let format: string | undefined
-
-  for (const f of formats) {
-    const [type] = f.split(';')
-    const [clazz, kind] = type.split('/')
-    if (clazz === 'image' && supportedFormats.includes(kind)) {
-      format = kind
-      break
-    }
-  }
+  const format = previewFormat(accept)
   if (format === undefined) {
     return blob
   }
@@ -935,6 +1051,7 @@ async function getGeneratePreview (
           break
         case 'heif':
           pipeline = pipeline.heif({
+            compression: 'av1',
             effort: 0
           })
           contentType = 'image/heif'

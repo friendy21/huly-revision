@@ -15,8 +15,7 @@
 // limitations under the License.
 -->
 <script lang="ts">
-  import { resizeObserver } from '@hcengineering/ui'
-  import { afterUpdate } from 'svelte'
+  import { afterUpdate, resizeObserver } from '@hcengineering/ui'
   import { fixedWidthStore } from '../utils'
 
   export let key: string

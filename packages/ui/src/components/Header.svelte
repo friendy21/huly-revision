@@ -13,7 +13,8 @@
 // limitations under the License.
 -->
 <script lang="ts">
-  import { createEventDispatcher, onMount, onDestroy, afterUpdate } from 'svelte'
+  import { createEventDispatcher, onMount, onDestroy } from 'svelte'
+  import { afterUpdate } from '../afterUpdate'
   import {
     IconMaximize,
     IconMinimize,

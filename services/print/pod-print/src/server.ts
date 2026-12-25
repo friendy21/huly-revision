@@ -26,6 +26,8 @@ import {
 } from '@hcengineering/account-client'
 import { getPublicLink } from '@hcengineering/server-guest-resources'
 import { createOpenTelemetryMetricsContext, SplitLogger } from '@hcengineering/analytics-service'
+import { systemAccountUuid } from '@hcengineering/core'
+import { decodeToken } from '@hcengineering/server-token'
 import cors from 'cors'
 import express, { type Express, type NextFunction, type Request, type Response } from 'express'
 import { IncomingHttpHeaders, type Server } from 'http'
@@ -35,7 +37,7 @@ import config from './config'
 import { convertToHtml } from './convert'
 import { convertToPdf, createPreviewQueue, getPreviewId, maxDocumentBytes } from './preview'
 import { ApiError } from './error'
-import { PrintOptions, print, validKinds, validPageOrientations } from './print'
+import { PrintOptions, print, printHtml, validKinds, validPageOrientations } from './print'
 import { withMeasureContext } from './middleware'
 
 function getAccountClient (token: string): AccountClient {
@@ -196,6 +198,19 @@ export function createServer (
 
   const app = express()
   app.use(cors())
+  // Auraplex: other services (never browsers) turn a finished page into a PDF here.
+  app.post('/html', express.text({ type: 'text/html', limit: '12mb' }), (req, res, next) => {
+    void (async () => {
+      let allowed = false
+      try {
+        const token = decodeToken(extractToken(req.headers, undefined))
+        allowed = token.account === systemAccountUuid && token.extra?.service === 'prospect-mail'
+      } catch {}
+      if (!allowed) throw new ApiError(403, 'Services only')
+      if (typeof req.body !== 'string' || req.body === '') throw new ApiError(400, 'No page')
+      res.contentType('application/pdf').send(await printHtml(req.body))
+    })().catch(next)
+  })
   app.use(express.json())
   app.use(withMeasureContext({ ctx: measureCtx }))
 

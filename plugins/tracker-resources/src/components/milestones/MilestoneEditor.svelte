@@ -19,13 +19,14 @@
   import { Issue, IssueTemplate, Milestone, Project, TrackerEvents } from '@hcengineering/tracker'
   import { Analytics } from '@hcengineering/analytics'
   import {
+    afterUpdate,
     ButtonKind,
     ButtonShape,
     ButtonSize,
     DatePresenter,
     deviceOptionsStore as deviceInfo
   } from '@hcengineering/ui'
-  import { createEventDispatcher, afterUpdate } from 'svelte'
+  import { createEventDispatcher } from 'svelte'
   import { activeMilestone } from '../../issues'
   import tracker from '../../plugin'
   import MilestoneSelector from './MilestoneSelector.svelte'

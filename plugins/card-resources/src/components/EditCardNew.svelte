@@ -26,6 +26,7 @@
     getClient
   } from '@hcengineering/presentation'
   import {
+    afterUpdate,
     Button,
     Component,
     createFocusManager,
@@ -48,7 +49,6 @@
   import { canChangeDoc, showMenu } from '@hcengineering/view-resources'
 
   import { permissionsStore } from '@hcengineering/contact-resources'
-  import { afterUpdate } from 'svelte'
   import card from '../plugin'
   import { openCardInSidebar, setViewMode, viewStore } from '../utils'
   import CardIcon from './CardIcon.svelte'

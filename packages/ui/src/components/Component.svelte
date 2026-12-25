@@ -20,7 +20,6 @@
   import ErrorPresenter from './ErrorPresenter.svelte'
   import Loading from './Loading.svelte'
   import AppLoading from './AppLoading.svelte'
-  import ErrorBoundary from './internal/ErrorBoundary'
   import { clone } from '@hcengineering/core'
 
   // Reference to rendered component instance
@@ -42,10 +41,10 @@
   const filterDefaultUndefined = (pnew: any, pold: any): any =>
     pnew != null
       ? Object.fromEntries(
-        Object.entries(clone(pnew, undefined, undefined, 10)).filter(
-          ([k, v]) => v !== undefined || pold?.[k] !== undefined
+          Object.entries(clone(pnew, undefined, undefined, 10)).filter(
+            ([k, v]) => v !== undefined || pold?.[k] !== undefined
+          )
         )
-      )
       : pnew
 
   let _props: any = filterDefaultUndefined(props, props)
@@ -65,7 +64,7 @@
   let error: any
   let counter = 0
 
-  function updateComponent (_is: AnyComponent | AnySvelteComponent): void {
+  function updateComponent(_is: AnyComponent | AnySvelteComponent): void {
     const current = ++counter
     if (_is == null) {
       Ctor = undefined
@@ -114,7 +113,12 @@
       {/if}
     {/if}
   {:else if Ctor != null}
-    <ErrorBoundary bind:error>
+    <svelte:boundary
+      onerror={(err) => {
+        console.error(err)
+        error = err
+      }}
+    >
       {#if $$slots.default !== undefined}
         <svelte:component
           this={Ctor}
@@ -156,7 +160,7 @@
           on:loaded
         />
       {/if}
-    </ErrorBoundary>
+    </svelte:boundary>
   {/if}
 {/if}
 {#if error != null}

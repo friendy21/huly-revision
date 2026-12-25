@@ -16,6 +16,30 @@ import {
 
 export type { WorkspaceConfiguration } from '@hcengineering/core'
 
+export interface JoinRequestStatus {
+  enabled: boolean
+  status?: 'pending' | 'approved' | 'rejected'
+  workspaceName?: string
+  retryOn?: number
+  canCreate?: boolean
+  /** This session may answer join requests and open staff accounts here. */
+  canManage?: boolean
+}
+
+export interface PendingJoinRequest {
+  accountUuid: AccountUuid
+  name: string
+  email: string
+  createdOn: number
+  verified: boolean
+}
+
+export interface ApprovedMember {
+  person: Person
+  email: SocialIdBase
+  role: AccountRole
+}
+
 export interface LoginInfo {
   account: AccountUuid
   name?: string

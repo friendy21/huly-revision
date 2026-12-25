@@ -25,8 +25,8 @@
   import { DocNotifyContext } from '@hcengineering/notification'
   import { InboxNotificationsClientImpl } from '@hcengineering/notification-resources'
   import { addTxListener, getClient, removeTxListener } from '@hcengineering/presentation'
-  import { ModernButton, Scroller } from '@hcengineering/ui'
-  import { afterUpdate, onDestroy, onMount, tick } from 'svelte'
+  import { afterUpdate, ModernButton, Scroller } from '@hcengineering/ui'
+  import { onDestroy, onMount, tick } from 'svelte'
   import { ChatMessage } from '@hcengineering/chunter'
 
   import { ChannelDataProvider, MessageMetadata } from '../channelDataProvider'

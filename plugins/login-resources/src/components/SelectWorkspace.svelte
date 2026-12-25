@@ -51,6 +51,7 @@
   } from '../utils'
   import StatusControl from './StatusControl.svelte'
 
+  export let canCreate = true
   export let navigateUrl: string | undefined = undefined
 
   let workspaces: WorkspaceInfoWithStatus[] = []
@@ -199,7 +200,7 @@
           </div>
         {/each}
 
-        {#if workspaces.length === 0 && account?.token != null}
+        {#if workspaces.length === 0 && account?.token != null && (canCreate || isReadOnlyGuest)}
           <div class="form-row send">
             <Button
               label={isReadOnlyGuest ? login.string.SignUp : login.string.CreateWorkspace}
@@ -215,7 +216,7 @@
     </Scroller>
     <div class="grow-separator" />
     <div class="footer">
-      {#if workspaces.length > 0 && !isReadOnlyGuest}
+      {#if canCreate && workspaces.length > 0 && !isReadOnlyGuest}
         <div>
           <span><Label label={login.string.WantAnotherWorkspace} /></span>
           <NavLink

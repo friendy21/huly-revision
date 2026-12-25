@@ -24,9 +24,17 @@ export default mergeIds(loginId, login, {
     RequiredField: '' as StatusCode<{ field: string }>,
     FieldsDoNotMatch: '' as StatusCode<{ field: string, field2: string }>,
     ConnectingToServer: '' as StatusCode,
-    IncorrectValue: '' as StatusCode<{ field: string }>
+    IncorrectValue: '' as StatusCode<{ field: string }>,
+    WrongSignInName: '' as StatusCode
   },
   string: {
+    JoinWaiting: '' as IntlString,
+    JoinDenied: '' as IntlString,
+    JoinRetry: '' as IntlString,
+    JoinOffline: '' as IntlString,
+    JoinLogout: '' as IntlString,
+    JoinChecking: '' as IntlString,
+    JoinUnconfirmed: '' as IntlString,
     CreateWorkspace: '' as IntlString,
     HaveWorkspace: '' as IntlString,
     LastName: '' as IntlString,

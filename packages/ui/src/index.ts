@@ -305,6 +305,7 @@ export { default as Dock } from './components/Dock.svelte'
 export { default as Image } from './components/Image.svelte'
 export { default as Video } from './components/Video.svelte'
 
+export * from './afterUpdate'
 export * from './types'
 export * from './location'
 export * from './utils'

@@ -1,5 +1,5 @@
-<!--
-// Copyright © 2020 Anticrm Platform Contributors.
+//
+// Copyright © 2026 Auraplex
 //
 // Licensed under the Eclipse Public License, Version 2.0 (the "License");
 // you may not use this file except in compliance with the License. You may
@@ -11,27 +11,12 @@
 //
 // See the License for the specific language governing permissions and
 // limitations under the License.
--->
-<script>
-  export let error = null
-</script>
+//
 
-<slot>
-  {#if error}
-    <div class="error">
-      <b>{error.message}</b>
-      <pre class="trace">
-        {error.stack}
-      </pre>
-    </div>
-  {/if}
-</slot>
-
-<style>
-  .error {
-    border: 1px solid red;
+module.exports = {
+  extends: ['./node_modules/@hcengineering/platform-rig/profiles/assets/eslint.config.json'],
+  parserOptions: {
+    tsconfigRootDir: __dirname,
+    project: './tsconfig.json'
   }
-  .trace {
-    font-family: monospace;
-  }
-</style>
+}

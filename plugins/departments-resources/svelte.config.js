@@ -1,5 +1,5 @@
 //
-// Copyright © 2020 Anticrm Platform Contributors.
+// Copyright © 2026 Auraplex
 //
 // Licensed under the Eclipse Public License, Version 2.0 (the "License");
 // you may not use this file except in compliance with the License. You may
@@ -13,21 +13,4 @@
 // limitations under the License.
 //
 
-import ErrorComponent from './ErrorComponent.svelte'
-export default class errorBoundary extends ErrorComponent {
-  constructor (config: any) {
-    let error: any = null
-    config.props.$$slots.default = config.props.$$slots.default.map((x: any) => (...args: any[]) => {
-      try {
-        return x(...args)
-      } catch (e) {
-        console.error(e)
-        error = e
-      }
-    })
-    super(config)
-    if (error != null) {
-      this.$set({ error })
-    }
-  }
-}
+module.exports = require('@hcengineering/platform-rig/profiles/ui/svelte.config.js')

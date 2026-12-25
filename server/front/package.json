@@ -42,17 +42,21 @@
     "ts-node": "^10.9.2",
     "jest": "^29.7.0",
     "ts-jest": "^29.1.1",
+    "@types/qrcode": "^1.5.5",
     "@types/jest": "^29.5.5",
     "@types/morgan": "~1.9.9"
   },
   "dependencies": {
+    "@redis/client": "6.4.0",
     "@hcengineering/core": "workspace:^0.7.26",
     "@hcengineering/platform": "workspace:^0.7.20",
     "express": "^4.21.2",
     "express-fileupload": "^1.5.1",
     "express-static-gzip": "^2.2.0",
-    "uuid": "^8.3.2",
+    "uuid": "^11.1.1",
     "cors": "^2.8.5",
+    "@hcengineering/departments": "workspace:^0.7.0",
+    "qrcode": "^1.5.4",
     "@hcengineering/account-client": "workspace:^0.7.25",
     "@hcengineering/server-client": "workspace:^0.7.16",
     "@hcengineering/server-core": "workspace:^0.7.19",
@@ -61,10 +65,10 @@
     "@hcengineering/server-token": "workspace:^0.7.18",
     "@hcengineering/attachment": "workspace:^0.7.0",
     "body-parser": "^1.20.9",
-    "sharp": "~0.35.0",
+    "sharp": "^0.35.5",
     "@hcengineering/minio": "workspace:^0.7.18",
     "@hcengineering/mongo": "workspace:^0.7.16",
-    "morgan": "^1.10.0",
+    "morgan": "^1.12.1",
     "@hcengineering/analytics": "workspace:^0.7.19"
   }
 }

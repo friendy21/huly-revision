@@ -13,7 +13,7 @@
 // limitations under the License.
 -->
 <script lang="ts">
-  import { afterUpdate } from 'svelte'
+  import { afterUpdate } from '../afterUpdate'
   import { closeTooltip } from '..'
 
   export let vertical: boolean = false

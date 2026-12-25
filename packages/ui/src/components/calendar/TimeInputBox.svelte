@@ -13,7 +13,8 @@
 // limitations under the License.
 -->
 <script lang="ts">
-  import { afterUpdate, createEventDispatcher } from 'svelte'
+  import { createEventDispatcher } from 'svelte'
+  import { afterUpdate } from '../../afterUpdate'
   import ui from '../../plugin'
   import Label from '../Label.svelte'
   import { fromCurrentToTz, fromTzToCurrent } from './internal/DateUtils'

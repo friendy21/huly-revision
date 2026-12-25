@@ -13,11 +13,11 @@
 // limitations under the License.
 -->
 <script lang="ts">
-  import { createEventDispatcher, afterUpdate } from 'svelte'
+  import { createEventDispatcher } from 'svelte'
   import { WithLookup } from '@hcengineering/core'
   import { getClient } from '@hcengineering/presentation'
   import type { Issue } from '@hcengineering/tracker'
-  import { Component } from '@hcengineering/ui'
+  import { afterUpdate, Component } from '@hcengineering/ui'
   import view from '@hcengineering/view'
 
   export let value: WithLookup<Issue>

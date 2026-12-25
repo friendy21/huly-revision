@@ -32,14 +32,13 @@
   import Auth from './Auth.svelte'
   import Confirmation from './Confirmation.svelte'
   import ConfirmationSend from './ConfirmationSend.svelte'
-  import CreateWorkspaceForm from './CreateWorkspaceForm.svelte'
+  import WorkspaceEntry from './WorkspaceEntry.svelte'
   import Join from './Join.svelte'
   import AutoJoin from './AutoJoin.svelte'
   import LoginForm from './LoginForm.svelte'
   import ProvidersOnlyForm from './ProvidersOnlyForm.svelte'
   import PasswordRequest from './PasswordRequest.svelte'
   import PasswordRestore from './PasswordRestore.svelte'
-  import SelectWorkspace from './SelectWorkspace.svelte'
   import SignupForm from './SignupForm.svelte'
   import LoginTfaForm from './LoginTfaForm.svelte'
   import LoginIcon from './icons/LoginIcon.svelte'
@@ -50,6 +49,7 @@
   import loginBack2xAvif from '@hcengineering/auth-assets/images/login_back_2x.avif'
   import loginBackWebp from '@hcengineering/auth-assets/images/login_back.webp'
   import loginBack2xWebp from '@hcengineering/auth-assets/images/login_back_2x.webp'
+  import auraplexLogo from '../../img/auraplex-logo.png'
   import AdminWorkspaces from './AdminWorkspaces.svelte'
   import ChangePassword from './ChangePassword.svelte'
 
@@ -155,6 +155,7 @@
         <Scroller padding={'1rem 0'}>
           <div class="form-content">
             {#if page === 'login'}
+              <img class="auraplex-logo" src={auraplexLogo} alt="Auraplex" />
               {#if localLoginHidden}
                 <ProvidersOnlyForm />
               {:else}
@@ -162,14 +163,12 @@
               {/if}
             {:else if page === 'signup'}
               <SignupForm {navigateUrl} {signUpDisabled} {localLoginHidden} {useOTP} />
-            {:else if page === 'createWorkspace'}
-              <CreateWorkspaceForm />
+            {:else if page === 'createWorkspace' || page === 'selectWorkspace' || page === 'joinRequest'}
+              {#key page}<WorkspaceEntry {page} {navigateUrl} />{/key}
             {:else if page === 'password'}
               <PasswordRequest {signUpDisabled} />
             {:else if page === 'recovery'}
               <PasswordRestore />
-            {:else if page === 'selectWorkspace'}
-              <SelectWorkspace {navigateUrl} />
             {:else if page === 'join'}
               <Join />
             {:else if page === 'autoJoin'}
@@ -285,6 +284,12 @@
   }
   .panel::after {
     border-radius: 1rem;
+  }
+  .auraplex-logo {
+    align-self: center;
+    width: 7.5rem;
+    height: auto;
+    margin-bottom: 0.5rem;
   }
   .form-content {
     display: flex;
