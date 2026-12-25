@@ -3,8 +3,15 @@
   import { createQuery } from '@hcengineering/presentation'
   import type { TagReference } from '@hcengineering/tags'
   import tags from '@hcengineering/tags'
-  import { Chip, getEventPopupPositionElement, resizeObserver, showPopup, tooltip } from '@hcengineering/ui'
-  import { afterUpdate, createEventDispatcher } from 'svelte'
+  import {
+    afterUpdate,
+    Chip,
+    getEventPopupPositionElement,
+    resizeObserver,
+    showPopup,
+    tooltip
+  } from '@hcengineering/ui'
+  import { createEventDispatcher } from 'svelte'
   import TagReferencePresenter from './TagReferencePresenter.svelte'
   import TagsReferencePresenter from './TagsReferencePresenter.svelte'
   import TagsEditorPopup from './TagsEditorPopup.svelte'

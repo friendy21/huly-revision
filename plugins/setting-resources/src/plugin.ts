@@ -25,6 +25,7 @@ export default mergeIds(settingId, setting, {
     SettingsWidget: '' as Ref<Widget>
   },
   component: {
+    JoinRequestBadge: '' as AnyComponent,
     EditEnum: '' as AnyComponent,
     ManageSpaceTypes: '' as AnyComponent,
     ManageSpaceTypesTools: '' as AnyComponent,
@@ -34,6 +35,18 @@ export default mergeIds(settingId, setting, {
     GuestPermissionsSettings: '' as AnyComponent
   },
   string: {
+    JoinHeader: '' as IntlString,
+    JoinNoDepartment: '' as IntlString,
+    JoinWarning: '' as IntlString,
+    JoinApprove: '' as IntlString,
+    JoinReject: '' as IntlString,
+    JoinConfirm: '' as IntlString,
+    JoinSuccess: '' as IntlString,
+    JoinRefused: '' as IntlString,
+    JoinFailed: '' as IntlString,
+    JoinHandled: '' as IntlString,
+    JoinPartial: '' as IntlString,
+    JoinLoadFailed: '' as IntlString,
     IntegrationDisabled: '' as IntlString,
     IntegrationDisabledSetting: '' as IntlString,
     IntegrationDisabledDescr: '' as IntlString,

@@ -66,6 +66,7 @@ export interface Account {
   salt?: Buffer | null
   maxWorkspaces?: number
   failedLoginAttempts?: number // Number of consecutive failed login attempts
+  lastFailedLoginOn?: Timestamp // Auraplex: when the last of them was
   tfaSecret?: string
 }
 
@@ -333,7 +334,25 @@ export type WorkspaceInviteData = Omit<WorkspaceInvite, 'id'>
 export type DBFlavor = 'postgres' | 'cockroach' | 'unknown'
 
 /* ========= D A T A B A S E  C O L L E C T I O N S ========= */
+export interface JoinRequest {
+  accountUuid: AccountUuid
+  workspaceUuid: WorkspaceUuid
+  createdOn: number
+  status: 'pending' | 'approved' | 'rejected'
+  decidedOn?: number
+  decidedBy?: AccountUuid
+}
+
 export interface AccountDB {
+  joinRequest: DbCollection<JoinRequest>
+  submitJoinRequest: (request: JoinRequest, cutoff: number) => Promise<void>
+  decideJoinRequest: (
+    account: AccountUuid,
+    workspace: WorkspaceUuid,
+    actor: AccountUuid,
+    status: 'approved' | 'rejected',
+    role?: AccountRole
+  ) => Promise<boolean>
   person: DbCollection<Person>
   account: DbCollection<Account>
   socialId: DbCollection<SocialId>

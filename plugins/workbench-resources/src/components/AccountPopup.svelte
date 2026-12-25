@@ -212,14 +212,16 @@
           group: 'end'
         })
       }
-      actions.push({
-        icon: setting.icon.InviteWorkspace,
-        label: view.string.ReadOnlySignUp,
-        action: async () => {
-          open(getMetadata(presentation.metadata.SignupUrl))
-        },
-        group: 'end'
-      })
+      if ((getMetadata(presentation.metadata.SignupUrl) ?? '') !== '') {
+        actions.push({
+          icon: setting.icon.InviteWorkspace,
+          label: view.string.ReadOnlySignUp,
+          action: async () => {
+            open(getMetadata(presentation.metadata.SignupUrl))
+          },
+          group: 'end'
+        })
+      }
     }
 
     actions.push({

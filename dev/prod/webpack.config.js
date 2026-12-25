@@ -247,8 +247,7 @@ module.exports = [
     resolve: {
       symlinks: true,
       alias: {
-        svelte: path.resolve('node_modules', 'svelte/src/runtime'),
-        '@hcengineering/platform-rig/profiles/ui/svelte': path.resolve('node_modules', 'svelte/src/runtime')
+        '@hcengineering/platform-rig/profiles/ui/svelte$': 'svelte'
       },
       fallback: {
         crypto: false
@@ -267,6 +266,8 @@ module.exports = [
     optimization: prod
       ? {
           minimize: true,
+          // terser 5.51 breaks the already minified @livekit/krisp-noise-filter (empty method bodies). iife keeps the helpers of each file private.
+          minimizer: [new (require('esbuild-loader').EsbuildPlugin)({ target: 'es2021', format: 'iife' })],
           splitChunks: {
             chunks: 'all'
           }
@@ -309,13 +310,13 @@ module.exports = [
                 },
                 emitCss: true,
                 hotReload: !prod,
-                preprocess: require('svelte-preprocess')({
+                preprocess: [require('@hcengineering/platform-rig/profiles/ui/svelte-typescript.js')(require('typescript')), require('svelte-preprocess')({
                   postcss: true,
                   sourceMap: true,
                   scss: {
                     implementation: sass
                   }
-                }),
+                })],
                 hotOptions: {
                   // Prevent preserving local component state
                   preserveLocalState: true,

@@ -16,7 +16,8 @@
   import type { IntlString } from '@hcengineering/platform'
   import { translateCB } from '@hcengineering/platform'
   import { themeStore } from '@hcengineering/theme'
-  import { afterUpdate, onMount } from 'svelte'
+  import { onMount } from 'svelte'
+  import { afterUpdate } from '../afterUpdate'
 
   import ui from '../plugin'
   import { DelayedCaller } from '../utils'

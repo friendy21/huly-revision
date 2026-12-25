@@ -229,9 +229,10 @@
             selected = undefined
           }}
         >
-          <button class="hulyTableAttr-content__row-dragMenu" on:click|stopPropagation={() => {}}>
+          <!-- svelte-ignore a11y-click-events-have-key-events -->
+          <div class="hulyTableAttr-content__row-dragMenu" on:click|stopPropagation={() => {}}>
             <IconMoreV2 size={'small'} />
-          </button>
+          </div>
           <ObjectPresenter
             _class={state._class}
             objectId={state._id}

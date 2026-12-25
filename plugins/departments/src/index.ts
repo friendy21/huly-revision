@@ -1,10 +1,25 @@
 // Copyright © 2026 Auraplex. Licensed under the Eclipse Public License, Version 2.0.
-import type { DashboardTile } from '@hcengineering/core'
+import {
+  orderFlowIds,
+  type AccountUuid,
+  type Class,
+  type Client,
+  type CompanyModuleDefaults,
+  type DashboardTile,
+  type Doc,
+  type Mixin,
+  type ModuleAccess,
+  type ModuleExtra,
+  type Ref,
+  type Space,
+  type StepFields
+} from '@hcengineering/core'
 import type { MasterTag } from '@hcengineering/card'
-import type { CompanyModuleDefaults, AccountUuid, Class, Client, Doc, Mixin, ModuleAccess, ModuleExtra, Ref, Space } from '@hcengineering/core'
 import type { Department } from '@hcengineering/hr'
 import type { OrderRule, RuleRun } from './rules'
 import type { Problem } from './problems'
+import type { OrderPhoto, OrderPrice, TvCard, TvSettings } from './tv'
+import type { OrderShare, WorkOrder, WorkOrderMail, WorkOrderMedia } from './workOrder'
 import { plugin, type IntlString, type Plugin, type Resource } from '@hcengineering/platform'
 import type { AnyComponent } from '@hcengineering/ui'
 
@@ -14,6 +29,8 @@ export * from './tasks'
 export * from './board'
 export * from './rules'
 export * from './problems'
+export * from './tv'
+export * from './workOrder'
 
 export type DepartmentPermission = 'create' | 'update' | 'delete' | 'comment' | 'invite' | 'manageMembers'
 export interface DepartmentAccess extends Department {
@@ -52,11 +69,13 @@ export interface OrderFlowStage {
   waitForPayment?: boolean
   limitDays?: number
   approval?: OrderApproval
-  steps: string[]
+  steps: Array<string | StepFields<AccountUuid>>
 }
 
 /** The order flow every new order copies. Changes only affect orders created afterwards. */
 export interface OrderFlow extends Doc {
+  /** Only flows the company added; the four presets are named by the interface. */
+  name?: string
   stages: OrderFlowStage[]
 }
 
@@ -67,7 +86,9 @@ export interface OrderStage {
   department?: Ref<Department>
   status: OrderStageStatus
   assignee?: AccountUuid
-  steps: Array<{ name: string, done: boolean }>
+  steps: Array<
+  StepFields<AccountUuid> & { id?: string, done: boolean, notified?: boolean, startedOn?: number, doneOn?: number }
+  >
   limitDays?: number
   approval?: OrderApproval
   startedOn?: number
@@ -78,7 +99,14 @@ export interface OrderStage {
 }
 
 /** A customer order moving through the stages. Only the system changes stages (via OrderAction). */
+export type FlowKey = keyof typeof orderFlowIds
+export type FlowChoice = FlowKey | 'free' | Ref<OrderFlow>
 export interface Order extends Doc {
+  /** A preset, 'free' (stages picked for this order only) or the id of a flow the company added. */
+  flow?: FlowChoice
+  /** Name of an added flow when the order was made; kept if the flow is renamed or deleted. */
+  flowName?: string
+  customStages?: OrderFlowStage[]
   workPriority?: import('@hcengineering/core').WorkPriority
   number: string
   title: string
@@ -88,6 +116,10 @@ export interface Order extends Doc {
   paidAmount?: string
   paidNote?: string
   paidBy?: AccountUuid
+  /** Part of the price that was received, 1 to 99; everyone who sees the order sees it. */
+  paidPercent?: number
+  /** A part payment is enough to go on: stages that wait for payment may start. */
+  paymentReleased?: boolean
   salesOwner: AccountUuid
   stages: OrderStage[]
   current: number
@@ -102,7 +134,27 @@ export interface Order extends Doc {
   linkSpaces?: Record<string, Ref<Space>>
 }
 
-export type OrderActionKind = 'assign' | 'step' | 'complete' | 'escalate' | 'return' | 'insert' | 'reorder' | 'approve' | 'reject' | 'start' | 'scan' | 'cancel' | 'paid' | 'unpaid' | 'takeover' | 'paymentContinues'
+export type OrderActionKind =
+  | 'assign'
+  | 'stepAdd'
+  | 'stepEdit'
+  | 'stepRemove'
+  | 'step'
+  | 'complete'
+  | 'escalate'
+  | 'return'
+  | 'insert'
+  | 'reorder'
+  | 'approve'
+  | 'reject'
+  | 'start'
+  | 'scan'
+  | 'cancel'
+  | 'paid'
+  | 'unpaid'
+  | 'takeover'
+  | 'paymentContinues'
+  | 'payNote'
 
 /** A request to move an order; checked by the server, applied by the system, kept as history. */
 export interface OrderAction extends Doc {
@@ -112,10 +164,14 @@ export interface OrderAction extends Doc {
   actor: AccountUuid
   assignee?: AccountUuid
   step?: number
+  stepId?: string
+  estimateDays?: number
   target?: string
   reason?: string
   paidAmount?: string
   paidNote?: string
+  paidPercent?: number
+  release?: boolean
   position?: number
   stageOrder?: string[]
   /** insert: name and department of the stage added right after the current one. */
@@ -126,13 +182,49 @@ export interface OrderAction extends Doc {
   previousAssignee?: AccountUuid
 }
 
-export const defaultOrderStages: OrderFlowStage[] = [
-  { id: 'sales', name: '销售', steps: [] },
-  { id: 'design', name: '设计', waitForPayment: true, steps: [] },
-  { id: 'production', name: '生产', steps: [] },
-  { id: 'engineering', name: '工程', steps: [] },
-  { id: 'training', name: '去客户工厂教', steps: [] }
-]
+export const flowKeys = Object.keys(orderFlowIds) as FlowKey[]
+export const isPreset = (key: string): key is FlowKey => Object.keys(orderFlowIds).includes(key)
+export const flowId = (key: FlowKey | Ref<OrderFlow>): Ref<OrderFlow> =>
+  (isPreset(key) ? orderFlowIds[key] : key) as Ref<OrderFlow>
+/** Flows the company added next to the four presets. */
+export const addedFlows = (flows: OrderFlow[]): OrderFlow[] =>
+  flows
+    .filter((it) => !Object.values<string>(orderFlowIds).includes(it._id))
+    .sort((a, b) => (a.name ?? '').localeCompare(b.name ?? ''))
+
+const stageNames = {
+  sales: '销售',
+  design: '设计',
+  confirmation: '客户确认',
+  materials: '采购备料',
+  assembly: '组装',
+  testing: '测试',
+  shipping: '发货',
+  training: '安装培训',
+  delivery: '发货安装',
+  purchase: '采购',
+  receipt: '到货检查',
+  assessment: '检查评估',
+  repair: '拆机维修'
+}
+
+function defaults (...ids: Array<keyof typeof stageNames>): OrderFlowStage[] {
+  return ids.map((id, index) => ({ id, name: stageNames[id], waitForPayment: index === 1, steps: [] }))
+}
+
+export const flowDefaults = {
+  standard: defaults('sales', 'materials', 'assembly', 'testing', 'shipping', 'training'),
+  custom: defaults('sales', 'design', 'confirmation', 'materials', 'assembly', 'testing', 'delivery'),
+  procurement: defaults('sales', 'purchase', 'receipt', 'shipping'),
+  overhaul: defaults('sales', 'assessment', 'repair', 'assembly', 'testing', 'shipping')
+}
+export const defaultOrderStages = flowDefaults.standard
+
+export function templateStages (key: FlowKey | Ref<OrderFlow>, flows: OrderFlow[]): OrderFlowStage[] {
+  const saved = flows.find((it) => it._id === flowId(key))?.stages
+  if (saved !== undefined && saved.length > 0) return saved
+  return isPreset(key) ? flowDefaults[key] : []
+}
 
 export type AuditKind = 'update' | 'delete' | 'login' | 'view' | 'export' | 'search' | 'alert' | 'whatsapp'
 
@@ -189,7 +281,9 @@ export interface CustomerWork extends Doc {
   labels?: string[]
 }
 
-export interface DashboardLayout extends Doc { tiles: DashboardTile[] }
+export interface DashboardLayout extends Doc {
+  tiles: DashboardTile[]
+}
 
 export const departmentsId = 'departments' as Plugin
 export default plugin(departmentsId, {
@@ -204,6 +298,14 @@ export default plugin(departmentsId, {
     ModuleGrant: '' as Ref<Class<ModuleGrant>>,
     Order: '' as Ref<Class<Order>>,
     OrderFlow: '' as Ref<Class<OrderFlow>>,
+    TvSettings: '' as Ref<Class<TvSettings>>,
+    TvCard: '' as Ref<Class<TvCard>>,
+    OrderPhoto: '' as Ref<Class<OrderPhoto>>,
+    OrderPrice: '' as Ref<Class<OrderPrice>>,
+    OrderShare: '' as Ref<Class<OrderShare>>,
+    WorkOrder: '' as Ref<Class<WorkOrder>>,
+    WorkOrderMedia: '' as Ref<Class<WorkOrderMedia>>,
+    WorkOrderMail: '' as Ref<Class<WorkOrderMail>>,
     OrderAction: '' as Ref<Class<OrderAction>>,
     Problem: '' as Ref<Class<Problem>>,
     AuditEvent: '' as Ref<Class<AuditEvent>>,
@@ -211,8 +313,19 @@ export default plugin(departmentsId, {
     OrderRule: '' as Ref<Class<OrderRule>>,
     RuleRun: '' as Ref<Class<RuleRun>>
   },
-  ids: { ModuleSettings: '' as Ref<ModuleSettings>, OrderFlow: '' as Ref<OrderFlow>, TrackingSettings: '' as Ref<TrackingSettings> },
-  app: { Dashboard: '' as Ref<Doc>, Departments: '' as Ref<Doc>, Orders: '' as Ref<Doc>, Tracking: '' as Ref<Doc>, TodayTasks: '' as Ref<Doc> },
+  ids: {
+    ModuleSettings: '' as Ref<ModuleSettings>,
+    OrderFlow: '' as Ref<OrderFlow>,
+    TvSettings: '' as Ref<TvSettings>,
+    TrackingSettings: '' as Ref<TrackingSettings>
+  },
+  app: {
+    Dashboard: '' as Ref<Doc>,
+    Departments: '' as Ref<Doc>,
+    Orders: '' as Ref<Doc>,
+    Tracking: '' as Ref<Doc>,
+    TodayTasks: '' as Ref<Doc>
+  },
   component: {
     CustomerActions: '' as AnyComponent,
     CustomerReplyQueue: '' as AnyComponent,
@@ -221,6 +334,7 @@ export default plugin(departmentsId, {
     Directory: '' as AnyComponent,
     Orders: '' as AnyComponent,
     OrderFlowSettings: '' as AnyComponent,
+    TvScreen: '' as AnyComponent,
     ActivityLog: '' as AnyComponent,
     Workload: '' as AnyComponent,
     TrackingSettingsPage: '' as AnyComponent,
@@ -230,9 +344,11 @@ export default plugin(departmentsId, {
     OrderPanel: '' as AnyComponent,
     OrderBoard: '' as AnyComponent,
     OrderTimeline: '' as AnyComponent,
+    WorkOrders: '' as AnyComponent,
     OrderRules: '' as AnyComponent
   },
   function: {
+    IsOrderAdmin: '' as Resource<(spaces: Space[]) => Promise<boolean>>,
     OrderTitle: '' as Resource<(client: Client, ref: Ref<Doc>, doc?: Doc) => Promise<string>>
   },
   string: {
@@ -318,6 +434,7 @@ export default plugin(departmentsId, {
 
     OrderBoard: '' as IntlString,
     OrderTimeline: '' as IntlString,
+    WorkOrders: '' as IntlString,
     OrderRules: '' as IntlString,
     TaskMailOverdue: '' as IntlString,
     TaskMailDueToday: '' as IntlString,
@@ -615,7 +732,25 @@ export default plugin(departmentsId, {
     DriveSpace: '' as IntlString,
     Archived: '' as IntlString,
     Orders: '' as IntlString,
+    FlowStandard: '' as IntlString,
+    FlowCustom: '' as IntlString,
+    FlowProcurement: '' as IntlString,
+    FlowOverhaul: '' as IntlString,
+    FlowFree: '' as IntlString,
+    FlowCopy: '' as IntlString,
+    FlowDiscard: '' as IntlString,
+    FlowMissing: '' as IntlString,
+    StepEstimate: '' as IntlString,
+    StepExpected: '' as IntlString,
+    StepEdit: '' as IntlString,
+    StepRemove: '' as IntlString,
+    StepConfirm: '' as IntlString,
+    FlowCount: '' as IntlString,
+    FlowRequired: '' as IntlString,
+    FlowArrange: '' as IntlString,
+    StepFinished: '' as IntlString,
     OrderFlow: '' as IntlString,
+    TvScreen: '' as IntlString,
     Order: '' as IntlString,
     OrderNumber: '' as IntlString,
     OrderTitle: '' as IntlString,
@@ -633,6 +768,7 @@ export default plugin(departmentsId, {
     OrderAssigned: '' as IntlString,
     OrderFinished: '' as IntlString,
     OrderPaid: '' as IntlString,
+    OrderPrices: '' as IntlString,
     OrderUnpaid: '' as IntlString,
     OrderMarkPaid: '' as IntlString,
     OrderPaymentContinues: '' as IntlString,

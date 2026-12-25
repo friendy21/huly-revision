@@ -169,6 +169,18 @@ export function getAllowedProviders (
   return result
 }
 
+/** Whether a person has this way of being told switched on at all, whatever the kind of message. */
+export function isProviderEnabled (
+  receiverIds: PersonId[],
+  provider: NotificationProvider,
+  notificationControl: NotificationProviderControl
+): boolean {
+  const own = (notificationControl.byProvider.get(provider._id) ?? []).filter(
+    ({ createdBy }) => createdBy !== undefined && receiverIds.includes(createdBy)
+  )
+  return own.length > 0 ? own.some((it) => it.enabled) : provider.defaultEnabled
+}
+
 export function isAllowed (
   control: TriggerControl,
   receiverIds: PersonId[],
@@ -176,17 +188,7 @@ export function isAllowed (
   provider: NotificationProvider,
   notificationControl: NotificationProviderControl
 ): boolean {
-  const providerSettings = (notificationControl.byProvider.get(provider._id) ?? []).filter(({ createdBy }) =>
-    createdBy !== undefined ? receiverIds.includes(createdBy) : false
-  )
-
-  if (providerSettings.length > 0 && providerSettings.every((s) => !s.enabled)) {
-    return false
-  }
-
-  if (providerSettings.length === 0 && !provider.defaultEnabled) {
-    return false
-  }
+  if (!isProviderEnabled(receiverIds, provider, notificationControl)) return false
 
   const providerDefaults = control.modelDb.findAllSync(notification.class.NotificationProviderDefaults, {})
 

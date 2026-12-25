@@ -13,7 +13,8 @@
 // limitations under the License.
 -->
 <script lang="ts">
-  import { afterUpdate, onDestroy, onMount } from 'svelte'
+  import { onDestroy, onMount } from 'svelte'
+  import { afterUpdate } from '../afterUpdate'
   import type { TSeparatedItem, SeparatedItem } from '..'
   import {
     nullSeparatedItem,

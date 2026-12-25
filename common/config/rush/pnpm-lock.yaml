@@ -74,7 +74,8 @@ overrides:
   morgan@<1.12.1: ^1.12.1
   semver@<7.8.6: ^7.8.6
   stream-json@<3.6.0: ^3.6.0
-  ajv@<8.18.0: ^8.18.0
+  ajv@<6.14.0: ^6.14.0
+  ajv@>=7.0.0 <8.18.0: ^8.18.0
   yaml@<2.8.3: ^2.8.3
   '@opentelemetry/core@<2.8.0': ^2.8.0
   '@opentelemetry/instrumentation-cassandra-driver@<0.66.0': ^0.66.0
@@ -109,13 +110,18 @@ overrides:
   csv-parse: ^7.0.2
   webpack-dev-server: ^5.2.6
   svelte: ^5.55.7
-  svelte-preprocess: ^6.0.6
+  svelte-preprocess: ^5.1.4
   svelte-check: ^4.8.1
   pdfjs-dist: ^4.10.38
   diff@<5.2.2: ^5.2.2
   electron@<42.11.18: ^42.11.18
 
 pnpmfileChecksum: sha256-o9NWnyJr1q7uvZDA/GBXqzQXKe/uhkwf3RRQVbdXP+4=
+
+patchedDependencies:
+  minio@8.0.7: 934e355a562620224c5a14ed720a994743c718ad450c96dc76e33ecf0d229d39
+  query-string@7.1.3: fa8a15a2563dc279b2eb85ff7ea6aa6e713f827782f27b6beea9091ee5563d11
+  test-exclude@6.0.0: 398e8a85766bbda534453c9722cc28d070f277510f3d08937aa9c10244098922
 
 importers:
 
@@ -926,8 +932,8 @@ importers:
         specifier: ^3.2.0
         version: 3.2.4(svelte@5.62.0)
       svelte-preprocess:
-        specifier: ^6.0.6
-        version: 6.0.6(@babel/core@7.29.21(supports-color@8.1.1))(postcss-load-config@4.0.2(postcss@8.5.35)(ts-node@10.9.2(@types/node@22.20.8)(typescript@5.9.3)))(postcss@8.5.35)(sass@1.109.0)(svelte@5.62.0)(typescript@5.9.3)
+        specifier: ^5.1.4
+        version: 5.1.4(@babel/core@7.29.21(supports-color@8.1.1))(postcss-load-config@4.0.2(postcss@8.5.35)(ts-node@10.9.2(@types/node@22.20.8)(typescript@5.9.3)))(postcss@8.5.35)(sass@1.109.0)(svelte@5.62.0)(typescript@5.9.3)
       svgo-loader:
         specifier: ^3.0.0
         version: 3.0.3
@@ -2055,8 +2061,8 @@ importers:
         specifier: ^3.2.0
         version: 3.2.4(svelte@5.62.0)
       svelte-preprocess:
-        specifier: ^6.0.6
-        version: 6.0.6(@babel/core@7.29.21(supports-color@8.1.1))(postcss-load-config@4.0.2(postcss@8.5.35)(ts-node@10.9.2(@types/node@22.20.8)(typescript@5.9.3)))(postcss@8.5.35)(sass@1.109.0)(svelte@5.62.0)(typescript@5.9.3)
+        specifier: ^5.1.4
+        version: 5.1.4(@babel/core@7.29.21(supports-color@8.1.1))(postcss-load-config@4.0.2(postcss@8.5.35)(ts-node@10.9.2(@types/node@22.20.8)(typescript@5.9.3)))(postcss@8.5.35)(sass@1.109.0)(svelte@5.62.0)(typescript@5.9.3)
       svgo-loader:
         specifier: ^3.0.0
         version: 3.0.3
@@ -5299,7 +5305,7 @@ importers:
         version: link:../core
       minio:
         specifier: ^8.0.5
-        version: 8.0.7
+        version: 8.0.7(patch_hash=934e355a562620224c5a14ed720a994743c718ad450c96dc76e33ecf0d229d39)
     devDependencies:
       '@hcengineering/platform-rig':
         specifier: workspace:^0.7.21
@@ -5760,8 +5766,8 @@ importers:
         specifier: ^0.33.1
         version: 0.33.1(svelte@5.62.0)
       svelte-preprocess:
-        specifier: ^6.0.6
-        version: 6.0.6(@babel/core@7.29.21(supports-color@8.1.1))(postcss-load-config@6.0.1(jiti@2.7.0)(postcss@8.5.35)(yaml@2.9.1))(postcss@8.5.35)(sass@1.109.0)(svelte@5.62.0)(typescript@5.9.3)
+        specifier: ^5.1.4
+        version: 5.1.4(@babel/core@7.29.21(supports-color@8.1.1))(postcss-load-config@4.0.2(postcss@8.5.35)(ts-node@10.9.2(@types/node@24.19.5)(typescript@5.9.3)))(postcss@8.5.35)(sass@1.109.0)(svelte@5.62.0)(typescript@5.9.3)
       svelte2tsx:
         specifier: ^0.7.45
         version: 0.7.67(svelte@5.62.0)(typescript@5.9.3)
@@ -5810,7 +5816,7 @@ importers:
         version: 6.6.0(eslint@8.57.1(supports-color@8.1.1))
       jest:
         specifier: ^29.7.0
-        version: 29.7.0(@types/node@22.20.8)(supports-color@8.1.1)
+        version: 29.7.0(@types/node@22.20.8)(supports-color@8.1.1)(ts-node@10.9.2(@types/node@22.20.8)(typescript@5.9.3))
       sass:
         specifier: ^1.80.0
         version: 1.109.0
@@ -5818,11 +5824,11 @@ importers:
         specifier: ^3.2.0
         version: 3.2.4(svelte@5.62.0)
       svelte-preprocess:
-        specifier: ^6.0.6
-        version: 6.0.6(@babel/core@7.29.21(supports-color@8.1.1))(postcss-load-config@6.0.1(jiti@2.7.0)(postcss@8.5.35)(yaml@2.9.1))(postcss@8.5.35)(sass@1.109.0)(svelte@5.62.0)(typescript@5.9.3)
+        specifier: ^5.1.4
+        version: 5.1.4(@babel/core@7.29.21(supports-color@8.1.1))(postcss-load-config@4.0.2(postcss@8.5.35)(ts-node@10.9.2(@types/node@22.20.8)(typescript@5.9.3)))(postcss@8.5.35)(sass@1.109.0)(svelte@5.62.0)(typescript@5.9.3)
       ts-jest:
         specifier: ^29.1.1
-        version: 29.4.15(@babel/core@7.29.21(supports-color@8.1.1))(@jest/transform@29.7.0(supports-color@8.1.1))(@jest/types@30.5.1)(babel-jest@29.7.0(@babel/core@7.29.21(supports-color@8.1.1))(supports-color@8.1.1))(esbuild@0.28.2)(jest-util@30.5.1)(jest@29.7.0(@types/node@22.20.8)(supports-color@8.1.1))(typescript@5.9.3)
+        version: 29.4.15(@babel/core@7.29.21(supports-color@8.1.1))(@jest/transform@29.7.0(supports-color@8.1.1))(@jest/types@30.5.1)(babel-jest@29.7.0(@babel/core@7.29.21(supports-color@8.1.1))(supports-color@8.1.1))(esbuild@0.28.2)(jest-util@30.5.1)(jest@29.7.0(@types/node@22.20.8)(supports-color@8.1.1)(ts-node@10.9.2(@types/node@22.20.8)(typescript@5.9.3)))(typescript@5.9.3)
 
   ../../models/achievement:
     dependencies:
@@ -7871,6 +7877,33 @@ importers:
       '@types/node':
         specifier: ^22.18.1
         version: 22.20.8
+      '@typescript-eslint/eslint-plugin':
+        specifier: ^6.21.0
+        version: 6.21.0(@typescript-eslint/parser@6.21.0(eslint@8.57.1(supports-color@8.1.1))(supports-color@8.1.1)(typescript@5.9.3))(eslint@8.57.1(supports-color@8.1.1))(supports-color@8.1.1)(typescript@5.9.3)
+      '@typescript-eslint/parser':
+        specifier: ^6.21.0
+        version: 6.21.0(eslint@8.57.1(supports-color@8.1.1))(supports-color@8.1.1)(typescript@5.9.3)
+      eslint:
+        specifier: ^8.54.0
+        version: 8.57.1(supports-color@8.1.1)
+      eslint-config-standard-with-typescript:
+        specifier: ^40.0.0
+        version: 40.0.0(@typescript-eslint/eslint-plugin@6.21.0(@typescript-eslint/parser@6.21.0(eslint@8.57.1(supports-color@8.1.1))(supports-color@8.1.1)(typescript@5.9.3))(eslint@8.57.1(supports-color@8.1.1))(supports-color@8.1.1)(typescript@5.9.3))(eslint-plugin-import@2.32.0(eslint@8.57.1(supports-color@8.1.1)))(eslint-plugin-n@15.7.0(eslint@8.57.1(supports-color@8.1.1)))(eslint-plugin-promise@6.6.0(eslint@8.57.1(supports-color@8.1.1)))(eslint@8.57.1(supports-color@8.1.1))(supports-color@8.1.1)(typescript@5.9.3)
+      eslint-plugin-import:
+        specifier: ^2.26.0
+        version: 2.32.0(eslint@8.57.1(supports-color@8.1.1))
+      eslint-plugin-n:
+        specifier: ^15.4.0
+        version: 15.7.0(eslint@8.57.1(supports-color@8.1.1))
+      eslint-plugin-promise:
+        specifier: ^6.1.1
+        version: 6.6.0(eslint@8.57.1(supports-color@8.1.1))
+      prettier:
+        specifier: ^3.6.2
+        version: 3.10.3
+      prettier-plugin-svelte:
+        specifier: ^3.4.0
+        version: 3.5.2(prettier@3.10.3)(svelte@5.62.0)
       typescript:
         specifier: ^5.9.3
         version: 5.9.3
@@ -14616,8 +14649,8 @@ importers:
         specifier: ^3.2.0
         version: 3.2.4(svelte@5.62.0)
       svelte-preprocess:
-        specifier: ^6.0.6
-        version: 6.0.6(@babel/core@7.29.21(supports-color@8.1.1))(postcss-load-config@6.0.1(jiti@2.7.0)(postcss@8.5.35)(yaml@2.9.1))(postcss@8.5.35)(sass@1.109.0)(svelte@5.62.0)(typescript@5.9.3)
+        specifier: ^5.1.4
+        version: 5.1.4(@babel/core@7.29.21(supports-color@8.1.1))(postcss-load-config@4.0.2(postcss@8.5.35)(ts-node@10.9.2(@types/node@24.19.5)(typescript@5.9.3)))(postcss@8.5.35)(sass@1.109.0)(svelte@5.62.0)(typescript@5.9.3)
       ts-jest:
         specifier: ^29.1.1
         version: 29.4.15(@babel/core@7.29.21(supports-color@8.1.1))(@jest/transform@29.7.0(supports-color@8.1.1))(@jest/types@30.5.1)(babel-jest@29.7.0(@babel/core@7.29.21(supports-color@8.1.1))(supports-color@8.1.1))(esbuild@0.28.2)(jest-util@30.5.1)(jest@29.7.0(@types/node@24.19.5)(supports-color@8.1.1)(ts-node@10.9.2(@types/node@24.19.5)(typescript@5.9.3)))(typescript@5.9.3)
@@ -14701,8 +14734,8 @@ importers:
         specifier: ^3.2.0
         version: 3.2.4(svelte@5.62.0)
       svelte-preprocess:
-        specifier: ^6.0.6
-        version: 6.0.6(@babel/core@7.29.21(supports-color@8.1.1))(postcss-load-config@6.0.1(jiti@2.7.0)(postcss@8.5.35)(yaml@2.9.1))(postcss@8.5.35)(sass@1.109.0)(svelte@5.62.0)(typescript@5.9.3)
+        specifier: ^5.1.4
+        version: 5.1.4(@babel/core@7.29.21(supports-color@8.1.1))(postcss-load-config@4.0.2(postcss@8.5.35)(ts-node@10.9.2(@types/node@24.19.5)(typescript@5.9.3)))(postcss@8.5.35)(sass@1.109.0)(svelte@5.62.0)(typescript@5.9.3)
       ts-jest:
         specifier: ^29.1.1
         version: 29.4.15(@babel/core@7.29.21(supports-color@8.1.1))(@jest/transform@29.7.0(supports-color@8.1.1))(@jest/types@30.5.1)(babel-jest@29.7.0(@babel/core@7.29.21(supports-color@8.1.1))(supports-color@8.1.1))(esbuild@0.28.2)(jest-util@30.5.1)(jest@29.7.0(@types/node@24.19.5)(supports-color@8.1.1)(ts-node@10.9.2(@types/node@24.19.5)(typescript@5.9.3)))(typescript@5.9.3)
@@ -15050,8 +15083,8 @@ importers:
         specifier: ^3.2.0
         version: 3.2.4(svelte@5.62.0)
       svelte-preprocess:
-        specifier: ^6.0.6
-        version: 6.0.6(@babel/core@7.29.21(supports-color@8.1.1))(postcss-load-config@6.0.1(jiti@2.7.0)(postcss@8.5.35)(yaml@2.9.1))(postcss@8.5.35)(sass@1.109.0)(svelte@5.62.0)(typescript@5.9.3)
+        specifier: ^5.1.4
+        version: 5.1.4(@babel/core@7.29.21(supports-color@8.1.1))(postcss-load-config@4.0.2(postcss@8.5.35)(ts-node@10.9.2(@types/node@24.19.5)(typescript@5.9.3)))(postcss@8.5.35)(sass@1.109.0)(svelte@5.62.0)(typescript@5.9.3)
       ts-jest:
         specifier: ^29.1.1
         version: 29.4.15(@babel/core@7.29.21(supports-color@8.1.1))(@jest/transform@29.7.0(supports-color@8.1.1))(@jest/types@30.5.1)(babel-jest@29.7.0(@babel/core@7.29.21(supports-color@8.1.1))(supports-color@8.1.1))(esbuild@0.28.2)(jest-util@30.5.1)(jest@29.7.0(@types/node@24.19.5)(supports-color@8.1.1)(ts-node@10.9.2(@types/node@24.19.5)(typescript@5.9.3)))(typescript@5.9.3)
@@ -15202,8 +15235,8 @@ importers:
         specifier: ^3.2.0
         version: 3.2.4(svelte@5.62.0)
       svelte-preprocess:
-        specifier: ^6.0.6
-        version: 6.0.6(@babel/core@7.29.21(supports-color@8.1.1))(postcss-load-config@6.0.1(jiti@2.7.0)(postcss@8.5.35)(yaml@2.9.1))(postcss@8.5.35)(sass@1.109.0)(svelte@5.62.0)(typescript@5.9.3)
+        specifier: ^5.1.4
+        version: 5.1.4(@babel/core@7.29.21(supports-color@8.1.1))(postcss-load-config@4.0.2(postcss@8.5.35)(ts-node@10.9.2(@types/node@24.19.5)(typescript@5.9.3)))(postcss@8.5.35)(sass@1.109.0)(svelte@5.62.0)(typescript@5.9.3)
       ts-jest:
         specifier: ^29.1.1
         version: 29.4.15(@babel/core@7.29.21(supports-color@8.1.1))(@jest/transform@29.7.0(supports-color@8.1.1))(@jest/types@30.5.1)(babel-jest@29.7.0(@babel/core@7.29.21(supports-color@8.1.1))(supports-color@8.1.1))(esbuild@0.28.2)(jest-util@30.5.1)(jest@29.7.0(@types/node@24.19.5)(supports-color@8.1.1)(ts-node@10.9.2(@types/node@24.19.5)(typescript@5.9.3)))(typescript@5.9.3)
@@ -15423,8 +15456,8 @@ importers:
         specifier: ^3.2.0
         version: 3.2.4(svelte@5.62.0)
       svelte-preprocess:
-        specifier: ^6.0.6
-        version: 6.0.6(@babel/core@7.29.21(supports-color@8.1.1))(postcss-load-config@6.0.1(jiti@2.7.0)(postcss@8.5.35)(yaml@2.9.1))(postcss@8.5.35)(sass@1.109.0)(svelte@5.62.0)(typescript@5.9.3)
+        specifier: ^5.1.4
+        version: 5.1.4(@babel/core@7.29.21(supports-color@8.1.1))(postcss-load-config@4.0.2(postcss@8.5.35)(ts-node@10.9.2(@types/node@22.20.8)(typescript@5.9.3)))(postcss@8.5.35)(sass@1.109.0)(svelte@5.62.0)(typescript@5.9.3)
       ts-jest:
         specifier: ^29.1.1
         version: 29.4.15(@babel/core@7.29.21(supports-color@8.1.1))(@jest/transform@29.7.0(supports-color@8.1.1))(@jest/types@30.5.1)(babel-jest@29.7.0(@babel/core@7.29.21(supports-color@8.1.1))(supports-color@8.1.1))(esbuild@0.28.2)(jest-util@30.5.1)(jest@29.7.0(@types/node@22.20.8)(supports-color@8.1.1)(ts-node@10.9.2(@types/node@22.20.8)(typescript@5.9.3)))(typescript@5.9.3)
@@ -15545,8 +15578,8 @@ importers:
         specifier: ^3.2.0
         version: 3.2.4(svelte@5.62.0)
       svelte-preprocess:
-        specifier: ^6.0.6
-        version: 6.0.6(@babel/core@7.29.21(supports-color@8.1.1))(postcss-load-config@6.0.1(jiti@2.7.0)(postcss@8.5.35)(yaml@2.9.1))(postcss@8.5.35)(sass@1.109.0)(svelte@5.62.0)(typescript@5.9.3)
+        specifier: ^5.1.4
+        version: 5.1.4(@babel/core@7.29.21(supports-color@8.1.1))(postcss-load-config@4.0.2(postcss@8.5.35)(ts-node@10.9.2(@types/node@24.19.5)(typescript@5.9.3)))(postcss@8.5.35)(sass@1.109.0)(svelte@5.62.0)(typescript@5.9.3)
       ts-jest:
         specifier: ^29.1.1
         version: 29.4.15(@babel/core@7.29.21(supports-color@8.1.1))(@jest/transform@29.7.0(supports-color@8.1.1))(@jest/types@30.5.1)(babel-jest@29.7.0(@babel/core@7.29.21(supports-color@8.1.1))(supports-color@8.1.1))(esbuild@0.28.2)(jest-util@30.5.1)(jest@29.7.0(@types/node@24.19.5)(supports-color@8.1.1)(ts-node@10.9.2(@types/node@24.19.5)(typescript@5.9.3)))(typescript@5.9.3)
@@ -15648,8 +15681,8 @@ importers:
         specifier: ^3.2.0
         version: 3.2.4(svelte@5.62.0)
       svelte-preprocess:
-        specifier: ^6.0.6
-        version: 6.0.6(@babel/core@7.29.21(supports-color@8.1.1))(postcss-load-config@6.0.1(jiti@2.7.0)(postcss@8.5.35)(yaml@2.9.1))(postcss@8.5.35)(sass@1.109.0)(svelte@5.62.0)(typescript@5.9.3)
+        specifier: ^5.1.4
+        version: 5.1.4(@babel/core@7.29.21(supports-color@8.1.1))(postcss-load-config@4.0.2(postcss@8.5.35)(ts-node@10.9.2(@types/node@24.19.5)(typescript@5.9.3)))(postcss@8.5.35)(sass@1.109.0)(svelte@5.62.0)(typescript@5.9.3)
       ts-jest:
         specifier: ^29.1.1
         version: 29.4.15(@babel/core@7.29.21(supports-color@8.1.1))(@jest/transform@29.7.0(supports-color@8.1.1))(@jest/types@30.5.1)(babel-jest@29.7.0(@babel/core@7.29.21(supports-color@8.1.1))(supports-color@8.1.1))(esbuild@0.28.2)(jest-util@30.5.1)(jest@29.7.0(@types/node@24.19.5)(supports-color@8.1.1)(ts-node@10.9.2(@types/node@24.19.5)(typescript@5.9.3)))(typescript@5.9.3)
@@ -15840,8 +15873,8 @@ importers:
         specifier: ^3.2.0
         version: 3.2.4(svelte@5.62.0)
       svelte-preprocess:
-        specifier: ^6.0.6
-        version: 6.0.6(@babel/core@7.29.21(supports-color@8.1.1))(postcss-load-config@6.0.1(jiti@2.7.0)(postcss@8.5.35)(yaml@2.9.1))(postcss@8.5.35)(sass@1.109.0)(svelte@5.62.0)(typescript@5.9.3)
+        specifier: ^5.1.4
+        version: 5.1.4(@babel/core@7.29.21(supports-color@8.1.1))(postcss-load-config@4.0.2(postcss@8.5.35)(ts-node@10.9.2(@types/node@22.20.8)(typescript@5.9.3)))(postcss@8.5.35)(sass@1.109.0)(svelte@5.62.0)(typescript@5.9.3)
       tailwindcss:
         specifier: ^3.3.5
         version: 3.4.19(yaml@2.9.1)
@@ -16074,8 +16107,8 @@ importers:
         specifier: ^3.2.0
         version: 3.2.4(svelte@5.62.0)
       svelte-preprocess:
-        specifier: ^6.0.6
-        version: 6.0.6(@babel/core@7.29.21(supports-color@8.1.1))(postcss-load-config@6.0.1(jiti@2.7.0)(postcss@8.5.35)(yaml@2.9.1))(postcss@8.5.35)(sass@1.109.0)(svelte@5.62.0)(typescript@5.9.3)
+        specifier: ^5.1.4
+        version: 5.1.4(@babel/core@7.29.21(supports-color@8.1.1))(postcss-load-config@4.0.2(postcss@8.5.35)(ts-node@10.9.2(@types/node@24.19.5)(typescript@5.9.3)))(postcss@8.5.35)(sass@1.109.0)(svelte@5.62.0)(typescript@5.9.3)
       ts-jest:
         specifier: ^29.1.1
         version: 29.4.15(@babel/core@7.29.21(supports-color@8.1.1))(@jest/transform@29.7.0(supports-color@8.1.1))(@jest/types@30.5.1)(babel-jest@29.7.0(@babel/core@7.29.21(supports-color@8.1.1))(supports-color@8.1.1))(esbuild@0.28.2)(jest-util@30.5.1)(jest@29.7.0(@types/node@24.19.5)(supports-color@8.1.1)(ts-node@10.9.2(@types/node@24.19.5)(typescript@5.9.3)))(typescript@5.9.3)
@@ -16296,8 +16329,8 @@ importers:
         specifier: ^3.2.0
         version: 3.2.4(svelte@5.62.0)
       svelte-preprocess:
-        specifier: ^6.0.6
-        version: 6.0.6(@babel/core@7.29.21(supports-color@8.1.1))(postcss-load-config@6.0.1(jiti@2.7.0)(postcss@8.5.35)(yaml@2.9.1))(postcss@8.5.35)(sass@1.109.0)(svelte@5.62.0)(typescript@5.9.3)
+        specifier: ^5.1.4
+        version: 5.1.4(@babel/core@7.29.21(supports-color@8.1.1))(postcss-load-config@4.0.2(postcss@8.5.35)(ts-node@10.9.2(@types/node@24.19.5)(typescript@5.9.3)))(postcss@8.5.35)(sass@1.109.0)(svelte@5.62.0)(typescript@5.9.3)
       ts-jest:
         specifier: ^29.1.1
         version: 29.4.15(@babel/core@7.29.21(supports-color@8.1.1))(@jest/transform@29.7.0(supports-color@8.1.1))(@jest/types@30.5.1)(babel-jest@29.7.0(@babel/core@7.29.21(supports-color@8.1.1))(supports-color@8.1.1))(esbuild@0.28.2)(jest-util@30.5.1)(jest@29.7.0(@types/node@24.19.5)(supports-color@8.1.1)(ts-node@10.9.2(@types/node@24.19.5)(typescript@5.9.3)))(typescript@5.9.3)
@@ -16460,8 +16493,8 @@ importers:
         specifier: ^3.2.0
         version: 3.2.4(svelte@5.62.0)
       svelte-preprocess:
-        specifier: ^6.0.6
-        version: 6.0.6(@babel/core@7.29.21(supports-color@8.1.1))(postcss-load-config@6.0.1(jiti@2.7.0)(postcss@8.5.35)(yaml@2.9.1))(postcss@8.5.35)(sass@1.109.0)(svelte@5.62.0)(typescript@5.9.3)
+        specifier: ^5.1.4
+        version: 5.1.4(@babel/core@7.29.21(supports-color@8.1.1))(postcss-load-config@4.0.2(postcss@8.5.35)(ts-node@10.9.2(@types/node@24.19.5)(typescript@5.9.3)))(postcss@8.5.35)(sass@1.109.0)(svelte@5.62.0)(typescript@5.9.3)
       ts-jest:
         specifier: ^29.1.1
         version: 29.4.15(@babel/core@7.29.21(supports-color@8.1.1))(@jest/transform@29.7.0(supports-color@8.1.1))(@jest/types@30.5.1)(babel-jest@29.7.0(@babel/core@7.29.21(supports-color@8.1.1))(supports-color@8.1.1))(esbuild@0.28.2)(jest-util@30.5.1)(jest@29.7.0(@types/node@24.19.5)(supports-color@8.1.1)(ts-node@10.9.2(@types/node@24.19.5)(typescript@5.9.3)))(typescript@5.9.3)
@@ -16664,8 +16697,8 @@ importers:
         specifier: ^3.2.0
         version: 3.2.4(svelte@5.62.0)
       svelte-preprocess:
-        specifier: ^6.0.6
-        version: 6.0.6(@babel/core@7.29.21(supports-color@8.1.1))(postcss-load-config@6.0.1(jiti@2.7.0)(postcss@8.5.35)(yaml@2.9.1))(postcss@8.5.35)(sass@1.109.0)(svelte@5.62.0)(typescript@5.9.3)
+        specifier: ^5.1.4
+        version: 5.1.4(@babel/core@7.29.21(supports-color@8.1.1))(postcss-load-config@4.0.2(postcss@8.5.35)(ts-node@10.9.2(@types/node@24.19.5)(typescript@5.9.3)))(postcss@8.5.35)(sass@1.109.0)(svelte@5.62.0)(typescript@5.9.3)
       ts-jest:
         specifier: ^29.1.1
         version: 29.4.15(@babel/core@7.29.21(supports-color@8.1.1))(@jest/transform@29.7.0(supports-color@8.1.1))(@jest/types@30.5.1)(babel-jest@29.7.0(@babel/core@7.29.21(supports-color@8.1.1))(supports-color@8.1.1))(esbuild@0.28.2)(jest-util@30.5.1)(jest@29.7.0(@types/node@24.19.5)(supports-color@8.1.1)(ts-node@10.9.2(@types/node@24.19.5)(typescript@5.9.3)))(typescript@5.9.3)
@@ -16901,8 +16934,8 @@ importers:
         specifier: ^3.2.0
         version: 3.2.4(svelte@5.62.0)
       svelte-preprocess:
-        specifier: ^6.0.6
-        version: 6.0.6(@babel/core@7.29.21(supports-color@8.1.1))(postcss-load-config@6.0.1(jiti@2.7.0)(postcss@8.5.35)(yaml@2.9.1))(postcss@8.5.35)(sass@1.109.0)(svelte@5.62.0)(typescript@5.9.3)
+        specifier: ^5.1.4
+        version: 5.1.4(@babel/core@7.29.21(supports-color@8.1.1))(postcss-load-config@4.0.2(postcss@8.5.35)(ts-node@10.9.2(@types/node@24.19.5)(typescript@5.9.3)))(postcss@8.5.35)(sass@1.109.0)(svelte@5.62.0)(typescript@5.9.3)
       ts-jest:
         specifier: ^29.1.1
         version: 29.4.15(@babel/core@7.29.21(supports-color@8.1.1))(@jest/transform@29.7.0(supports-color@8.1.1))(@jest/types@30.5.1)(babel-jest@29.7.0(@babel/core@7.29.21(supports-color@8.1.1))(supports-color@8.1.1))(esbuild@0.28.2)(jest-util@30.5.1)(jest@29.7.0(@types/node@24.19.5)(supports-color@8.1.1)(ts-node@10.9.2(@types/node@24.19.5)(typescript@5.9.3)))(typescript@5.9.3)
@@ -17126,8 +17159,8 @@ importers:
         specifier: ^3.2.0
         version: 3.2.4(svelte@5.62.0)
       svelte-preprocess:
-        specifier: ^6.0.6
-        version: 6.0.6(@babel/core@7.29.21(supports-color@8.1.1))(postcss-load-config@6.0.1(jiti@2.7.0)(postcss@8.5.35)(yaml@2.9.1))(postcss@8.5.35)(sass@1.109.0)(svelte@5.62.0)(typescript@5.9.3)
+        specifier: ^5.1.4
+        version: 5.1.4(@babel/core@7.29.21(supports-color@8.1.1))(postcss-load-config@4.0.2(postcss@8.5.35)(ts-node@10.9.2(@types/node@22.20.8)(typescript@5.9.3)))(postcss@8.5.35)(sass@1.109.0)(svelte@5.62.0)(typescript@5.9.3)
       ts-jest:
         specifier: ^29.1.1
         version: 29.4.15(@babel/core@7.29.21(supports-color@8.1.1))(@jest/transform@29.7.0(supports-color@8.1.1))(@jest/types@30.5.1)(babel-jest@29.7.0(@babel/core@7.29.21(supports-color@8.1.1))(supports-color@8.1.1))(esbuild@0.28.2)(jest-util@30.5.1)(jest@29.7.0(@types/node@22.20.8)(supports-color@8.1.1)(ts-node@10.9.2(@types/node@22.20.8)(typescript@5.9.3)))(typescript@5.9.3)
@@ -17396,8 +17429,8 @@ importers:
         specifier: ^3.2.0
         version: 3.2.4(svelte@5.62.0)
       svelte-preprocess:
-        specifier: ^6.0.6
-        version: 6.0.6(@babel/core@7.29.21(supports-color@8.1.1))(postcss-load-config@6.0.1(jiti@2.7.0)(postcss@8.5.35)(yaml@2.9.1))(postcss@8.5.35)(sass@1.109.0)(svelte@5.62.0)(typescript@5.9.3)
+        specifier: ^5.1.4
+        version: 5.1.4(@babel/core@7.29.21(supports-color@8.1.1))(postcss-load-config@4.0.2(postcss@8.5.35)(ts-node@10.9.2(@types/node@24.19.5)(typescript@5.9.3)))(postcss@8.5.35)(sass@1.109.0)(svelte@5.62.0)(typescript@5.9.3)
       ts-jest:
         specifier: ^29.1.1
         version: 29.4.15(@babel/core@7.29.21(supports-color@8.1.1))(@jest/transform@29.7.0(supports-color@8.1.1))(@jest/types@30.5.1)(babel-jest@29.7.0(@babel/core@7.29.21(supports-color@8.1.1))(supports-color@8.1.1))(esbuild@0.28.2)(jest-util@30.5.1)(jest@29.7.0(@types/node@24.19.5)(supports-color@8.1.1)(ts-node@10.9.2(@types/node@24.19.5)(typescript@5.9.3)))(typescript@5.9.3)
@@ -17657,8 +17690,8 @@ importers:
         specifier: ^3.2.0
         version: 3.2.4(svelte@5.62.0)
       svelte-preprocess:
-        specifier: ^6.0.6
-        version: 6.0.6(@babel/core@7.29.21(supports-color@8.1.1))(postcss-load-config@6.0.1(jiti@2.7.0)(postcss@8.5.35)(yaml@2.9.1))(postcss@8.5.35)(sass@1.109.0)(svelte@5.62.0)(typescript@5.9.3)
+        specifier: ^5.1.4
+        version: 5.1.4(@babel/core@7.29.21(supports-color@8.1.1))(postcss-load-config@4.0.2(postcss@8.5.35)(ts-node@10.9.2(@types/node@24.19.5)(typescript@5.9.3)))(postcss@8.5.35)(sass@1.109.0)(svelte@5.62.0)(typescript@5.9.3)
       ts-jest:
         specifier: ^29.1.1
         version: 29.4.15(@babel/core@7.29.21(supports-color@8.1.1))(@jest/transform@29.7.0(supports-color@8.1.1))(@jest/types@30.5.1)(babel-jest@29.7.0(@babel/core@7.29.21(supports-color@8.1.1))(supports-color@8.1.1))(esbuild@0.28.2)(jest-util@30.5.1)(jest@29.7.0(@types/node@24.19.5)(supports-color@8.1.1)(ts-node@10.9.2(@types/node@24.19.5)(typescript@5.9.3)))(typescript@5.9.3)
@@ -17909,8 +17942,8 @@ importers:
         specifier: ^3.2.0
         version: 3.2.4(svelte@5.62.0)
       svelte-preprocess:
-        specifier: ^6.0.6
-        version: 6.0.6(@babel/core@7.29.21(supports-color@8.1.1))(postcss-load-config@6.0.1(jiti@2.7.0)(postcss@8.5.35)(yaml@2.9.1))(postcss@8.5.35)(sass@1.109.0)(svelte@5.62.0)(typescript@5.9.3)
+        specifier: ^5.1.4
+        version: 5.1.4(@babel/core@7.29.21(supports-color@8.1.1))(postcss-load-config@4.0.2(postcss@8.5.35)(ts-node@10.9.2(@types/node@24.19.5)(typescript@5.9.3)))(postcss@8.5.35)(sass@1.109.0)(svelte@5.62.0)(typescript@5.9.3)
       ts-jest:
         specifier: ^29.1.1
         version: 29.4.15(@babel/core@7.29.21(supports-color@8.1.1))(@jest/transform@29.7.0(supports-color@8.1.1))(@jest/types@30.5.1)(babel-jest@29.7.0(@babel/core@7.29.21(supports-color@8.1.1))(supports-color@8.1.1))(esbuild@0.28.2)(jest-util@30.5.1)(jest@29.7.0(@types/node@24.19.5)(supports-color@8.1.1)(ts-node@10.9.2(@types/node@24.19.5)(typescript@5.9.3)))(typescript@5.9.3)
@@ -18212,8 +18245,8 @@ importers:
         specifier: ^3.2.0
         version: 3.2.4(svelte@5.62.0)
       svelte-preprocess:
-        specifier: ^6.0.6
-        version: 6.0.6(@babel/core@7.29.21(supports-color@8.1.1))(postcss-load-config@6.0.1(jiti@2.7.0)(postcss@8.5.35)(yaml@2.9.1))(postcss@8.5.35)(sass@1.109.0)(svelte@5.62.0)(typescript@5.9.3)
+        specifier: ^5.1.4
+        version: 5.1.4(@babel/core@7.29.21(supports-color@8.1.1))(postcss-load-config@4.0.2(postcss@8.5.35)(ts-node@10.9.2(@types/node@24.19.5)(typescript@5.9.3)))(postcss@8.5.35)(sass@1.109.0)(svelte@5.62.0)(typescript@5.9.3)
       ts-jest:
         specifier: ^29.1.1
         version: 29.4.15(@babel/core@7.29.21(supports-color@8.1.1))(@jest/transform@29.7.0(supports-color@8.1.1))(@jest/types@30.5.1)(babel-jest@29.7.0(@babel/core@7.29.21(supports-color@8.1.1))(supports-color@8.1.1))(esbuild@0.28.2)(jest-util@30.5.1)(jest@29.7.0(@types/node@24.19.5)(supports-color@8.1.1)(ts-node@10.9.2(@types/node@24.19.5)(typescript@5.9.3)))(typescript@5.9.3)
@@ -18452,8 +18485,8 @@ importers:
         specifier: ^3.2.0
         version: 3.2.4(svelte@5.62.0)
       svelte-preprocess:
-        specifier: ^6.0.6
-        version: 6.0.6(@babel/core@7.29.21(supports-color@8.1.1))(postcss-load-config@6.0.1(jiti@2.7.0)(postcss@8.5.35)(yaml@2.9.1))(postcss@8.5.35)(sass@1.109.0)(svelte@5.62.0)(typescript@5.9.3)
+        specifier: ^5.1.4
+        version: 5.1.4(@babel/core@7.29.21(supports-color@8.1.1))(postcss-load-config@4.0.2(postcss@8.5.35)(ts-node@10.9.2(@types/node@24.19.5)(typescript@5.9.3)))(postcss@8.5.35)(sass@1.109.0)(svelte@5.62.0)(typescript@5.9.3)
       ts-jest:
         specifier: ^29.1.1
         version: 29.4.15(@babel/core@7.29.21(supports-color@8.1.1))(@jest/transform@29.7.0(supports-color@8.1.1))(@jest/types@30.5.1)(babel-jest@29.7.0(@babel/core@7.29.21(supports-color@8.1.1))(supports-color@8.1.1))(esbuild@0.28.2)(jest-util@30.5.1)(jest@29.7.0(@types/node@24.19.5)(supports-color@8.1.1)(ts-node@10.9.2(@types/node@24.19.5)(typescript@5.9.3)))(typescript@5.9.3)
@@ -18728,8 +18761,8 @@ importers:
         specifier: ^3.2.0
         version: 3.2.4(svelte@5.62.0)
       svelte-preprocess:
-        specifier: ^6.0.6
-        version: 6.0.6(@babel/core@7.29.21(supports-color@8.1.1))(postcss-load-config@6.0.1(jiti@2.7.0)(postcss@8.5.35)(yaml@2.9.1))(postcss@8.5.35)(sass@1.109.0)(svelte@5.62.0)(typescript@5.9.3)
+        specifier: ^5.1.4
+        version: 5.1.4(@babel/core@7.29.21(supports-color@8.1.1))(postcss-load-config@4.0.2(postcss@8.5.35)(ts-node@10.9.2(@types/node@24.19.5)(typescript@5.9.3)))(postcss@8.5.35)(sass@1.109.0)(svelte@5.62.0)(typescript@5.9.3)
       ts-jest:
         specifier: ^29.1.1
         version: 29.4.15(@babel/core@7.29.21(supports-color@8.1.1))(@jest/transform@29.7.0(supports-color@8.1.1))(@jest/types@30.5.1)(babel-jest@29.7.0(@babel/core@7.29.21(supports-color@8.1.1))(supports-color@8.1.1))(esbuild@0.28.2)(jest-util@30.5.1)(jest@29.7.0(@types/node@24.19.5)(supports-color@8.1.1)(ts-node@10.9.2(@types/node@24.19.5)(typescript@5.9.3)))(typescript@5.9.3)
@@ -19007,8 +19040,8 @@ importers:
         specifier: ^3.2.0
         version: 3.2.4(svelte@5.62.0)
       svelte-preprocess:
-        specifier: ^6.0.6
-        version: 6.0.6(@babel/core@7.29.21(supports-color@8.1.1))(postcss-load-config@6.0.1(jiti@2.7.0)(postcss@8.5.35)(yaml@2.9.1))(postcss@8.5.35)(sass@1.109.0)(svelte@5.62.0)(typescript@5.9.3)
+        specifier: ^5.1.4
+        version: 5.1.4(@babel/core@7.29.21(supports-color@8.1.1))(postcss-load-config@4.0.2(postcss@8.5.35)(ts-node@10.9.2(@types/node@22.20.8)(typescript@5.9.3)))(postcss@8.5.35)(sass@1.109.0)(svelte@5.62.0)(typescript@5.9.3)
       tailwindcss:
         specifier: ^3.3.5
         version: 3.4.19(yaml@2.9.1)
@@ -19277,8 +19310,8 @@ importers:
         specifier: ^3.2.0
         version: 3.2.4(svelte@5.62.0)
       svelte-preprocess:
-        specifier: ^6.0.6
-        version: 6.0.6(@babel/core@7.29.21(supports-color@8.1.1))(postcss-load-config@6.0.1(jiti@2.7.0)(postcss@8.5.35)(yaml@2.9.1))(postcss@8.5.35)(sass@1.109.0)(svelte@5.62.0)(typescript@5.9.3)
+        specifier: ^5.1.4
+        version: 5.1.4(@babel/core@7.29.21(supports-color@8.1.1))(postcss-load-config@4.0.2(postcss@8.5.35)(ts-node@10.9.2(@types/node@24.19.5)(typescript@5.9.3)))(postcss@8.5.35)(sass@1.109.0)(svelte@5.62.0)(typescript@5.9.3)
       ts-jest:
         specifier: ^29.1.1
         version: 29.4.15(@babel/core@7.29.21(supports-color@8.1.1))(@jest/transform@29.7.0(supports-color@8.1.1))(@jest/types@30.5.1)(babel-jest@29.7.0(@babel/core@7.29.21(supports-color@8.1.1))(supports-color@8.1.1))(esbuild@0.28.2)(jest-util@30.5.1)(jest@29.7.0(@types/node@24.19.5)(supports-color@8.1.1)(ts-node@10.9.2(@types/node@24.19.5)(typescript@5.9.3)))(typescript@5.9.3)
@@ -19607,8 +19640,8 @@ importers:
         specifier: ^3.2.0
         version: 3.2.4(svelte@5.62.0)
       svelte-preprocess:
-        specifier: ^6.0.6
-        version: 6.0.6(@babel/core@7.29.21(supports-color@8.1.1))(postcss-load-config@6.0.1(jiti@2.7.0)(postcss@8.5.35)(yaml@2.9.1))(postcss@8.5.35)(sass@1.109.0)(svelte@5.62.0)(typescript@5.9.3)
+        specifier: ^5.1.4
+        version: 5.1.4(@babel/core@7.29.21(supports-color@8.1.1))(postcss-load-config@4.0.2(postcss@8.5.35)(ts-node@10.9.2(@types/node@24.19.5)(typescript@5.9.3)))(postcss@8.5.35)(sass@1.109.0)(svelte@5.62.0)(typescript@5.9.3)
       ts-jest:
         specifier: ^29.1.1
         version: 29.4.15(@babel/core@7.29.21(supports-color@8.1.1))(@jest/transform@29.7.0(supports-color@8.1.1))(@jest/types@30.5.1)(babel-jest@29.7.0(@babel/core@7.29.21(supports-color@8.1.1))(supports-color@8.1.1))(esbuild@0.28.2)(jest-util@30.5.1)(jest@29.7.0(@types/node@24.19.5)(supports-color@8.1.1)(ts-node@10.9.2(@types/node@24.19.5)(typescript@5.9.3)))(typescript@5.9.3)
@@ -19765,8 +19798,8 @@ importers:
         specifier: ^3.2.0
         version: 3.2.4(svelte@5.62.0)
       svelte-preprocess:
-        specifier: ^6.0.6
-        version: 6.0.6(@babel/core@7.29.21(supports-color@8.1.1))(postcss-load-config@6.0.1(jiti@2.7.0)(postcss@8.5.35)(yaml@2.9.1))(postcss@8.5.35)(sass@1.109.0)(svelte@5.62.0)(typescript@5.9.3)
+        specifier: ^5.1.4
+        version: 5.1.4(@babel/core@7.29.21(supports-color@8.1.1))(postcss-load-config@4.0.2(postcss@8.5.35)(ts-node@10.9.2(@types/node@24.19.5)(typescript@5.9.3)))(postcss@8.5.35)(sass@1.109.0)(svelte@5.62.0)(typescript@5.9.3)
       ts-jest:
         specifier: ^29.1.1
         version: 29.4.15(@babel/core@7.29.21(supports-color@8.1.1))(@jest/transform@29.7.0(supports-color@8.1.1))(@jest/types@30.5.1)(babel-jest@29.7.0(@babel/core@7.29.21(supports-color@8.1.1))(supports-color@8.1.1))(esbuild@0.28.2)(jest-util@30.5.1)(jest@29.7.0(@types/node@24.19.5)(supports-color@8.1.1)(ts-node@10.9.2(@types/node@24.19.5)(typescript@5.9.3)))(typescript@5.9.3)
@@ -19801,9 +19834,36 @@ importers:
       '@types/node':
         specifier: ^22.18.1
         version: 22.20.8
+      '@typescript-eslint/eslint-plugin':
+        specifier: ^6.21.0
+        version: 6.21.0(@typescript-eslint/parser@6.21.0(eslint@8.57.1(supports-color@8.1.1))(supports-color@8.1.1)(typescript@5.9.3))(eslint@8.57.1(supports-color@8.1.1))(supports-color@8.1.1)(typescript@5.9.3)
+      '@typescript-eslint/parser':
+        specifier: ^6.21.0
+        version: 6.21.0(eslint@8.57.1(supports-color@8.1.1))(supports-color@8.1.1)(typescript@5.9.3)
+      eslint:
+        specifier: ^8.54.0
+        version: 8.57.1(supports-color@8.1.1)
+      eslint-config-standard-with-typescript:
+        specifier: ^40.0.0
+        version: 40.0.0(@typescript-eslint/eslint-plugin@6.21.0(@typescript-eslint/parser@6.21.0(eslint@8.57.1(supports-color@8.1.1))(supports-color@8.1.1)(typescript@5.9.3))(eslint@8.57.1(supports-color@8.1.1))(supports-color@8.1.1)(typescript@5.9.3))(eslint-plugin-import@2.32.0(eslint@8.57.1(supports-color@8.1.1)))(eslint-plugin-n@15.7.0(eslint@8.57.1(supports-color@8.1.1)))(eslint-plugin-promise@6.6.0(eslint@8.57.1(supports-color@8.1.1)))(eslint@8.57.1(supports-color@8.1.1))(supports-color@8.1.1)(typescript@5.9.3)
+      eslint-plugin-import:
+        specifier: ^2.26.0
+        version: 2.32.0(eslint@8.57.1(supports-color@8.1.1))
+      eslint-plugin-n:
+        specifier: ^15.4.0
+        version: 15.7.0(eslint@8.57.1(supports-color@8.1.1))
+      eslint-plugin-promise:
+        specifier: ^6.1.1
+        version: 6.6.0(eslint@8.57.1(supports-color@8.1.1))
       jest:
         specifier: ^29.7.0
         version: 29.7.0(@types/node@22.20.8)(supports-color@8.1.1)
+      prettier:
+        specifier: ^3.6.2
+        version: 3.10.3
+      prettier-plugin-svelte:
+        specifier: ^3.4.0
+        version: 3.5.2(prettier@3.10.3)(svelte@5.62.0)
       ts-jest:
         specifier: ^29.1.1
         version: 29.4.15(@babel/core@7.29.21(supports-color@8.1.1))(@jest/transform@29.7.0(supports-color@8.1.1))(@jest/types@30.5.1)(babel-jest@29.7.0(@babel/core@7.29.21(supports-color@8.1.1))(supports-color@8.1.1))(esbuild@0.28.2)(jest-util@30.5.1)(jest@29.7.0(@types/node@22.20.8)(supports-color@8.1.1))(typescript@5.9.3)
@@ -19822,6 +19882,33 @@ importers:
       '@types/node':
         specifier: ^22.18.1
         version: 22.20.8
+      '@typescript-eslint/eslint-plugin':
+        specifier: ^6.21.0
+        version: 6.21.0(@typescript-eslint/parser@6.21.0(eslint@8.57.1(supports-color@8.1.1))(supports-color@8.1.1)(typescript@5.9.3))(eslint@8.57.1(supports-color@8.1.1))(supports-color@8.1.1)(typescript@5.9.3)
+      '@typescript-eslint/parser':
+        specifier: ^6.21.0
+        version: 6.21.0(eslint@8.57.1(supports-color@8.1.1))(supports-color@8.1.1)(typescript@5.9.3)
+      eslint:
+        specifier: ^8.54.0
+        version: 8.57.1(supports-color@8.1.1)
+      eslint-config-standard-with-typescript:
+        specifier: ^40.0.0
+        version: 40.0.0(@typescript-eslint/eslint-plugin@6.21.0(@typescript-eslint/parser@6.21.0(eslint@8.57.1(supports-color@8.1.1))(supports-color@8.1.1)(typescript@5.9.3))(eslint@8.57.1(supports-color@8.1.1))(supports-color@8.1.1)(typescript@5.9.3))(eslint-plugin-import@2.32.0(eslint@8.57.1(supports-color@8.1.1)))(eslint-plugin-n@15.7.0(eslint@8.57.1(supports-color@8.1.1)))(eslint-plugin-promise@6.6.0(eslint@8.57.1(supports-color@8.1.1)))(eslint@8.57.1(supports-color@8.1.1))(supports-color@8.1.1)(typescript@5.9.3)
+      eslint-plugin-import:
+        specifier: ^2.26.0
+        version: 2.32.0(eslint@8.57.1(supports-color@8.1.1))
+      eslint-plugin-n:
+        specifier: ^15.4.0
+        version: 15.7.0(eslint@8.57.1(supports-color@8.1.1))
+      eslint-plugin-promise:
+        specifier: ^6.1.1
+        version: 6.6.0(eslint@8.57.1(supports-color@8.1.1))
+      prettier:
+        specifier: ^3.6.2
+        version: 3.10.3
+      prettier-plugin-svelte:
+        specifier: ^3.4.0
+        version: 3.5.2(prettier@3.10.3)(svelte@5.62.0)
       typescript:
         specifier: ^5.9.3
         version: 5.9.3
@@ -19844,10 +19931,10 @@ importers:
         specifier: workspace:^0.7.0
         version: link:../departments
       '@hcengineering/document':
-        specifier: workspace:*
+        specifier: workspace:^0.7.0
         version: link:../document
       '@hcengineering/drive':
-        specifier: workspace:*
+        specifier: workspace:^0.7.0
         version: link:../drive
       '@hcengineering/hr':
         specifier: workspace:^0.7.0
@@ -19862,7 +19949,7 @@ importers:
         specifier: workspace:^0.7.0
         version: link:../process
       '@hcengineering/rank':
-        specifier: workspace:*
+        specifier: workspace:^0.7.18
         version: link:../../foundations/core/packages/rank
       '@hcengineering/task':
         specifier: workspace:^0.7.0
@@ -19883,7 +19970,7 @@ importers:
         specifier: 1.4.0
         version: 1.4.0
       qrcode:
-        specifier: 1.5.4
+        specifier: ^1.5.4
         version: 1.5.4
       svelte:
         specifier: ^5.55.7
@@ -19899,20 +19986,53 @@ importers:
         specifier: ^22.18.1
         version: 22.20.8
       '@types/qrcode':
-        specifier: 1.5.5
+        specifier: ^1.5.5
         version: 1.5.5
+      '@typescript-eslint/eslint-plugin':
+        specifier: ^6.21.0
+        version: 6.21.0(@typescript-eslint/parser@6.21.0(eslint@8.57.1(supports-color@8.1.1))(supports-color@8.1.1)(typescript@5.9.3))(eslint@8.57.1(supports-color@8.1.1))(supports-color@8.1.1)(typescript@5.9.3)
+      '@typescript-eslint/parser':
+        specifier: ^6.21.0
+        version: 6.21.0(eslint@8.57.1(supports-color@8.1.1))(supports-color@8.1.1)(typescript@5.9.3)
+      eslint:
+        specifier: ^8.54.0
+        version: 8.57.1(supports-color@8.1.1)
+      eslint-config-standard-with-typescript:
+        specifier: ^40.0.0
+        version: 40.0.0(@typescript-eslint/eslint-plugin@6.21.0(@typescript-eslint/parser@6.21.0(eslint@8.57.1(supports-color@8.1.1))(supports-color@8.1.1)(typescript@5.9.3))(eslint@8.57.1(supports-color@8.1.1))(supports-color@8.1.1)(typescript@5.9.3))(eslint-plugin-import@2.32.0(eslint@8.57.1(supports-color@8.1.1)))(eslint-plugin-n@15.7.0(eslint@8.57.1(supports-color@8.1.1)))(eslint-plugin-promise@6.6.0(eslint@8.57.1(supports-color@8.1.1)))(eslint@8.57.1(supports-color@8.1.1))(supports-color@8.1.1)(typescript@5.9.3)
+      eslint-plugin-import:
+        specifier: ^2.26.0
+        version: 2.32.0(eslint@8.57.1(supports-color@8.1.1))
+      eslint-plugin-n:
+        specifier: ^15.4.0
+        version: 15.7.0(eslint@8.57.1(supports-color@8.1.1))
+      eslint-plugin-promise:
+        specifier: ^6.1.1
+        version: 6.6.0(eslint@8.57.1(supports-color@8.1.1))
+      eslint-plugin-svelte:
+        specifier: ^2.35.1
+        version: 2.46.1(eslint@8.57.1(supports-color@8.1.1))(svelte@5.62.0)(ts-node@10.9.2(@types/node@22.20.8)(typescript@5.9.3))
+      prettier:
+        specifier: ^3.6.2
+        version: 3.10.3
+      prettier-plugin-svelte:
+        specifier: ^3.4.0
+        version: 3.5.2(prettier@3.10.3)(svelte@5.62.0)
       sass:
         specifier: ^1.80.0
         version: 1.109.0
       svelte-check:
         specifier: ^4.8.1
         version: 4.8.1(picomatch@4.0.7)(svelte@5.62.0)(typescript@5.9.3)
+      svelte-eslint-parser:
+        specifier: ^0.33.1
+        version: 0.33.1(svelte@5.62.0)
       svelte-loader:
         specifier: ^3.2.0
         version: 3.2.4(svelte@5.62.0)
       svelte-preprocess:
-        specifier: ^6.0.6
-        version: 6.0.6(@babel/core@7.29.21(supports-color@8.1.1))(postcss-load-config@6.0.1(jiti@2.7.0)(postcss@8.5.35)(yaml@2.9.1))(postcss@8.5.35)(sass@1.109.0)(svelte@5.62.0)(typescript@5.9.3)
+        specifier: ^5.1.4
+        version: 5.1.4(@babel/core@7.29.21(supports-color@8.1.1))(postcss-load-config@4.0.2(postcss@8.5.35)(ts-node@10.9.2(@types/node@22.20.8)(typescript@5.9.3)))(postcss@8.5.35)(sass@1.109.0)(svelte@5.62.0)(typescript@5.9.3)
       typescript:
         specifier: ^5.9.3
         version: 5.9.3
@@ -20109,8 +20229,8 @@ importers:
         specifier: ^3.2.0
         version: 3.2.4(svelte@5.62.0)
       svelte-preprocess:
-        specifier: ^6.0.6
-        version: 6.0.6(@babel/core@7.29.21(supports-color@8.1.1))(postcss-load-config@6.0.1(jiti@2.7.0)(postcss@8.5.35)(yaml@2.9.1))(postcss@8.5.35)(sass@1.109.0)(svelte@5.62.0)(typescript@5.9.3)
+        specifier: ^5.1.4
+        version: 5.1.4(@babel/core@7.29.21(supports-color@8.1.1))(postcss-load-config@4.0.2(postcss@8.5.35)(ts-node@10.9.2(@types/node@22.20.8)(typescript@5.9.3)))(postcss@8.5.35)(sass@1.109.0)(svelte@5.62.0)(typescript@5.9.3)
       ts-jest:
         specifier: ^29.1.1
         version: 29.4.15(@babel/core@7.29.21(supports-color@8.1.1))(@jest/transform@29.7.0(supports-color@8.1.1))(@jest/types@30.5.1)(babel-jest@29.7.0(@babel/core@7.29.21(supports-color@8.1.1))(supports-color@8.1.1))(esbuild@0.28.2)(jest-util@30.5.1)(jest@29.7.0(@types/node@22.20.8)(supports-color@8.1.1)(ts-node@10.9.2(@types/node@22.20.8)(typescript@5.9.3)))(typescript@5.9.3)
@@ -20304,8 +20424,8 @@ importers:
         specifier: ^3.2.0
         version: 3.2.4(svelte@5.62.0)
       svelte-preprocess:
-        specifier: ^6.0.6
-        version: 6.0.6(@babel/core@7.29.21(supports-color@8.1.1))(postcss-load-config@6.0.1(jiti@2.7.0)(postcss@8.5.35)(yaml@2.9.1))(postcss@8.5.35)(sass@1.109.0)(svelte@5.62.0)(typescript@5.9.3)
+        specifier: ^5.1.4
+        version: 5.1.4(@babel/core@7.29.21(supports-color@8.1.1))(postcss-load-config@4.0.2(postcss@8.5.35)(ts-node@10.9.2(@types/node@24.19.5)(typescript@5.9.3)))(postcss@8.5.35)(sass@1.109.0)(svelte@5.62.0)(typescript@5.9.3)
       ts-jest:
         specifier: ^29.1.1
         version: 29.4.15(@babel/core@7.29.21(supports-color@8.1.1))(@jest/transform@29.7.0(supports-color@8.1.1))(@jest/types@30.5.1)(babel-jest@29.7.0(@babel/core@7.29.21(supports-color@8.1.1))(supports-color@8.1.1))(esbuild@0.28.2)(jest-util@30.5.1)(jest@29.7.0(@types/node@24.19.5)(supports-color@8.1.1)(ts-node@10.9.2(@types/node@24.19.5)(typescript@5.9.3)))(typescript@5.9.3)
@@ -20468,8 +20588,8 @@ importers:
         specifier: ^3.2.0
         version: 3.2.4(svelte@5.62.0)
       svelte-preprocess:
-        specifier: ^6.0.6
-        version: 6.0.6(@babel/core@7.29.21(supports-color@8.1.1))(postcss-load-config@6.0.1(jiti@2.7.0)(postcss@8.5.35)(yaml@2.9.1))(postcss@8.5.35)(sass@1.109.0)(svelte@5.62.0)(typescript@5.9.3)
+        specifier: ^5.1.4
+        version: 5.1.4(@babel/core@7.29.21(supports-color@8.1.1))(postcss-load-config@4.0.2(postcss@8.5.35)(ts-node@10.9.2(@types/node@24.19.5)(typescript@5.9.3)))(postcss@8.5.35)(sass@1.109.0)(svelte@5.62.0)(typescript@5.9.3)
       ts-jest:
         specifier: ^29.1.1
         version: 29.4.15(@babel/core@7.29.21(supports-color@8.1.1))(@jest/transform@29.7.0(supports-color@8.1.1))(@jest/types@30.5.1)(babel-jest@29.7.0(@babel/core@7.29.21(supports-color@8.1.1))(supports-color@8.1.1))(esbuild@0.28.2)(jest-util@30.5.1)(jest@29.7.0(@types/node@24.19.5)(supports-color@8.1.1)(ts-node@10.9.2(@types/node@24.19.5)(typescript@5.9.3)))(typescript@5.9.3)
@@ -20669,8 +20789,8 @@ importers:
         specifier: ^3.2.0
         version: 3.2.4(svelte@5.62.0)
       svelte-preprocess:
-        specifier: ^6.0.6
-        version: 6.0.6(@babel/core@7.29.21(supports-color@8.1.1))(postcss-load-config@6.0.1(jiti@2.7.0)(postcss@8.5.35)(yaml@2.9.1))(postcss@8.5.35)(sass@1.109.0)(svelte@5.62.0)(typescript@5.9.3)
+        specifier: ^5.1.4
+        version: 5.1.4(@babel/core@7.29.21(supports-color@8.1.1))(postcss-load-config@4.0.2(postcss@8.5.35)(ts-node@10.9.2(@types/node@24.19.5)(typescript@5.9.3)))(postcss@8.5.35)(sass@1.109.0)(svelte@5.62.0)(typescript@5.9.3)
       ts-jest:
         specifier: ^29.1.1
         version: 29.4.15(@babel/core@7.29.21(supports-color@8.1.1))(@jest/transform@29.7.0(supports-color@8.1.1))(@jest/types@30.5.1)(babel-jest@29.7.0(@babel/core@7.29.21(supports-color@8.1.1))(supports-color@8.1.1))(esbuild@0.28.2)(jest-util@30.5.1)(jest@29.7.0(@types/node@24.19.5)(supports-color@8.1.1)(ts-node@10.9.2(@types/node@24.19.5)(typescript@5.9.3)))(typescript@5.9.3)
@@ -20939,8 +21059,8 @@ importers:
         specifier: ^3.2.0
         version: 3.2.4(svelte@5.62.0)
       svelte-preprocess:
-        specifier: ^6.0.6
-        version: 6.0.6(@babel/core@7.29.21(supports-color@8.1.1))(postcss-load-config@6.0.1(jiti@2.7.0)(postcss@8.5.35)(yaml@2.9.1))(postcss@8.5.35)(sass@1.109.0)(svelte@5.62.0)(typescript@5.9.3)
+        specifier: ^5.1.4
+        version: 5.1.4(@babel/core@7.29.21(supports-color@8.1.1))(postcss-load-config@4.0.2(postcss@8.5.35)(ts-node@10.9.2(@types/node@24.19.5)(typescript@5.9.3)))(postcss@8.5.35)(sass@1.109.0)(svelte@5.62.0)(typescript@5.9.3)
       ts-jest:
         specifier: ^29.1.1
         version: 29.4.15(@babel/core@7.29.21(supports-color@8.1.1))(@jest/transform@29.7.0(supports-color@8.1.1))(@jest/types@30.5.1)(babel-jest@29.7.0(@babel/core@7.29.21(supports-color@8.1.1))(supports-color@8.1.1))(esbuild@0.28.2)(jest-util@30.5.1)(jest@29.7.0(@types/node@24.19.5)(supports-color@8.1.1)(ts-node@10.9.2(@types/node@24.19.5)(typescript@5.9.3)))(typescript@5.9.3)
@@ -21149,8 +21269,8 @@ importers:
         specifier: ^3.2.0
         version: 3.2.4(svelte@5.62.0)
       svelte-preprocess:
-        specifier: ^6.0.6
-        version: 6.0.6(@babel/core@7.29.21(supports-color@8.1.1))(postcss-load-config@6.0.1(jiti@2.7.0)(postcss@8.5.35)(yaml@2.9.1))(postcss@8.5.35)(sass@1.109.0)(svelte@5.62.0)(typescript@5.9.3)
+        specifier: ^5.1.4
+        version: 5.1.4(@babel/core@7.29.21(supports-color@8.1.1))(postcss-load-config@4.0.2(postcss@8.5.35)(ts-node@10.9.2(@types/node@24.19.5)(typescript@5.9.3)))(postcss@8.5.35)(sass@1.109.0)(svelte@5.62.0)(typescript@5.9.3)
       ts-jest:
         specifier: ^29.1.1
         version: 29.4.15(@babel/core@7.29.21(supports-color@8.1.1))(@jest/transform@29.7.0(supports-color@8.1.1))(@jest/types@30.5.1)(babel-jest@29.7.0(@babel/core@7.29.21(supports-color@8.1.1))(supports-color@8.1.1))(esbuild@0.28.2)(jest-util@30.5.1)(jest@29.7.0(@types/node@24.19.5)(supports-color@8.1.1)(ts-node@10.9.2(@types/node@24.19.5)(typescript@5.9.3)))(typescript@5.9.3)
@@ -21356,8 +21476,8 @@ importers:
         specifier: ^3.2.0
         version: 3.2.4(svelte@5.62.0)
       svelte-preprocess:
-        specifier: ^6.0.6
-        version: 6.0.6(@babel/core@7.29.21(supports-color@8.1.1))(postcss-load-config@6.0.1(jiti@2.7.0)(postcss@8.5.35)(yaml@2.9.1))(postcss@8.5.35)(sass@1.109.0)(svelte@5.62.0)(typescript@5.9.3)
+        specifier: ^5.1.4
+        version: 5.1.4(@babel/core@7.29.21(supports-color@8.1.1))(postcss-load-config@4.0.2(postcss@8.5.35)(ts-node@10.9.2(@types/node@22.20.8)(typescript@5.9.3)))(postcss@8.5.35)(sass@1.109.0)(svelte@5.62.0)(typescript@5.9.3)
       ts-jest:
         specifier: ^29.1.1
         version: 29.4.15(@babel/core@7.29.21(supports-color@8.1.1))(@jest/transform@29.7.0(supports-color@8.1.1))(@jest/types@30.5.1)(babel-jest@29.7.0(@babel/core@7.29.21(supports-color@8.1.1))(supports-color@8.1.1))(esbuild@0.28.2)(jest-util@30.5.1)(jest@29.7.0(@types/node@22.20.8)(supports-color@8.1.1)(ts-node@10.9.2(@types/node@22.20.8)(typescript@5.9.3)))(typescript@5.9.3)
@@ -21569,8 +21689,8 @@ importers:
         specifier: ^3.2.0
         version: 3.2.4(svelte@5.62.0)
       svelte-preprocess:
-        specifier: ^6.0.6
-        version: 6.0.6(@babel/core@7.29.21(supports-color@8.1.1))(postcss-load-config@6.0.1(jiti@2.7.0)(postcss@8.5.35)(yaml@2.9.1))(postcss@8.5.35)(sass@1.109.0)(svelte@5.62.0)(typescript@5.9.3)
+        specifier: ^5.1.4
+        version: 5.1.4(@babel/core@7.29.21(supports-color@8.1.1))(postcss-load-config@4.0.2(postcss@8.5.35)(ts-node@10.9.2(@types/node@24.19.5)(typescript@5.9.3)))(postcss@8.5.35)(sass@1.109.0)(svelte@5.62.0)(typescript@5.9.3)
       ts-jest:
         specifier: ^29.1.1
         version: 29.4.15(@babel/core@7.29.21(supports-color@8.1.1))(@jest/transform@29.7.0(supports-color@8.1.1))(@jest/types@30.5.1)(babel-jest@29.7.0(@babel/core@7.29.21(supports-color@8.1.1))(supports-color@8.1.1))(esbuild@0.28.2)(jest-util@30.5.1)(jest@29.7.0(@types/node@24.19.5)(supports-color@8.1.1)(ts-node@10.9.2(@types/node@24.19.5)(typescript@5.9.3)))(typescript@5.9.3)
@@ -21770,8 +21890,8 @@ importers:
         specifier: ^3.2.0
         version: 3.2.4(svelte@5.62.0)
       svelte-preprocess:
-        specifier: ^6.0.6
-        version: 6.0.6(@babel/core@7.29.21(supports-color@8.1.1))(postcss-load-config@6.0.1(jiti@2.7.0)(postcss@8.5.35)(yaml@2.9.1))(postcss@8.5.35)(sass@1.109.0)(svelte@5.62.0)(typescript@5.9.3)
+        specifier: ^5.1.4
+        version: 5.1.4(@babel/core@7.29.21(supports-color@8.1.1))(postcss-load-config@4.0.2(postcss@8.5.35)(ts-node@10.9.2(@types/node@24.19.5)(typescript@5.9.3)))(postcss@8.5.35)(sass@1.109.0)(svelte@5.62.0)(typescript@5.9.3)
       ts-jest:
         specifier: ^29.1.1
         version: 29.4.15(@babel/core@7.29.21(supports-color@8.1.1))(@jest/transform@29.7.0(supports-color@8.1.1))(@jest/types@30.5.1)(babel-jest@29.7.0(@babel/core@7.29.21(supports-color@8.1.1))(supports-color@8.1.1))(esbuild@0.28.2)(jest-util@30.5.1)(jest@29.7.0(@types/node@24.19.5)(supports-color@8.1.1)(ts-node@10.9.2(@types/node@24.19.5)(typescript@5.9.3)))(typescript@5.9.3)
@@ -22025,8 +22145,8 @@ importers:
         specifier: ^3.2.0
         version: 3.2.4(svelte@5.62.0)
       svelte-preprocess:
-        specifier: ^6.0.6
-        version: 6.0.6(@babel/core@7.29.21(supports-color@8.1.1))(postcss-load-config@6.0.1(jiti@2.7.0)(postcss@8.5.35)(yaml@2.9.1))(postcss@8.5.35)(sass@1.109.0)(svelte@5.62.0)(typescript@5.9.3)
+        specifier: ^5.1.4
+        version: 5.1.4(@babel/core@7.29.21(supports-color@8.1.1))(postcss-load-config@4.0.2(postcss@8.5.35)(ts-node@10.9.2(@types/node@24.19.5)(typescript@5.9.3)))(postcss@8.5.35)(sass@1.109.0)(svelte@5.62.0)(typescript@5.9.3)
       ts-jest:
         specifier: ^29.1.1
         version: 29.4.15(@babel/core@7.29.21(supports-color@8.1.1))(@jest/transform@29.7.0(supports-color@8.1.1))(@jest/types@30.5.1)(babel-jest@29.7.0(@babel/core@7.29.21(supports-color@8.1.1))(supports-color@8.1.1))(esbuild@0.28.2)(jest-util@30.5.1)(jest@29.7.0(@types/node@24.19.5)(supports-color@8.1.1)(ts-node@10.9.2(@types/node@24.19.5)(typescript@5.9.3)))(typescript@5.9.3)
@@ -22241,8 +22361,8 @@ importers:
         specifier: ^3.2.0
         version: 3.2.4(svelte@5.62.0)
       svelte-preprocess:
-        specifier: ^6.0.6
-        version: 6.0.6(@babel/core@7.29.21(supports-color@8.1.1))(postcss-load-config@6.0.1(jiti@2.7.0)(postcss@8.5.35)(yaml@2.9.1))(postcss@8.5.35)(sass@1.109.0)(svelte@5.62.0)(typescript@5.9.3)
+        specifier: ^5.1.4
+        version: 5.1.4(@babel/core@7.29.21(supports-color@8.1.1))(postcss-load-config@4.0.2(postcss@8.5.35)(ts-node@10.9.2(@types/node@24.19.5)(typescript@5.9.3)))(postcss@8.5.35)(sass@1.109.0)(svelte@5.62.0)(typescript@5.9.3)
       ts-jest:
         specifier: ^29.1.1
         version: 29.4.15(@babel/core@7.29.21(supports-color@8.1.1))(@jest/transform@29.7.0(supports-color@8.1.1))(@jest/types@30.5.1)(babel-jest@29.7.0(@babel/core@7.29.21(supports-color@8.1.1))(supports-color@8.1.1))(esbuild@0.28.2)(jest-util@30.5.1)(jest@29.7.0(@types/node@24.19.5)(supports-color@8.1.1)(ts-node@10.9.2(@types/node@24.19.5)(typescript@5.9.3)))(typescript@5.9.3)
@@ -22478,8 +22598,8 @@ importers:
         specifier: ^3.2.0
         version: 3.2.4(svelte@5.62.0)
       svelte-preprocess:
-        specifier: ^6.0.6
-        version: 6.0.6(@babel/core@7.29.21(supports-color@8.1.1))(postcss-load-config@6.0.1(jiti@2.7.0)(postcss@8.5.35)(yaml@2.9.1))(postcss@8.5.35)(sass@1.109.0)(svelte@5.62.0)(typescript@5.9.3)
+        specifier: ^5.1.4
+        version: 5.1.4(@babel/core@7.29.21(supports-color@8.1.1))(postcss-load-config@4.0.2(postcss@8.5.35)(ts-node@10.9.2(@types/node@24.19.5)(typescript@5.9.3)))(postcss@8.5.35)(sass@1.109.0)(svelte@5.62.0)(typescript@5.9.3)
       ts-jest:
         specifier: ^29.1.1
         version: 29.4.15(@babel/core@7.29.21(supports-color@8.1.1))(@jest/transform@29.7.0(supports-color@8.1.1))(@jest/types@30.5.1)(babel-jest@29.7.0(@babel/core@7.29.21(supports-color@8.1.1))(supports-color@8.1.1))(esbuild@0.28.2)(jest-util@30.5.1)(jest@29.7.0(@types/node@24.19.5)(supports-color@8.1.1)(ts-node@10.9.2(@types/node@24.19.5)(typescript@5.9.3)))(typescript@5.9.3)
@@ -22700,8 +22820,8 @@ importers:
         specifier: ^3.2.0
         version: 3.2.4(svelte@5.62.0)
       svelte-preprocess:
-        specifier: ^6.0.6
-        version: 6.0.6(@babel/core@7.29.21(supports-color@8.1.1))(postcss-load-config@6.0.1(jiti@2.7.0)(postcss@8.5.35)(yaml@2.9.1))(postcss@8.5.35)(sass@1.109.0)(svelte@5.62.0)(typescript@5.9.3)
+        specifier: ^5.1.4
+        version: 5.1.4(@babel/core@7.29.21(supports-color@8.1.1))(postcss-load-config@4.0.2(postcss@8.5.35)(ts-node@10.9.2(@types/node@24.19.5)(typescript@5.9.3)))(postcss@8.5.35)(sass@1.109.0)(svelte@5.62.0)(typescript@5.9.3)
       ts-jest:
         specifier: ^29.1.1
         version: 29.4.15(@babel/core@7.29.21(supports-color@8.1.1))(@jest/transform@29.7.0(supports-color@8.1.1))(@jest/types@30.5.1)(babel-jest@29.7.0(@babel/core@7.29.21(supports-color@8.1.1))(supports-color@8.1.1))(esbuild@0.28.2)(jest-util@30.5.1)(jest@29.7.0(@types/node@24.19.5)(supports-color@8.1.1)(ts-node@10.9.2(@types/node@24.19.5)(typescript@5.9.3)))(typescript@5.9.3)
@@ -22825,8 +22945,8 @@ importers:
         specifier: ^3.2.0
         version: 3.2.4(svelte@5.62.0)
       svelte-preprocess:
-        specifier: ^6.0.6
-        version: 6.0.6(@babel/core@7.29.21(supports-color@8.1.1))(postcss-load-config@6.0.1(jiti@2.7.0)(postcss@8.5.35)(yaml@2.9.1))(postcss@8.5.35)(sass@1.109.0)(svelte@5.62.0)(typescript@5.9.3)
+        specifier: ^5.1.4
+        version: 5.1.4(@babel/core@7.29.21(supports-color@8.1.1))(postcss-load-config@4.0.2(postcss@8.5.35)(ts-node@10.9.2(@types/node@24.19.5)(typescript@5.9.3)))(postcss@8.5.35)(sass@1.109.0)(svelte@5.62.0)(typescript@5.9.3)
       ts-jest:
         specifier: ^29.1.1
         version: 29.4.15(@babel/core@7.29.21(supports-color@8.1.1))(@jest/transform@29.7.0(supports-color@8.1.1))(@jest/types@30.5.1)(babel-jest@29.7.0(@babel/core@7.29.21(supports-color@8.1.1))(supports-color@8.1.1))(esbuild@0.28.2)(jest-util@30.5.1)(jest@29.7.0(@types/node@24.19.5)(supports-color@8.1.1)(ts-node@10.9.2(@types/node@24.19.5)(typescript@5.9.3)))(typescript@5.9.3)
@@ -23068,8 +23188,8 @@ importers:
         specifier: ^3.2.0
         version: 3.2.4(svelte@5.62.0)
       svelte-preprocess:
-        specifier: ^6.0.6
-        version: 6.0.6(@babel/core@7.29.21(supports-color@8.1.1))(postcss-load-config@6.0.1(jiti@2.7.0)(postcss@8.5.35)(yaml@2.9.1))(postcss@8.5.35)(sass@1.109.0)(svelte@5.62.0)(typescript@5.9.3)
+        specifier: ^5.1.4
+        version: 5.1.4(@babel/core@7.29.21(supports-color@8.1.1))(postcss-load-config@4.0.2(postcss@8.5.35)(ts-node@10.9.2(@types/node@24.19.5)(typescript@5.9.3)))(postcss@8.5.35)(sass@1.109.0)(svelte@5.62.0)(typescript@5.9.3)
       ts-jest:
         specifier: ^29.1.1
         version: 29.4.15(@babel/core@7.29.21(supports-color@8.1.1))(@jest/transform@29.7.0(supports-color@8.1.1))(@jest/types@30.5.1)(babel-jest@29.7.0(@babel/core@7.29.21(supports-color@8.1.1))(supports-color@8.1.1))(esbuild@0.28.2)(jest-util@30.5.1)(jest@29.7.0(@types/node@24.19.5)(supports-color@8.1.1)(ts-node@10.9.2(@types/node@24.19.5)(typescript@5.9.3)))(typescript@5.9.3)
@@ -23266,8 +23386,8 @@ importers:
         specifier: ^3.2.0
         version: 3.2.4(svelte@5.62.0)
       svelte-preprocess:
-        specifier: ^6.0.6
-        version: 6.0.6(@babel/core@7.29.21(supports-color@8.1.1))(postcss-load-config@6.0.1(jiti@2.7.0)(postcss@8.5.35)(yaml@2.9.1))(postcss@8.5.35)(sass@1.109.0)(svelte@5.62.0)(typescript@5.9.3)
+        specifier: ^5.1.4
+        version: 5.1.4(@babel/core@7.29.21(supports-color@8.1.1))(postcss-load-config@4.0.2(postcss@8.5.35)(ts-node@10.9.2(@types/node@24.19.5)(typescript@5.9.3)))(postcss@8.5.35)(sass@1.109.0)(svelte@5.62.0)(typescript@5.9.3)
       ts-jest:
         specifier: ^29.1.1
         version: 29.4.15(@babel/core@7.29.21(supports-color@8.1.1))(@jest/transform@29.7.0(supports-color@8.1.1))(@jest/types@30.5.1)(babel-jest@29.7.0(@babel/core@7.29.21(supports-color@8.1.1))(supports-color@8.1.1))(esbuild@0.28.2)(jest-util@30.5.1)(jest@29.7.0(@types/node@24.19.5)(supports-color@8.1.1)(ts-node@10.9.2(@types/node@24.19.5)(typescript@5.9.3)))(typescript@5.9.3)
@@ -23515,8 +23635,8 @@ importers:
         specifier: ^3.2.0
         version: 3.2.4(svelte@5.62.0)
       svelte-preprocess:
-        specifier: ^6.0.6
-        version: 6.0.6(@babel/core@7.29.21(supports-color@8.1.1))(postcss-load-config@6.0.1(jiti@2.7.0)(postcss@8.5.35)(yaml@2.9.1))(postcss@8.5.35)(sass@1.109.0)(svelte@5.62.0)(typescript@5.9.3)
+        specifier: ^5.1.4
+        version: 5.1.4(@babel/core@7.29.21(supports-color@8.1.1))(postcss-load-config@4.0.2(postcss@8.5.35)(ts-node@10.9.2(@types/node@24.19.5)(typescript@5.9.3)))(postcss@8.5.35)(sass@1.109.0)(svelte@5.62.0)(typescript@5.9.3)
       ts-jest:
         specifier: ^29.1.1
         version: 29.4.15(@babel/core@7.29.21(supports-color@8.1.1))(@jest/transform@29.7.0(supports-color@8.1.1))(@jest/types@30.5.1)(babel-jest@29.7.0(@babel/core@7.29.21(supports-color@8.1.1))(supports-color@8.1.1))(esbuild@0.28.2)(jest-util@30.5.1)(jest@29.7.0(@types/node@24.19.5)(supports-color@8.1.1)(ts-node@10.9.2(@types/node@24.19.5)(typescript@5.9.3)))(typescript@5.9.3)
@@ -23728,8 +23848,8 @@ importers:
         specifier: ^3.2.0
         version: 3.2.4(svelte@5.62.0)
       svelte-preprocess:
-        specifier: ^6.0.6
-        version: 6.0.6(@babel/core@7.29.21(supports-color@8.1.1))(postcss-load-config@6.0.1(jiti@2.7.0)(postcss@8.5.35)(yaml@2.9.1))(postcss@8.5.35)(sass@1.109.0)(svelte@5.62.0)(typescript@5.9.3)
+        specifier: ^5.1.4
+        version: 5.1.4(@babel/core@7.29.21(supports-color@8.1.1))(postcss-load-config@4.0.2(postcss@8.5.35)(ts-node@10.9.2(@types/node@24.19.5)(typescript@5.9.3)))(postcss@8.5.35)(sass@1.109.0)(svelte@5.62.0)(typescript@5.9.3)
       ts-jest:
         specifier: ^29.1.1
         version: 29.4.15(@babel/core@7.29.21(supports-color@8.1.1))(@jest/transform@29.7.0(supports-color@8.1.1))(@jest/types@30.5.1)(babel-jest@29.7.0(@babel/core@7.29.21(supports-color@8.1.1))(supports-color@8.1.1))(esbuild@0.28.2)(jest-util@30.5.1)(jest@29.7.0(@types/node@24.19.5)(supports-color@8.1.1)(ts-node@10.9.2(@types/node@24.19.5)(typescript@5.9.3)))(typescript@5.9.3)
@@ -24037,8 +24157,8 @@ importers:
         specifier: ^3.2.0
         version: 3.2.4(svelte@5.62.0)
       svelte-preprocess:
-        specifier: ^6.0.6
-        version: 6.0.6(@babel/core@7.29.21(supports-color@8.1.1))(postcss-load-config@6.0.1(jiti@2.7.0)(postcss@8.5.35)(yaml@2.9.1))(postcss@8.5.35)(sass@1.109.0)(svelte@5.62.0)(typescript@5.9.3)
+        specifier: ^5.1.4
+        version: 5.1.4(@babel/core@7.29.21(supports-color@8.1.1))(postcss-load-config@4.0.2(postcss@8.5.35)(ts-node@10.9.2(@types/node@24.19.5)(typescript@5.9.3)))(postcss@8.5.35)(sass@1.109.0)(svelte@5.62.0)(typescript@5.9.3)
       ts-jest:
         specifier: ^29.1.1
         version: 29.4.15(@babel/core@7.29.21(supports-color@8.1.1))(@jest/transform@29.7.0(supports-color@8.1.1))(@jest/types@30.5.1)(babel-jest@29.7.0(@babel/core@7.29.21(supports-color@8.1.1))(supports-color@8.1.1))(esbuild@0.28.2)(jest-util@30.5.1)(jest@29.7.0(@types/node@24.19.5)(supports-color@8.1.1)(ts-node@10.9.2(@types/node@24.19.5)(typescript@5.9.3)))(typescript@5.9.3)
@@ -24357,8 +24477,8 @@ importers:
         specifier: ^3.2.0
         version: 3.2.4(svelte@5.62.0)
       svelte-preprocess:
-        specifier: ^6.0.6
-        version: 6.0.6(@babel/core@7.29.21(supports-color@8.1.1))(postcss-load-config@6.0.1(jiti@2.7.0)(postcss@8.5.35)(yaml@2.9.1))(postcss@8.5.35)(sass@1.109.0)(svelte@5.62.0)(typescript@5.9.3)
+        specifier: ^5.1.4
+        version: 5.1.4(@babel/core@7.29.21(supports-color@8.1.1))(postcss-load-config@4.0.2(postcss@8.5.35)(ts-node@10.9.2(@types/node@24.19.5)(typescript@5.9.3)))(postcss@8.5.35)(sass@1.109.0)(svelte@5.62.0)(typescript@5.9.3)
       ts-jest:
         specifier: ^29.1.1
         version: 29.4.15(@babel/core@7.29.21(supports-color@8.1.1))(@jest/transform@29.7.0(supports-color@8.1.1))(@jest/types@30.5.1)(babel-jest@29.7.0(@babel/core@7.29.21(supports-color@8.1.1))(supports-color@8.1.1))(esbuild@0.28.2)(jest-util@30.5.1)(jest@29.7.0(@types/node@24.19.5)(supports-color@8.1.1)(ts-node@10.9.2(@types/node@24.19.5)(typescript@5.9.3)))(typescript@5.9.3)
@@ -24570,8 +24690,8 @@ importers:
         specifier: ^3.2.0
         version: 3.2.4(svelte@5.62.0)
       svelte-preprocess:
-        specifier: ^6.0.6
-        version: 6.0.6(@babel/core@7.29.21(supports-color@8.1.1))(postcss-load-config@6.0.1(jiti@2.7.0)(postcss@8.5.35)(yaml@2.9.1))(postcss@8.5.35)(sass@1.109.0)(svelte@5.62.0)(typescript@5.9.3)
+        specifier: ^5.1.4
+        version: 5.1.4(@babel/core@7.29.21(supports-color@8.1.1))(postcss-load-config@4.0.2(postcss@8.5.35)(ts-node@10.9.2(@types/node@22.20.8)(typescript@5.9.3)))(postcss@8.5.35)(sass@1.109.0)(svelte@5.62.0)(typescript@5.9.3)
       ts-jest:
         specifier: ^29.1.1
         version: 29.4.15(@babel/core@7.29.21(supports-color@8.1.1))(@jest/transform@29.7.0(supports-color@8.1.1))(@jest/types@30.5.1)(babel-jest@29.7.0(@babel/core@7.29.21(supports-color@8.1.1))(supports-color@8.1.1))(esbuild@0.28.2)(jest-util@30.5.1)(jest@29.7.0(@types/node@22.20.8)(supports-color@8.1.1)(ts-node@10.9.2(@types/node@22.20.8)(typescript@5.9.3)))(typescript@5.9.3)
@@ -24819,8 +24939,8 @@ importers:
         specifier: ^3.2.0
         version: 3.2.4(svelte@5.62.0)
       svelte-preprocess:
-        specifier: ^6.0.6
-        version: 6.0.6(@babel/core@7.29.21(supports-color@8.1.1))(postcss-load-config@6.0.1(jiti@2.7.0)(postcss@8.5.35)(yaml@2.9.1))(postcss@8.5.35)(sass@1.109.0)(svelte@5.62.0)(typescript@5.9.3)
+        specifier: ^5.1.4
+        version: 5.1.4(@babel/core@7.29.21(supports-color@8.1.1))(postcss-load-config@4.0.2(postcss@8.5.35)(ts-node@10.9.2(@types/node@24.19.5)(typescript@5.9.3)))(postcss@8.5.35)(sass@1.109.0)(svelte@5.62.0)(typescript@5.9.3)
       ts-jest:
         specifier: ^29.1.1
         version: 29.4.15(@babel/core@7.29.21(supports-color@8.1.1))(@jest/transform@29.7.0(supports-color@8.1.1))(@jest/types@30.5.1)(babel-jest@29.7.0(@babel/core@7.29.21(supports-color@8.1.1))(supports-color@8.1.1))(esbuild@0.28.2)(jest-util@30.5.1)(jest@29.7.0(@types/node@24.19.5)(supports-color@8.1.1)(ts-node@10.9.2(@types/node@24.19.5)(typescript@5.9.3)))(typescript@5.9.3)
@@ -25029,8 +25149,8 @@ importers:
         specifier: ^3.2.0
         version: 3.2.4(svelte@5.62.0)
       svelte-preprocess:
-        specifier: ^6.0.6
-        version: 6.0.6(@babel/core@7.29.21(supports-color@8.1.1))(postcss-load-config@6.0.1(jiti@2.7.0)(postcss@8.5.35)(yaml@2.9.1))(postcss@8.5.35)(sass@1.109.0)(svelte@5.62.0)(typescript@5.9.3)
+        specifier: ^5.1.4
+        version: 5.1.4(@babel/core@7.29.21(supports-color@8.1.1))(postcss-load-config@4.0.2(postcss@8.5.35)(ts-node@10.9.2(@types/node@24.19.5)(typescript@5.9.3)))(postcss@8.5.35)(sass@1.109.0)(svelte@5.62.0)(typescript@5.9.3)
       ts-jest:
         specifier: ^29.1.1
         version: 29.4.15(@babel/core@7.29.21(supports-color@8.1.1))(@jest/transform@29.7.0(supports-color@8.1.1))(@jest/types@30.5.1)(babel-jest@29.7.0(@babel/core@7.29.21(supports-color@8.1.1))(supports-color@8.1.1))(esbuild@0.28.2)(jest-util@30.5.1)(jest@29.7.0(@types/node@24.19.5)(supports-color@8.1.1)(ts-node@10.9.2(@types/node@24.19.5)(typescript@5.9.3)))(typescript@5.9.3)
@@ -25355,8 +25475,8 @@ importers:
         specifier: ^3.2.0
         version: 3.2.4(svelte@5.62.0)
       svelte-preprocess:
-        specifier: ^6.0.6
-        version: 6.0.6(@babel/core@7.29.21(supports-color@8.1.1))(postcss-load-config@6.0.1(jiti@2.7.0)(postcss@8.5.35)(yaml@2.9.1))(postcss@8.5.35)(sass@1.109.0)(svelte@5.62.0)(typescript@5.9.3)
+        specifier: ^5.1.4
+        version: 5.1.4(@babel/core@7.29.21(supports-color@8.1.1))(postcss-load-config@4.0.2(postcss@8.5.35)(ts-node@10.9.2(@types/node@24.19.5)(typescript@5.9.3)))(postcss@8.5.35)(sass@1.109.0)(svelte@5.62.0)(typescript@5.9.3)
       ts-jest:
         specifier: ^29.1.1
         version: 29.4.15(@babel/core@7.29.21(supports-color@8.1.1))(@jest/transform@29.7.0(supports-color@8.1.1))(@jest/types@30.5.1)(babel-jest@29.7.0(@babel/core@7.29.21(supports-color@8.1.1))(supports-color@8.1.1))(esbuild@0.28.2)(jest-util@30.5.1)(jest@29.7.0(@types/node@24.19.5)(supports-color@8.1.1)(ts-node@10.9.2(@types/node@24.19.5)(typescript@5.9.3)))(typescript@5.9.3)
@@ -25562,8 +25682,8 @@ importers:
         specifier: ^3.2.0
         version: 3.2.4(svelte@5.62.0)
       svelte-preprocess:
-        specifier: ^6.0.6
-        version: 6.0.6(@babel/core@7.29.21(supports-color@8.1.1))(postcss-load-config@6.0.1(jiti@2.7.0)(postcss@8.5.35)(yaml@2.9.1))(postcss@8.5.35)(sass@1.109.0)(svelte@5.62.0)(typescript@5.9.3)
+        specifier: ^5.1.4
+        version: 5.1.4(@babel/core@7.29.21(supports-color@8.1.1))(postcss-load-config@4.0.2(postcss@8.5.35)(ts-node@10.9.2(@types/node@24.19.5)(typescript@5.9.3)))(postcss@8.5.35)(sass@1.109.0)(svelte@5.62.0)(typescript@5.9.3)
       ts-jest:
         specifier: ^29.1.1
         version: 29.4.15(@babel/core@7.29.21(supports-color@8.1.1))(@jest/transform@29.7.0(supports-color@8.1.1))(@jest/types@30.5.1)(babel-jest@29.7.0(@babel/core@7.29.21(supports-color@8.1.1))(supports-color@8.1.1))(esbuild@0.28.2)(jest-util@30.5.1)(jest@29.7.0(@types/node@24.19.5)(supports-color@8.1.1)(ts-node@10.9.2(@types/node@24.19.5)(typescript@5.9.3)))(typescript@5.9.3)
@@ -25811,8 +25931,8 @@ importers:
         specifier: ^3.2.0
         version: 3.2.4(svelte@5.62.0)
       svelte-preprocess:
-        specifier: ^6.0.6
-        version: 6.0.6(@babel/core@7.29.21(supports-color@8.1.1))(postcss-load-config@6.0.1(jiti@2.7.0)(postcss@8.5.35)(yaml@2.9.1))(postcss@8.5.35)(sass@1.109.0)(svelte@5.62.0)(typescript@5.9.3)
+        specifier: ^5.1.4
+        version: 5.1.4(@babel/core@7.29.21(supports-color@8.1.1))(postcss-load-config@4.0.2(postcss@8.5.35)(ts-node@10.9.2(@types/node@24.19.5)(typescript@5.9.3)))(postcss@8.5.35)(sass@1.109.0)(svelte@5.62.0)(typescript@5.9.3)
       ts-jest:
         specifier: ^29.1.1
         version: 29.4.15(@babel/core@7.29.21(supports-color@8.1.1))(@jest/transform@29.7.0(supports-color@8.1.1))(@jest/types@30.5.1)(babel-jest@29.7.0(@babel/core@7.29.21(supports-color@8.1.1))(supports-color@8.1.1))(esbuild@0.28.2)(jest-util@30.5.1)(jest@29.7.0(@types/node@24.19.5)(supports-color@8.1.1)(ts-node@10.9.2(@types/node@24.19.5)(typescript@5.9.3)))(typescript@5.9.3)
@@ -26060,8 +26180,8 @@ importers:
         specifier: ^3.2.0
         version: 3.2.4(svelte@5.62.0)
       svelte-preprocess:
-        specifier: ^6.0.6
-        version: 6.0.6(@babel/core@7.29.21(supports-color@8.1.1))(postcss-load-config@6.0.1(jiti@2.7.0)(postcss@8.5.35)(yaml@2.9.1))(postcss@8.5.35)(sass@1.109.0)(svelte@5.62.0)(typescript@5.9.3)
+        specifier: ^5.1.4
+        version: 5.1.4(@babel/core@7.29.21(supports-color@8.1.1))(postcss-load-config@4.0.2(postcss@8.5.35)(ts-node@10.9.2(@types/node@24.19.5)(typescript@5.9.3)))(postcss@8.5.35)(sass@1.109.0)(svelte@5.62.0)(typescript@5.9.3)
       ts-jest:
         specifier: ^29.1.1
         version: 29.4.15(@babel/core@7.29.21(supports-color@8.1.1))(@jest/transform@29.7.0(supports-color@8.1.1))(@jest/types@30.5.1)(babel-jest@29.7.0(@babel/core@7.29.21(supports-color@8.1.1))(supports-color@8.1.1))(esbuild@0.28.2)(jest-util@30.5.1)(jest@29.7.0(@types/node@24.19.5)(supports-color@8.1.1)(ts-node@10.9.2(@types/node@24.19.5)(typescript@5.9.3)))(typescript@5.9.3)
@@ -26282,8 +26402,8 @@ importers:
         specifier: ^3.2.0
         version: 3.2.4(svelte@5.62.0)
       svelte-preprocess:
-        specifier: ^6.0.6
-        version: 6.0.6(@babel/core@7.29.21(supports-color@8.1.1))(postcss-load-config@6.0.1(jiti@2.7.0)(postcss@8.5.35)(yaml@2.9.1))(postcss@8.5.35)(sass@1.109.0)(svelte@5.62.0)(typescript@5.9.3)
+        specifier: ^5.1.4
+        version: 5.1.4(@babel/core@7.29.21(supports-color@8.1.1))(postcss-load-config@4.0.2(postcss@8.5.35)(ts-node@10.9.2(@types/node@24.19.5)(typescript@5.9.3)))(postcss@8.5.35)(sass@1.109.0)(svelte@5.62.0)(typescript@5.9.3)
       ts-jest:
         specifier: ^29.1.1
         version: 29.4.15(@babel/core@7.29.21(supports-color@8.1.1))(@jest/transform@29.7.0(supports-color@8.1.1))(@jest/types@30.5.1)(babel-jest@29.7.0(@babel/core@7.29.21(supports-color@8.1.1))(supports-color@8.1.1))(esbuild@0.28.2)(jest-util@30.5.1)(jest@29.7.0(@types/node@24.19.5)(supports-color@8.1.1)(ts-node@10.9.2(@types/node@24.19.5)(typescript@5.9.3)))(typescript@5.9.3)
@@ -26492,8 +26612,8 @@ importers:
         specifier: ^3.2.0
         version: 3.2.4(svelte@5.62.0)
       svelte-preprocess:
-        specifier: ^6.0.6
-        version: 6.0.6(@babel/core@7.29.21(supports-color@8.1.1))(postcss-load-config@6.0.1(jiti@2.7.0)(postcss@8.5.35)(yaml@2.9.1))(postcss@8.5.35)(sass@1.109.0)(svelte@5.62.0)(typescript@5.9.3)
+        specifier: ^5.1.4
+        version: 5.1.4(@babel/core@7.29.21(supports-color@8.1.1))(postcss-load-config@4.0.2(postcss@8.5.35)(ts-node@10.9.2(@types/node@24.19.5)(typescript@5.9.3)))(postcss@8.5.35)(sass@1.109.0)(svelte@5.62.0)(typescript@5.9.3)
       ts-jest:
         specifier: ^29.1.1
         version: 29.4.15(@babel/core@7.29.21(supports-color@8.1.1))(@jest/transform@29.7.0(supports-color@8.1.1))(@jest/types@30.5.1)(babel-jest@29.7.0(@babel/core@7.29.21(supports-color@8.1.1))(supports-color@8.1.1))(esbuild@0.28.2)(jest-util@30.5.1)(jest@29.7.0(@types/node@24.19.5)(supports-color@8.1.1)(ts-node@10.9.2(@types/node@24.19.5)(typescript@5.9.3)))(typescript@5.9.3)
@@ -26699,8 +26819,8 @@ importers:
         specifier: ^3.2.0
         version: 3.2.4(svelte@5.62.0)
       svelte-preprocess:
-        specifier: ^6.0.6
-        version: 6.0.6(@babel/core@7.29.21(supports-color@8.1.1))(postcss-load-config@6.0.1(jiti@2.7.0)(postcss@8.5.35)(yaml@2.9.1))(postcss@8.5.35)(sass@1.109.0)(svelte@5.62.0)(typescript@5.9.3)
+        specifier: ^5.1.4
+        version: 5.1.4(@babel/core@7.29.21(supports-color@8.1.1))(postcss-load-config@4.0.2(postcss@8.5.35)(ts-node@10.9.2(@types/node@24.19.5)(typescript@5.9.3)))(postcss@8.5.35)(sass@1.109.0)(svelte@5.62.0)(typescript@5.9.3)
       ts-jest:
         specifier: ^29.1.1
         version: 29.4.15(@babel/core@7.29.21(supports-color@8.1.1))(@jest/transform@29.7.0(supports-color@8.1.1))(@jest/types@30.5.1)(babel-jest@29.7.0(@babel/core@7.29.21(supports-color@8.1.1))(supports-color@8.1.1))(esbuild@0.28.2)(jest-util@30.5.1)(jest@29.7.0(@types/node@24.19.5)(supports-color@8.1.1)(ts-node@10.9.2(@types/node@24.19.5)(typescript@5.9.3)))(typescript@5.9.3)
@@ -26930,8 +27050,8 @@ importers:
         specifier: ^3.2.0
         version: 3.2.4(svelte@5.62.0)
       svelte-preprocess:
-        specifier: ^6.0.6
-        version: 6.0.6(@babel/core@7.29.21(supports-color@8.1.1))(postcss-load-config@6.0.1(jiti@2.7.0)(postcss@8.5.35)(yaml@2.9.1))(postcss@8.5.35)(sass@1.109.0)(svelte@5.62.0)(typescript@5.9.3)
+        specifier: ^5.1.4
+        version: 5.1.4(@babel/core@7.29.21(supports-color@8.1.1))(postcss-load-config@4.0.2(postcss@8.5.35)(ts-node@10.9.2(@types/node@22.20.8)(typescript@5.9.3)))(postcss@8.5.35)(sass@1.109.0)(svelte@5.62.0)(typescript@5.9.3)
       ts-jest:
         specifier: ^29.1.1
         version: 29.4.15(@babel/core@7.29.21(supports-color@8.1.1))(@jest/transform@29.7.0(supports-color@8.1.1))(@jest/types@30.5.1)(babel-jest@29.7.0(@babel/core@7.29.21(supports-color@8.1.1))(supports-color@8.1.1))(esbuild@0.28.2)(jest-util@30.5.1)(jest@29.7.0(@types/node@22.20.8)(supports-color@8.1.1)(ts-node@10.9.2(@types/node@22.20.8)(typescript@5.9.3)))(typescript@5.9.3)
@@ -27218,8 +27338,8 @@ importers:
         specifier: ^3.2.0
         version: 3.2.4(svelte@5.62.0)
       svelte-preprocess:
-        specifier: ^6.0.6
-        version: 6.0.6(@babel/core@7.29.21(supports-color@8.1.1))(postcss-load-config@6.0.1(jiti@2.7.0)(postcss@8.5.35)(yaml@2.9.1))(postcss@8.5.35)(sass@1.109.0)(svelte@5.62.0)(typescript@5.9.3)
+        specifier: ^5.1.4
+        version: 5.1.4(@babel/core@7.29.21(supports-color@8.1.1))(postcss-load-config@4.0.2(postcss@8.5.35)(ts-node@10.9.2(@types/node@24.19.5)(typescript@5.9.3)))(postcss@8.5.35)(sass@1.109.0)(svelte@5.62.0)(typescript@5.9.3)
       ts-jest:
         specifier: ^29.1.1
         version: 29.4.15(@babel/core@7.29.21(supports-color@8.1.1))(@jest/transform@29.7.0(supports-color@8.1.1))(@jest/types@30.5.1)(babel-jest@29.7.0(@babel/core@7.29.21(supports-color@8.1.1))(supports-color@8.1.1))(esbuild@0.28.2)(jest-util@30.5.1)(jest@29.7.0(@types/node@24.19.5)(supports-color@8.1.1)(ts-node@10.9.2(@types/node@24.19.5)(typescript@5.9.3)))(typescript@5.9.3)
@@ -27443,8 +27563,8 @@ importers:
         specifier: ^3.2.0
         version: 3.2.4(svelte@5.62.0)
       svelte-preprocess:
-        specifier: ^6.0.6
-        version: 6.0.6(@babel/core@7.29.21(supports-color@8.1.1))(postcss-load-config@6.0.1(jiti@2.7.0)(postcss@8.5.35)(yaml@2.9.1))(postcss@8.5.35)(sass@1.109.0)(svelte@5.62.0)(typescript@5.9.3)
+        specifier: ^5.1.4
+        version: 5.1.4(@babel/core@7.29.21(supports-color@8.1.1))(postcss-load-config@4.0.2(postcss@8.5.35)(ts-node@10.9.2(@types/node@24.19.5)(typescript@5.9.3)))(postcss@8.5.35)(sass@1.109.0)(svelte@5.62.0)(typescript@5.9.3)
       ts-jest:
         specifier: ^29.1.1
         version: 29.4.15(@babel/core@7.29.21(supports-color@8.1.1))(@jest/transform@29.7.0(supports-color@8.1.1))(@jest/types@30.5.1)(babel-jest@29.7.0(@babel/core@7.29.21(supports-color@8.1.1))(supports-color@8.1.1))(esbuild@0.28.2)(jest-util@30.5.1)(jest@29.7.0(@types/node@24.19.5)(supports-color@8.1.1)(ts-node@10.9.2(@types/node@24.19.5)(typescript@5.9.3)))(typescript@5.9.3)
@@ -27704,8 +27824,8 @@ importers:
         specifier: ^3.2.0
         version: 3.2.4(svelte@5.62.0)
       svelte-preprocess:
-        specifier: ^6.0.6
-        version: 6.0.6(@babel/core@7.29.21(supports-color@8.1.1))(postcss-load-config@6.0.1(jiti@2.7.0)(postcss@8.5.35)(yaml@2.9.1))(postcss@8.5.35)(sass@1.109.0)(svelte@5.62.0)(typescript@5.9.3)
+        specifier: ^5.1.4
+        version: 5.1.4(@babel/core@7.29.21(supports-color@8.1.1))(postcss-load-config@4.0.2(postcss@8.5.35)(ts-node@10.9.2(@types/node@24.19.5)(typescript@5.9.3)))(postcss@8.5.35)(sass@1.109.0)(svelte@5.62.0)(typescript@5.9.3)
       ts-jest:
         specifier: ^29.1.1
         version: 29.4.15(@babel/core@7.29.21(supports-color@8.1.1))(@jest/transform@29.7.0(supports-color@8.1.1))(@jest/types@30.5.1)(babel-jest@29.7.0(@babel/core@7.29.21(supports-color@8.1.1))(supports-color@8.1.1))(esbuild@0.28.2)(jest-util@30.5.1)(jest@29.7.0(@types/node@24.19.5)(supports-color@8.1.1)(ts-node@10.9.2(@types/node@24.19.5)(typescript@5.9.3)))(typescript@5.9.3)
@@ -27917,8 +28037,8 @@ importers:
         specifier: ^3.2.0
         version: 3.2.4(svelte@5.62.0)
       svelte-preprocess:
-        specifier: ^6.0.6
-        version: 6.0.6(@babel/core@7.29.21(supports-color@8.1.1))(postcss-load-config@6.0.1(jiti@2.7.0)(postcss@8.5.35)(yaml@2.9.1))(postcss@8.5.35)(sass@1.109.0)(svelte@5.62.0)(typescript@5.9.3)
+        specifier: ^5.1.4
+        version: 5.1.4(@babel/core@7.29.21(supports-color@8.1.1))(postcss-load-config@4.0.2(postcss@8.5.35)(ts-node@10.9.2(@types/node@24.19.5)(typescript@5.9.3)))(postcss@8.5.35)(sass@1.109.0)(svelte@5.62.0)(typescript@5.9.3)
       ts-jest:
         specifier: ^29.1.1
         version: 29.4.15(@babel/core@7.29.21(supports-color@8.1.1))(@jest/transform@29.7.0(supports-color@8.1.1))(@jest/types@30.5.1)(babel-jest@29.7.0(@babel/core@7.29.21(supports-color@8.1.1))(supports-color@8.1.1))(esbuild@0.28.2)(jest-util@30.5.1)(jest@29.7.0(@types/node@24.19.5)(supports-color@8.1.1)(ts-node@10.9.2(@types/node@24.19.5)(typescript@5.9.3)))(typescript@5.9.3)
@@ -28149,8 +28269,8 @@ importers:
         specifier: ^3.2.0
         version: 3.2.4(svelte@5.62.0)
       svelte-preprocess:
-        specifier: ^6.0.6
-        version: 6.0.6(@babel/core@7.29.21(supports-color@8.1.1))(postcss-load-config@6.0.1(jiti@2.7.0)(postcss@8.5.35)(yaml@2.9.1))(postcss@8.5.35)(sass@1.109.0)(svelte@5.62.0)(typescript@5.9.3)
+        specifier: ^5.1.4
+        version: 5.1.4(@babel/core@7.29.21(supports-color@8.1.1))(postcss-load-config@4.0.2(postcss@8.5.35)(ts-node@10.9.2(@types/node@24.19.5)(typescript@5.9.3)))(postcss@8.5.35)(sass@1.109.0)(svelte@5.62.0)(typescript@5.9.3)
       ts-jest:
         specifier: ^29.1.1
         version: 29.4.15(@babel/core@7.29.21(supports-color@8.1.1))(@jest/transform@29.7.0(supports-color@8.1.1))(@jest/types@30.5.1)(babel-jest@29.7.0(@babel/core@7.29.21(supports-color@8.1.1))(supports-color@8.1.1))(esbuild@0.28.2)(jest-util@30.5.1)(jest@29.7.0(@types/node@24.19.5)(supports-color@8.1.1)(ts-node@10.9.2(@types/node@24.19.5)(typescript@5.9.3)))(typescript@5.9.3)
@@ -28353,8 +28473,8 @@ importers:
         specifier: ^3.2.0
         version: 3.2.4(svelte@5.62.0)
       svelte-preprocess:
-        specifier: ^6.0.6
-        version: 6.0.6(@babel/core@7.29.21(supports-color@8.1.1))(postcss-load-config@6.0.1(jiti@2.7.0)(postcss@8.5.35)(yaml@2.9.1))(postcss@8.5.35)(sass@1.109.0)(svelte@5.62.0)(typescript@5.9.3)
+        specifier: ^5.1.4
+        version: 5.1.4(@babel/core@7.29.21(supports-color@8.1.1))(postcss-load-config@4.0.2(postcss@8.5.35)(ts-node@10.9.2(@types/node@24.19.5)(typescript@5.9.3)))(postcss@8.5.35)(sass@1.109.0)(svelte@5.62.0)(typescript@5.9.3)
       ts-jest:
         specifier: ^29.1.1
         version: 29.4.15(@babel/core@7.29.21(supports-color@8.1.1))(@jest/transform@29.7.0(supports-color@8.1.1))(@jest/types@30.5.1)(babel-jest@29.7.0(@babel/core@7.29.21(supports-color@8.1.1))(supports-color@8.1.1))(esbuild@0.28.2)(jest-util@30.5.1)(jest@29.7.0(@types/node@24.19.5)(supports-color@8.1.1)(ts-node@10.9.2(@types/node@24.19.5)(typescript@5.9.3)))(typescript@5.9.3)
@@ -28551,8 +28671,8 @@ importers:
         specifier: ^3.2.0
         version: 3.2.4(svelte@5.62.0)
       svelte-preprocess:
-        specifier: ^6.0.6
-        version: 6.0.6(@babel/core@7.29.21(supports-color@8.1.1))(postcss-load-config@6.0.1(jiti@2.7.0)(postcss@8.5.35)(yaml@2.9.1))(postcss@8.5.35)(sass@1.109.0)(svelte@5.62.0)(typescript@5.9.3)
+        specifier: ^5.1.4
+        version: 5.1.4(@babel/core@7.29.21(supports-color@8.1.1))(postcss-load-config@4.0.2(postcss@8.5.35)(ts-node@10.9.2(@types/node@24.19.5)(typescript@5.9.3)))(postcss@8.5.35)(sass@1.109.0)(svelte@5.62.0)(typescript@5.9.3)
       ts-jest:
         specifier: ^29.1.1
         version: 29.4.15(@babel/core@7.29.21(supports-color@8.1.1))(@jest/transform@29.7.0(supports-color@8.1.1))(@jest/types@30.5.1)(babel-jest@29.7.0(@babel/core@7.29.21(supports-color@8.1.1))(supports-color@8.1.1))(esbuild@0.28.2)(jest-util@30.5.1)(jest@29.7.0(@types/node@24.19.5)(supports-color@8.1.1)(ts-node@10.9.2(@types/node@24.19.5)(typescript@5.9.3)))(typescript@5.9.3)
@@ -28815,8 +28935,8 @@ importers:
         specifier: ^3.2.0
         version: 3.2.4(svelte@5.62.0)
       svelte-preprocess:
-        specifier: ^6.0.6
-        version: 6.0.6(@babel/core@7.29.21(supports-color@8.1.1))(postcss-load-config@6.0.1(jiti@2.7.0)(postcss@8.5.35)(yaml@2.9.1))(postcss@8.5.35)(sass@1.109.0)(svelte@5.62.0)(typescript@5.9.3)
+        specifier: ^5.1.4
+        version: 5.1.4(@babel/core@7.29.21(supports-color@8.1.1))(postcss-load-config@4.0.2(postcss@8.5.35)(ts-node@10.9.2(@types/node@24.19.5)(typescript@5.9.3)))(postcss@8.5.35)(sass@1.109.0)(svelte@5.62.0)(typescript@5.9.3)
       ts-jest:
         specifier: ^29.1.1
         version: 29.4.15(@babel/core@7.29.21(supports-color@8.1.1))(@jest/transform@29.7.0(supports-color@8.1.1))(@jest/types@30.5.1)(babel-jest@29.7.0(@babel/core@7.29.21(supports-color@8.1.1))(supports-color@8.1.1))(esbuild@0.28.2)(jest-util@30.5.1)(jest@29.7.0(@types/node@24.19.5)(supports-color@8.1.1)(ts-node@10.9.2(@types/node@24.19.5)(typescript@5.9.3)))(typescript@5.9.3)
@@ -29079,8 +29199,8 @@ importers:
         specifier: ^3.2.0
         version: 3.2.4(svelte@5.62.0)
       svelte-preprocess:
-        specifier: ^6.0.6
-        version: 6.0.6(@babel/core@7.29.21(supports-color@8.1.1))(postcss-load-config@6.0.1(jiti@2.7.0)(postcss@8.5.35)(yaml@2.9.1))(postcss@8.5.35)(sass@1.109.0)(svelte@5.62.0)(typescript@5.9.3)
+        specifier: ^5.1.4
+        version: 5.1.4(@babel/core@7.29.21(supports-color@8.1.1))(postcss-load-config@4.0.2(postcss@8.5.35)(ts-node@10.9.2(@types/node@24.19.5)(typescript@5.9.3)))(postcss@8.5.35)(sass@1.109.0)(svelte@5.62.0)(typescript@5.9.3)
       ts-jest:
         specifier: ^29.1.1
         version: 29.4.15(@babel/core@7.29.21(supports-color@8.1.1))(@jest/transform@29.7.0(supports-color@8.1.1))(@jest/types@30.5.1)(babel-jest@29.7.0(@babel/core@7.29.21(supports-color@8.1.1))(supports-color@8.1.1))(esbuild@0.28.2)(jest-util@30.5.1)(jest@29.7.0(@types/node@24.19.5)(supports-color@8.1.1)(ts-node@10.9.2(@types/node@24.19.5)(typescript@5.9.3)))(typescript@5.9.3)
@@ -29283,8 +29403,8 @@ importers:
         specifier: ^3.2.0
         version: 3.2.4(svelte@5.62.0)
       svelte-preprocess:
-        specifier: ^6.0.6
-        version: 6.0.6(@babel/core@7.29.21(supports-color@8.1.1))(postcss-load-config@6.0.1(jiti@2.7.0)(postcss@8.5.35)(yaml@2.9.1))(postcss@8.5.35)(sass@1.109.0)(svelte@5.62.0)(typescript@5.9.3)
+        specifier: ^5.1.4
+        version: 5.1.4(@babel/core@7.29.21(supports-color@8.1.1))(postcss-load-config@4.0.2(postcss@8.5.35)(ts-node@10.9.2(@types/node@24.19.5)(typescript@5.9.3)))(postcss@8.5.35)(sass@1.109.0)(svelte@5.62.0)(typescript@5.9.3)
       ts-jest:
         specifier: ^29.1.1
         version: 29.4.15(@babel/core@7.29.21(supports-color@8.1.1))(@jest/transform@29.7.0(supports-color@8.1.1))(@jest/types@30.5.1)(babel-jest@29.7.0(@babel/core@7.29.21(supports-color@8.1.1))(supports-color@8.1.1))(esbuild@0.28.2)(jest-util@30.5.1)(jest@29.7.0(@types/node@24.19.5)(supports-color@8.1.1)(ts-node@10.9.2(@types/node@24.19.5)(typescript@5.9.3)))(typescript@5.9.3)
@@ -29580,8 +29700,8 @@ importers:
         specifier: ^3.2.0
         version: 3.2.4(svelte@5.62.0)
       svelte-preprocess:
-        specifier: ^6.0.6
-        version: 6.0.6(@babel/core@7.29.21(supports-color@8.1.1))(postcss-load-config@6.0.1(jiti@2.7.0)(postcss@8.5.35)(yaml@2.9.1))(postcss@8.5.35)(sass@1.109.0)(svelte@5.62.0)(typescript@5.9.3)
+        specifier: ^5.1.4
+        version: 5.1.4(@babel/core@7.29.21(supports-color@8.1.1))(postcss-load-config@4.0.2(postcss@8.5.35)(ts-node@10.9.2(@types/node@24.19.5)(typescript@5.9.3)))(postcss@8.5.35)(sass@1.109.0)(svelte@5.62.0)(typescript@5.9.3)
       ts-jest:
         specifier: ^29.1.1
         version: 29.4.15(@babel/core@7.29.21(supports-color@8.1.1))(@jest/transform@29.7.0(supports-color@8.1.1))(@jest/types@30.5.1)(babel-jest@29.7.0(@babel/core@7.29.21(supports-color@8.1.1))(supports-color@8.1.1))(esbuild@0.28.2)(jest-util@30.5.1)(jest@29.7.0(@types/node@24.19.5)(supports-color@8.1.1)(ts-node@10.9.2(@types/node@24.19.5)(typescript@5.9.3)))(typescript@5.9.3)
@@ -29973,8 +30093,8 @@ importers:
         specifier: ^3.2.0
         version: 3.2.4(svelte@5.62.0)
       svelte-preprocess:
-        specifier: ^6.0.6
-        version: 6.0.6(@babel/core@7.29.21(supports-color@8.1.1))(postcss-load-config@6.0.1(jiti@2.7.0)(postcss@8.5.35)(yaml@2.9.1))(postcss@8.5.35)(sass@1.109.0)(svelte@5.62.0)(typescript@5.9.3)
+        specifier: ^5.1.4
+        version: 5.1.4(@babel/core@7.29.21(supports-color@8.1.1))(postcss-load-config@4.0.2(postcss@8.5.35)(ts-node@10.9.2(@types/node@24.19.5)(typescript@5.9.3)))(postcss@8.5.35)(sass@1.109.0)(svelte@5.62.0)(typescript@5.9.3)
       ts-jest:
         specifier: ^29.1.1
         version: 29.4.15(@babel/core@7.29.21(supports-color@8.1.1))(@jest/transform@29.7.0(supports-color@8.1.1))(@jest/types@30.5.1)(babel-jest@29.7.0(@babel/core@7.29.21(supports-color@8.1.1))(supports-color@8.1.1))(esbuild@0.28.2)(jest-util@30.5.1)(jest@29.7.0(@types/node@24.19.5)(supports-color@8.1.1)(ts-node@10.9.2(@types/node@24.19.5)(typescript@5.9.3)))(typescript@5.9.3)
@@ -30243,8 +30363,8 @@ importers:
         specifier: ^3.2.0
         version: 3.2.4(svelte@5.62.0)
       svelte-preprocess:
-        specifier: ^6.0.6
-        version: 6.0.6(@babel/core@7.29.21(supports-color@8.1.1))(postcss-load-config@6.0.1(jiti@2.7.0)(postcss@8.5.35)(yaml@2.9.1))(postcss@8.5.35)(sass@1.109.0)(svelte@5.62.0)(typescript@5.9.3)
+        specifier: ^5.1.4
+        version: 5.1.4(@babel/core@7.29.21(supports-color@8.1.1))(postcss-load-config@4.0.2(postcss@8.5.35)(ts-node@10.9.2(@types/node@24.19.5)(typescript@5.9.3)))(postcss@8.5.35)(sass@1.109.0)(svelte@5.62.0)(typescript@5.9.3)
       ts-jest:
         specifier: ^29.1.1
         version: 29.4.15(@babel/core@7.29.21(supports-color@8.1.1))(@jest/transform@29.7.0(supports-color@8.1.1))(@jest/types@30.5.1)(babel-jest@29.7.0(@babel/core@7.29.21(supports-color@8.1.1))(supports-color@8.1.1))(esbuild@0.28.2)(jest-util@30.5.1)(jest@29.7.0(@types/node@24.19.5)(supports-color@8.1.1)(ts-node@10.9.2(@types/node@24.19.5)(typescript@5.9.3)))(typescript@5.9.3)
@@ -30567,8 +30687,8 @@ importers:
         specifier: ^3.2.0
         version: 3.2.4(svelte@5.62.0)
       svelte-preprocess:
-        specifier: ^6.0.6
-        version: 6.0.6(@babel/core@7.29.21(supports-color@8.1.1))(postcss-load-config@6.0.1(jiti@2.7.0)(postcss@8.5.35)(yaml@2.9.1))(postcss@8.5.35)(sass@1.109.0)(svelte@5.62.0)(typescript@5.9.3)
+        specifier: ^5.1.4
+        version: 5.1.4(@babel/core@7.29.21(supports-color@8.1.1))(postcss-load-config@4.0.2(postcss@8.5.35)(ts-node@10.9.2(@types/node@24.19.5)(typescript@5.9.3)))(postcss@8.5.35)(sass@1.109.0)(svelte@5.62.0)(typescript@5.9.3)
       ts-jest:
         specifier: ^29.1.1
         version: 29.4.15(@babel/core@7.29.21(supports-color@8.1.1))(@jest/transform@29.7.0(supports-color@8.1.1))(@jest/types@30.5.1)(babel-jest@29.7.0(@babel/core@7.29.21(supports-color@8.1.1))(supports-color@8.1.1))(esbuild@0.28.2)(jest-util@30.5.1)(jest@29.7.0(@types/node@24.19.5)(supports-color@8.1.1)(ts-node@10.9.2(@types/node@24.19.5)(typescript@5.9.3)))(typescript@5.9.3)
@@ -30816,8 +30936,8 @@ importers:
         specifier: ^3.2.0
         version: 3.2.4(svelte@5.62.0)
       svelte-preprocess:
-        specifier: ^6.0.6
-        version: 6.0.6(@babel/core@7.29.21(supports-color@8.1.1))(postcss-load-config@6.0.1(jiti@2.7.0)(postcss@8.5.35)(yaml@2.9.1))(postcss@8.5.35)(sass@1.109.0)(svelte@5.62.0)(typescript@5.9.3)
+        specifier: ^5.1.4
+        version: 5.1.4(@babel/core@7.29.21(supports-color@8.1.1))(postcss-load-config@4.0.2(postcss@8.5.35)(ts-node@10.9.2(@types/node@24.19.5)(typescript@5.9.3)))(postcss@8.5.35)(sass@1.109.0)(svelte@5.62.0)(typescript@5.9.3)
       ts-jest:
         specifier: ^29.1.1
         version: 29.4.15(@babel/core@7.29.21(supports-color@8.1.1))(@jest/transform@29.7.0(supports-color@8.1.1))(@jest/types@30.5.1)(babel-jest@29.7.0(@babel/core@7.29.21(supports-color@8.1.1))(supports-color@8.1.1))(esbuild@0.28.2)(jest-util@30.5.1)(jest@29.7.0(@types/node@24.19.5)(supports-color@8.1.1)(ts-node@10.9.2(@types/node@24.19.5)(typescript@5.9.3)))(typescript@5.9.3)
@@ -31020,8 +31140,8 @@ importers:
         specifier: ^3.2.0
         version: 3.2.4(svelte@5.62.0)
       svelte-preprocess:
-        specifier: ^6.0.6
-        version: 6.0.6(@babel/core@7.29.21(supports-color@8.1.1))(postcss-load-config@6.0.1(jiti@2.7.0)(postcss@8.5.35)(yaml@2.9.1))(postcss@8.5.35)(sass@1.109.0)(svelte@5.62.0)(typescript@5.9.3)
+        specifier: ^5.1.4
+        version: 5.1.4(@babel/core@7.29.21(supports-color@8.1.1))(postcss-load-config@4.0.2(postcss@8.5.35)(ts-node@10.9.2(@types/node@22.20.8)(typescript@5.9.3)))(postcss@8.5.35)(sass@1.109.0)(svelte@5.62.0)(typescript@5.9.3)
       ts-jest:
         specifier: ^29.1.1
         version: 29.4.15(@babel/core@7.29.21(supports-color@8.1.1))(@jest/transform@29.7.0(supports-color@8.1.1))(@jest/types@30.5.1)(babel-jest@29.7.0(@babel/core@7.29.21(supports-color@8.1.1))(supports-color@8.1.1))(esbuild@0.28.2)(jest-util@30.5.1)(jest@29.7.0(@types/node@22.20.8)(supports-color@8.1.1)(ts-node@10.9.2(@types/node@22.20.8)(typescript@5.9.3)))(typescript@5.9.3)
@@ -31278,8 +31398,8 @@ importers:
         specifier: ^3.2.0
         version: 3.2.4(svelte@5.62.0)
       svelte-preprocess:
-        specifier: ^6.0.6
-        version: 6.0.6(@babel/core@7.29.21(supports-color@8.1.1))(postcss-load-config@6.0.1(jiti@2.7.0)(postcss@8.5.35)(yaml@2.9.1))(postcss@8.5.35)(sass@1.109.0)(svelte@5.62.0)(typescript@5.9.3)
+        specifier: ^5.1.4
+        version: 5.1.4(@babel/core@7.29.21(supports-color@8.1.1))(postcss-load-config@4.0.2(postcss@8.5.35)(ts-node@10.9.2(@types/node@24.19.5)(typescript@5.9.3)))(postcss@8.5.35)(sass@1.109.0)(svelte@5.62.0)(typescript@5.9.3)
       ts-jest:
         specifier: ^29.1.1
         version: 29.4.15(@babel/core@7.29.21(supports-color@8.1.1))(@jest/transform@29.7.0(supports-color@8.1.1))(@jest/types@30.5.1)(babel-jest@29.7.0(@babel/core@7.29.21(supports-color@8.1.1))(supports-color@8.1.1))(esbuild@0.28.2)(jest-util@30.5.1)(jest@29.7.0(@types/node@24.19.5)(supports-color@8.1.1)(ts-node@10.9.2(@types/node@24.19.5)(typescript@5.9.3)))(typescript@5.9.3)
@@ -31494,8 +31614,8 @@ importers:
         specifier: ^3.2.0
         version: 3.2.4(svelte@5.62.0)
       svelte-preprocess:
-        specifier: ^6.0.6
-        version: 6.0.6(@babel/core@7.29.21(supports-color@8.1.1))(postcss-load-config@6.0.1(jiti@2.7.0)(postcss@8.5.35)(yaml@2.9.1))(postcss@8.5.35)(sass@1.109.0)(svelte@5.62.0)(typescript@5.9.3)
+        specifier: ^5.1.4
+        version: 5.1.4(@babel/core@7.29.21(supports-color@8.1.1))(postcss-load-config@4.0.2(postcss@8.5.35)(ts-node@10.9.2(@types/node@24.19.5)(typescript@5.9.3)))(postcss@8.5.35)(sass@1.109.0)(svelte@5.62.0)(typescript@5.9.3)
       ts-jest:
         specifier: ^29.1.1
         version: 29.4.15(@babel/core@7.29.21(supports-color@8.1.1))(@jest/transform@29.7.0(supports-color@8.1.1))(@jest/types@30.5.1)(babel-jest@29.7.0(@babel/core@7.29.21(supports-color@8.1.1))(supports-color@8.1.1))(esbuild@0.28.2)(jest-util@30.5.1)(jest@29.7.0(@types/node@24.19.5)(supports-color@8.1.1)(ts-node@10.9.2(@types/node@24.19.5)(typescript@5.9.3)))(typescript@5.9.3)
@@ -31758,8 +31878,8 @@ importers:
         specifier: ^3.2.0
         version: 3.2.4(svelte@5.62.0)
       svelte-preprocess:
-        specifier: ^6.0.6
-        version: 6.0.6(@babel/core@7.29.21(supports-color@8.1.1))(postcss-load-config@6.0.1(jiti@2.7.0)(postcss@8.5.35)(yaml@2.9.1))(postcss@8.5.35)(sass@1.109.0)(svelte@5.62.0)(typescript@5.9.3)
+        specifier: ^5.1.4
+        version: 5.1.4(@babel/core@7.29.21(supports-color@8.1.1))(postcss-load-config@4.0.2(postcss@8.5.35)(ts-node@10.9.2(@types/node@24.19.5)(typescript@5.9.3)))(postcss@8.5.35)(sass@1.109.0)(svelte@5.62.0)(typescript@5.9.3)
       ts-jest:
         specifier: ^29.1.1
         version: 29.4.15(@babel/core@7.29.21(supports-color@8.1.1))(@jest/transform@29.7.0(supports-color@8.1.1))(@jest/types@30.5.1)(babel-jest@29.7.0(@babel/core@7.29.21(supports-color@8.1.1))(supports-color@8.1.1))(esbuild@0.28.2)(jest-util@30.5.1)(jest@29.7.0(@types/node@24.19.5)(supports-color@8.1.1)(ts-node@10.9.2(@types/node@24.19.5)(typescript@5.9.3)))(typescript@5.9.3)
@@ -38022,6 +38142,9 @@ importers:
       '@hcengineering/core':
         specifier: workspace:^0.7.26
         version: link:../../foundations/core/packages/core
+      '@hcengineering/departments':
+        specifier: workspace:^0.7.0
+        version: link:../../plugins/departments
       '@hcengineering/minio':
         specifier: workspace:^0.7.18
         version: link:../../foundations/server/packages/minio
@@ -38046,6 +38169,9 @@ importers:
       '@hcengineering/storage':
         specifier: workspace:^0.7.18
         version: link:../../foundations/core/packages/storage
+      '@redis/client':
+        specifier: 6.4.0
+        version: 6.4.0(@opentelemetry/api@1.10.0)
       body-parser:
         specifier: ^1.20.9
         version: 1.20.9
@@ -38064,6 +38190,9 @@ importers:
       morgan:
         specifier: ^1.12.1
         version: 1.12.1
+      qrcode:
+        specifier: ^1.5.4
+        version: 1.5.4
       sharp:
         specifier: ^0.35.5
         version: 0.35.6(@types/node@22.20.8)
@@ -38095,6 +38224,9 @@ importers:
       '@types/node':
         specifier: ^22.18.1
         version: 22.20.8
+      '@types/qrcode':
+        specifier: ^1.5.5
+        version: 1.5.5
       '@types/uuid':
         specifier: ^8.3.1
         version: 8.3.4
@@ -40388,8 +40520,8 @@ importers:
         specifier: ^3.2.0
         version: 3.2.4(svelte@5.62.0)
       svelte-preprocess:
-        specifier: ^6.0.6
-        version: 6.0.6(@babel/core@7.29.21(supports-color@8.1.1))(postcss-load-config@6.0.1(jiti@2.7.0)(postcss@8.5.35)(yaml@2.9.1))(postcss@8.5.35)(sass@1.109.0)(svelte@5.62.0)(typescript@5.9.3)
+        specifier: ^5.1.4
+        version: 5.1.4(@babel/core@7.29.21(supports-color@8.1.1))(postcss-load-config@4.0.2(postcss@8.5.35)(ts-node@10.9.2(@types/node@24.19.5)(typescript@5.9.3)))(postcss@8.5.35)(sass@1.109.0)(svelte@5.62.0)(typescript@5.9.3)
       ts-jest:
         specifier: ^29.1.1
         version: 29.4.15(@babel/core@7.29.21(supports-color@8.1.1))(@jest/transform@29.7.0(supports-color@8.1.1))(@jest/types@30.5.1)(babel-jest@29.7.0(@babel/core@7.29.21(supports-color@8.1.1))(supports-color@8.1.1))(esbuild@0.28.2)(jest-util@30.5.1)(jest@29.7.0(@types/node@24.19.5)(supports-color@8.1.1)(ts-node@10.9.2(@types/node@24.19.5)(typescript@5.9.3)))(typescript@5.9.3)
@@ -43588,7 +43720,7 @@ importers:
         specifier: workspace:^0.7.26
         version: link:../../foundations/core/packages/core
       '@hcengineering/kafka':
-        specifier: workspace:^0.7.20
+        specifier: workspace:^0.7.18
         version: link:../../foundations/server/packages/kafka
       '@hcengineering/notification':
         specifier: workspace:^0.7.0
@@ -46476,6 +46608,18 @@ packages:
     engines: {node: '>=18'}
     hasBin: true
 
+  '@redis/client@6.4.0':
+    resolution: {integrity: sha512-XEFSX0W1BUVFwtWC41vk5P/U5CqvacBWypFbmYHdF1gJeIYWWmEzsM2R5mPb+65SdODFQk7xuuMPFP6s1t9nhw==}
+    engines: {node: '>= 20.0.0'}
+    peerDependencies:
+      '@node-rs/xxhash': ^1.1.0
+      '@opentelemetry/api': '>=1 <2'
+    peerDependenciesMeta:
+      '@node-rs/xxhash':
+        optional: true
+      '@opentelemetry/api':
+        optional: true
+
   '@remirror/core-constants@3.0.0':
     resolution: {integrity: sha512-42aWfPrimMfDKDi4YegyS7x+/0tlzaqwPQCULLanv3DMIlu96KTJR0fM5isWX2UViOqlGnX6YFgqWepcX+XMNg==}
 
@@ -47236,6 +47380,9 @@ packages:
   '@types/png-chunks-extract@1.0.2':
     resolution: {integrity: sha512-z6djfFIbrrddtunoMJBOPlyZrnmeuG1kkvHUNi2QfpOb+JMMLuLliHHTmMyRi7k7LiTAut0HbdGCF6ibDtQAHQ==}
 
+  '@types/pug@2.0.10':
+    resolution: {integrity: sha512-Sk/uYFOBAB7mb74XcpizmH0KOR2Pv3D2Hmrh1Dmy5BmK3MpdSa5kqZcg6EKBdklU0bFXX9gCfzvpnyUehrPIuA==}
+
   '@types/qrcode@1.5.5':
     resolution: {integrity: sha512-CdfBi/e3Qk+3Z/fXYShipBT13OJ2fDO2Q2w5CIP5anLTLIndQG9z6P1cnm+8zCWSpm5dnxMFd/uREtb0EXuQzg==}
 
@@ -47654,12 +47801,15 @@ packages:
   ajv-keywords@3.5.2:
     resolution: {integrity: sha512-5p6WTN0DdTGVQk6VjcEju19IgaHudalcfabD7yhDGeA6bcQnmL+CpveLJq/3hvfwd1aof6L386Ougkx6RfyMIQ==}
     peerDependencies:
-      ajv: ^8.18.0
+      ajv: ^6.14.0
 
   ajv-keywords@5.1.0:
     resolution: {integrity: sha512-YCS/JNFAUyr5vAuhk1DWm1CBxRHW9LbJ2ozWeemrIqpbsqKjHVxYPyi5GC0rjZIT5JxJ3virVTS8wk4i/Z+krw==}
     peerDependencies:
       ajv: ^8.18.0
+
+  ajv@6.15.0:
+    resolution: {integrity: sha512-fgFx7Hfoq60ytK2c7DhnF8jIvzYgOMxfugjLOSMHjLIPgenqa7S7oaagATUq99mV6IYvN2tRmC0wnTYX6iPbMw==}
 
   ajv@8.20.0:
     resolution: {integrity: sha512-Thbli+OlOj+iMPYFBVBfJ3OmCAnaSyNn4M1vz9T6Gka5Jt9ba/HIR56joy65tY6kx/FCF5VXNB819Y7/GUrBGA==}
@@ -48915,6 +49065,10 @@ packages:
   detect-europe-js@0.1.2:
     resolution: {integrity: sha512-lgdERlL3u0aUdHocoouzT10d9I89VVhk0qNRmll7mXdGfJT1/wqZ2ZLA4oJAjeACPY5fT1wsbq2AT+GkuInsow==}
 
+  detect-indent@6.1.0:
+    resolution: {integrity: sha512-reYkTUJAZb9gUuZ2RvVCNhVHdg62RHnJ7WJl8ftMi4diZ6NWlciOzQN88pUhSELEwflJht4oQDv0F0BMlwaYtA==}
+    engines: {node: '>=8'}
+
   detect-libc@2.1.2:
     resolution: {integrity: sha512-Btj2BOOO83o3WyH59e8MgXsxEQVcarkUOpEYrubB0urwnN10yQ364rsiByU11nZlqWYZm05i/of7io4mzihBtQ==}
     engines: {node: '>=8'}
@@ -49320,6 +49474,9 @@ packages:
 
   es6-iterator@2.0.3:
     resolution: {integrity: sha512-zw4SRzoUkd+cl+ZoE15A9o1oQd920Bb0iOJMQkQhl3jNc03YqVjAhG7scf9C5KWRU/R13Orf588uCC6525o02g==}
+
+  es6-promise@3.3.1:
+    resolution: {integrity: sha512-SOp9Phqvqn7jtEUxPWdWfWoLmyt2VaJ6MpvP9Comy1MceMXqE6bxvaTu4iaxpYYPzhny28Lc+M87/c2cPK6lDg==}
 
   es6-symbol@3.1.4:
     resolution: {integrity: sha512-U9bFFjX8tFiATgtkJ1zg25+KviIXpgRvRHS8sau3GfhVzThRQrOeksPeT0BWW2MNZs1OEWJ1DPXOQMn0KKRkvg==}
@@ -50873,6 +51030,9 @@ packages:
 
   json-parse-even-better-errors@2.3.1:
     resolution: {integrity: sha512-xyFwyhro/JEof6Ghe2iz2NcXoj2sloNsWr/XsERDK/oiPCfaNhl5ONfp+jQdAZRQQ0IJWNzH9zIZF7li91kh2w==}
+
+  json-schema-traverse@0.4.1:
+    resolution: {integrity: sha512-xbbCH5dCYU5T8LcEhhuh7HJ88HXuW3qsI3Y0zOZFKfZEHcpWiHU/Jxzk629Brsab/mMiHQti9wMP+845RPe3Vg==}
 
   json-schema-traverse@1.0.0:
     resolution: {integrity: sha512-NM8/P9n3XjXhIZn1lLhkFaACTOURQXjWhV4BA/RnOv8xvgqtqpAX9IO4mRQxSx1Rlo4tqzeqb0sOlruaOy3dug==}
@@ -52750,6 +52910,9 @@ packages:
   safer-buffer@2.1.2:
     resolution: {integrity: sha512-YZo3K82SD7Riyi0E1EQPojLz7kpepnSQI9IyPbHHg1XXXevb5dJI7tpyN2ADxGcQbHG7vcyRHk0cbwqcQriUtg==}
 
+  sander@0.5.1:
+    resolution: {integrity: sha512-3lVqBir7WuKDHGrKRDn/1Ye3kwpXaDOMsiRP1wd6wpZW56gJhsbp5RqQpA6JG/P+pkXizygnr1dKR8vzWaVsfA==}
+
   sandwich-stream@2.0.2:
     resolution: {integrity: sha512-jLYV0DORrzY3xaz/S9ydJL6Iz7essZeAfnAavsJ+zsJGZ1MOnsS52yRjU3uF3pJa/lla7+wisp//fxOwOH8SKQ==}
     engines: {node: '>= 0.10'}
@@ -53007,6 +53170,10 @@ packages:
 
   sonic-boom@4.2.1:
     resolution: {integrity: sha512-w6AxtubXa2wTXAUsZMMWERrsIRAdrK0Sc+FUytWvYAhBJLyuI4llrMIC1DtlNSdI99EI86KZum2MMq3EAZlF9Q==}
+
+  sorcery@0.11.1:
+    resolution: {integrity: sha512-o7npfeJE6wi6J9l0/5LKshFzZ2rMatRiCDwYeDQaOzqdzRJwALhX7mk/A/ecg6wjMu7wdZbmXfD2S/vpOg0bdQ==}
+    hasBin: true
 
   sort-keys-length@1.0.1:
     resolution: {integrity: sha512-GRbEOUqCxemTAk/b32F2xa8wDTs+Z1QHOkbhJDQTvv/6G3ZkbJ+frYWsTcc7cBB3Fu4wy4XlLCuNtJuMn7Gsvw==}
@@ -53290,21 +53457,21 @@ packages:
     peerDependencies:
       svelte: ^5.55.7
 
-  svelte-preprocess@6.0.6:
-    resolution: {integrity: sha512-LPHkzQFTATAgUG954hJmNYrfG1Yt6jV8pR4QAx1fCK2ATZKbedopInM4htHw/Aow+x37spXSAKSKRWubVBGvtQ==}
-    engines: {node: '>= 18.0.0'}
+  svelte-preprocess@5.1.4:
+    resolution: {integrity: sha512-IvnbQ6D6Ao3Gg6ftiM5tdbR6aAETwjhHV+UKGf5bHGYR69RQvF1ho0JKPcbUON4vy4R7zom13jPjgdOWCQ5hDA==}
+    engines: {node: '>= 16.0.0'}
     peerDependencies:
       '@babel/core': ^7.29.6
       coffeescript: ^2.5.1
       less: ^3.11.3 || ^4.0.0
       postcss: ^8.5.23
-      postcss-load-config: '>=3'
+      postcss-load-config: ^2.1.0 || ^3.0.0 || ^4.0.0 || ^5.0.0
       pug: ^3.0.0
       sass: ^1.26.8
-      stylus: '>=0.55'
-      sugarss: ^2.0.0 || ^3.0.0 || ^4.0.0 || ^5.0.0
+      stylus: ^0.55.0
+      sugarss: ^2.0.0 || ^3.0.0 || ^4.0.0
       svelte: ^5.55.7
-      typescript: ^5.0.0 || ^6.0.0
+      typescript: '>=3.9.5 || ^4.0.0 || ^5.0.0'
     peerDependenciesMeta:
       '@babel/core':
         optional: true
@@ -53786,6 +53953,9 @@ packages:
     hasBin: true
     peerDependencies:
       browserslist: ^4.28.7
+
+  uri-js@4.4.1:
+    resolution: {integrity: sha512-7rKUyy33Q1yc98pQ1DAmLtwX109F7TIfWlW1Ydo8Wl1ii1SeHieeh0HHfPeL2fMXK6z0s8ecKs9frCuLJvndBg==}
 
   url-loader@4.1.1:
     resolution: {integrity: sha512-3BTV812+AVHHOJQO8O5MkWgZ5aosP7GnROJwvzLS9hWDj00lZ6Z0wNak423Lp9PBZN05N+Jk/N5Si8jRAlGyWA==}
@@ -54946,7 +55116,7 @@ snapshots:
 
   '@eslint/eslintrc@2.1.4(supports-color@8.1.1)':
     dependencies:
-      ajv: 8.20.0
+      ajv: 6.15.0
       debug: 4.4.3(supports-color@8.1.1)
       espree: 9.6.1
       globals: 13.24.0
@@ -57021,6 +57191,10 @@ snapshots:
       - react-native-b4a
       - supports-color
 
+  '@redis/client@6.4.0(@opentelemetry/api@1.10.0)':
+    optionalDependencies:
+      '@opentelemetry/api': 1.10.0
+
   '@remirror/core-constants@3.0.0': {}
 
   '@rtsao/scc@1.1.0': {}
@@ -57887,6 +58061,8 @@ snapshots:
 
   '@types/png-chunks-extract@1.0.2': {}
 
+  '@types/pug@2.0.10': {}
+
   '@types/qrcode@1.5.5':
     dependencies:
       '@types/node': 22.20.8
@@ -58389,14 +58565,21 @@ snapshots:
     dependencies:
       ajv: 8.20.0
 
-  ajv-keywords@3.5.2(ajv@8.20.0):
+  ajv-keywords@3.5.2(ajv@6.15.0):
     dependencies:
-      ajv: 8.20.0
+      ajv: 6.15.0
 
   ajv-keywords@5.1.0(ajv@8.20.0):
     dependencies:
       ajv: 8.20.0
       fast-deep-equal: 3.1.3
+
+  ajv@6.15.0:
+    dependencies:
+      fast-deep-equal: 3.1.3
+      fast-json-stable-stringify: 2.1.0
+      json-schema-traverse: 0.4.1
+      uri-js: 4.4.1
 
   ajv@8.20.0:
     dependencies:
@@ -58685,7 +58868,7 @@ snapshots:
       '@istanbuljs/load-nyc-config': 1.1.0
       '@istanbuljs/schema': 0.1.6
       istanbul-lib-instrument: 5.2.1(supports-color@8.1.1)
-      test-exclude: 6.0.0
+      test-exclude: 6.0.0(patch_hash=398e8a85766bbda534453c9722cc28d070f277510f3d08937aa9c10244098922)
     transitivePeerDependencies:
       - supports-color
 
@@ -59837,6 +60020,8 @@ snapshots:
 
   detect-europe-js@0.1.2: {}
 
+  detect-indent@6.1.0: {}
+
   detect-libc@2.1.2: {}
 
   detect-newline@3.1.0: {}
@@ -60337,6 +60522,8 @@ snapshots:
       es5-ext: 0.10.64
       es6-symbol: 3.1.4
 
+  es6-promise@3.3.1: {}
+
   es6-symbol@3.1.4:
     dependencies:
       d: 1.0.2
@@ -60618,7 +60805,7 @@ snapshots:
       '@humanwhocodes/module-importer': 1.0.1
       '@nodelib/fs.walk': 1.2.8
       '@ungap/structured-clone': 1.4.0
-      ajv: 8.20.0
+      ajv: 6.15.0
       chalk: 4.1.2
       cross-spawn: 7.1.2
       debug: 4.4.3(supports-color@8.1.1)
@@ -62544,6 +62731,8 @@ snapshots:
 
   json-parse-even-better-errors@2.3.1: {}
 
+  json-schema-traverse@0.4.1: {}
+
   json-schema-traverse@1.0.0: {}
 
   json-schema-typed@7.0.3: {}
@@ -63185,7 +63374,7 @@ snapshots:
       - webpack-cli
       - webpack-dev-server
 
-  minio@8.0.7:
+  minio@8.0.7(patch_hash=934e355a562620224c5a14ed720a994743c718ad450c96dc76e33ecf0d229d39):
     dependencies:
       async: 3.2.6
       block-stream2: 2.1.0
@@ -63196,7 +63385,7 @@ snapshots:
       ipaddr.js: 2.5.0
       lodash: 4.18.1
       mime-types: 2.1.35
-      query-string: 7.1.3
+      query-string: 7.1.3(patch_hash=fa8a15a2563dc279b2eb85ff7ea6aa6e713f827782f27b6beea9091ee5563d11)
       stream-json: 3.9.0
       through2: 4.0.2
       xml2js: 0.6.2
@@ -63892,6 +64081,15 @@ snapshots:
       postcss: 8.5.35
       ts-node: 10.9.2(@types/node@22.20.8)(typescript@5.9.3)
 
+  postcss-load-config@4.0.2(postcss@8.5.35)(ts-node@10.9.2(@types/node@24.19.5)(typescript@5.9.3)):
+    dependencies:
+      lilconfig: 3.1.5
+      yaml: 2.9.1
+    optionalDependencies:
+      postcss: 8.5.35
+      ts-node: 10.9.2(@types/node@24.19.5)(typescript@5.9.3)
+    optional: true
+
   postcss-load-config@6.0.1(jiti@1.21.7)(postcss@8.5.35)(yaml@2.9.1):
     dependencies:
       lilconfig: 3.1.5
@@ -63899,15 +64097,6 @@ snapshots:
       jiti: 1.21.7
       postcss: 8.5.35
       yaml: 2.9.1
-
-  postcss-load-config@6.0.1(jiti@2.7.0)(postcss@8.5.35)(yaml@2.9.1):
-    dependencies:
-      lilconfig: 3.1.5
-    optionalDependencies:
-      jiti: 2.7.0
-      postcss: 8.5.35
-      yaml: 2.9.1
-    optional: true
 
   postcss-loader@7.3.4(esbuild@0.25.12)(postcss@8.5.35)(sharp@0.35.6(@types/node@22.20.8))(typescript@5.9.3)(webpack-cli@5.1.4)(webpack-dev-server@5.2.7)(webpack@5.114.1):
     dependencies:
@@ -64249,7 +64438,7 @@ snapshots:
       es-define-property: 1.0.1
       side-channel: 1.1.1
 
-  query-string@7.1.3:
+  query-string@7.1.3(patch_hash=fa8a15a2563dc279b2eb85ff7ea6aa6e713f827782f27b6beea9091ee5563d11):
     dependencies:
       decode-uri-component: 0.5.1
       filter-obj: 1.1.0
@@ -64545,6 +64734,13 @@ snapshots:
 
   safer-buffer@2.1.2: {}
 
+  sander@0.5.1:
+    dependencies:
+      es6-promise: 3.3.1
+      graceful-fs: 4.2.12
+      mkdirp: 0.5.6
+      rimraf: 2.7.1
+
   sandwich-stream@2.0.2: {}
 
   sanitize-filename@1.6.5:
@@ -64591,8 +64787,8 @@ snapshots:
   schema-utils@3.3.0:
     dependencies:
       '@types/json-schema': 7.0.15
-      ajv: 8.20.0
-      ajv-keywords: 3.5.2(ajv@8.20.0)
+      ajv: 6.15.0
+      ajv-keywords: 3.5.2(ajv@6.15.0)
 
   schema-utils@4.8.7(esbuild@0.25.12)(postcss@8.5.35)(sharp@0.35.6(@types/node@22.20.8))(webpack-cli@5.1.4)(webpack-dev-server@5.2.7)(webpack@5.114.1):
     dependencies:
@@ -64928,6 +65124,13 @@ snapshots:
     dependencies:
       atomic-sleep: 1.0.0
 
+  sorcery@0.11.1:
+    dependencies:
+      '@jridgewell/sourcemap-codec': 1.6.0
+      buffer-crc32: 1.0.0
+      minimist: 1.2.8
+      sander: 0.5.1
+
   sort-keys-length@1.0.1:
     dependencies:
       sort-keys: 1.1.2
@@ -65242,8 +65445,13 @@ snapshots:
       svelte-dev-helper: 1.1.9
       svelte-hmr: 0.14.12(svelte@5.62.0)
 
-  svelte-preprocess@6.0.6(@babel/core@7.29.21(supports-color@8.1.1))(postcss-load-config@4.0.2(postcss@8.5.35)(ts-node@10.9.2(@types/node@22.20.8)(typescript@5.9.3)))(postcss@8.5.35)(sass@1.109.0)(svelte@5.62.0)(typescript@5.9.3):
+  svelte-preprocess@5.1.4(@babel/core@7.29.21(supports-color@8.1.1))(postcss-load-config@4.0.2(postcss@8.5.35)(ts-node@10.9.2(@types/node@22.20.8)(typescript@5.9.3)))(postcss@8.5.35)(sass@1.109.0)(svelte@5.62.0)(typescript@5.9.3):
     dependencies:
+      '@types/pug': 2.0.10
+      detect-indent: 6.1.0
+      magic-string: 0.30.21
+      sorcery: 0.11.1
+      strip-indent: 3.0.0
       svelte: 5.62.0
     optionalDependencies:
       '@babel/core': 7.29.21(supports-color@8.1.1)
@@ -65252,13 +65460,18 @@ snapshots:
       sass: 1.109.0
       typescript: 5.9.3
 
-  svelte-preprocess@6.0.6(@babel/core@7.29.21(supports-color@8.1.1))(postcss-load-config@6.0.1(jiti@2.7.0)(postcss@8.5.35)(yaml@2.9.1))(postcss@8.5.35)(sass@1.109.0)(svelte@5.62.0)(typescript@5.9.3):
+  svelte-preprocess@5.1.4(@babel/core@7.29.21(supports-color@8.1.1))(postcss-load-config@4.0.2(postcss@8.5.35)(ts-node@10.9.2(@types/node@24.19.5)(typescript@5.9.3)))(postcss@8.5.35)(sass@1.109.0)(svelte@5.62.0)(typescript@5.9.3):
     dependencies:
+      '@types/pug': 2.0.10
+      detect-indent: 6.1.0
+      magic-string: 0.30.21
+      sorcery: 0.11.1
+      strip-indent: 3.0.0
       svelte: 5.62.0
     optionalDependencies:
       '@babel/core': 7.29.21(supports-color@8.1.1)
       postcss: 8.5.35
-      postcss-load-config: 6.0.1(jiti@2.7.0)(postcss@8.5.35)(yaml@2.9.1)
+      postcss-load-config: 4.0.2(postcss@8.5.35)(ts-node@10.9.2(@types/node@24.19.5)(typescript@5.9.3))
       sass: 1.109.0
       typescript: 5.9.3
 
@@ -65416,7 +65629,7 @@ snapshots:
       commander: 2.20.3
       source-map-support: 0.5.21
 
-  test-exclude@6.0.0:
+  test-exclude@6.0.0(patch_hash=398e8a85766bbda534453c9722cc28d070f277510f3d08937aa9c10244098922):
     dependencies:
       '@istanbuljs/schema': 0.1.6
       glob: 14.0.9
@@ -65911,6 +66124,10 @@ snapshots:
       browserslist: 4.29.6
       escalade: 3.2.0
       picocolors: 1.1.1
+
+  uri-js@4.4.1:
+    dependencies:
+      punycode: 2.3.1
 
   url-loader@4.1.1(esbuild@0.28.2)(file-loader@6.2.0(esbuild@0.28.2)(postcss@8.5.35)(sharp@0.35.6(@types/node@24.19.5))(webpack-cli@5.1.4)(webpack-dev-server@5.2.7)(webpack@5.114.1))(postcss@8.5.35)(sharp@0.35.6(@types/node@24.19.5))(webpack-cli@5.1.4)(webpack-dev-server@5.2.7)(webpack@5.114.1):
     dependencies:

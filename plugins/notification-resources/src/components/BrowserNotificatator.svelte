@@ -14,9 +14,15 @@
 -->
 <script lang="ts">
   import { AccountRole, Class, Doc, getCurrentAccount, Ref } from '@hcengineering/core'
-  import notification, { BrowserNotification } from '@hcengineering/notification'
+  import notification, { BrowserNotification, type CommonInboxNotification } from '@hcengineering/notification'
   import { createQuery, getClient } from '@hcengineering/presentation'
-  import { addNotification, getCurrentResolvedLocation, languageStore, Location, NotificationSeverity } from '@hcengineering/ui'
+  import {
+    addNotification,
+    getCurrentResolvedLocation,
+    languageStore,
+    Location,
+    NotificationSeverity
+  } from '@hcengineering/ui'
   import view from '@hcengineering/view'
   import { parseLinkId } from '@hcengineering/view-resources'
   import { Analytics } from '@hcengineering/analytics'
@@ -24,7 +30,8 @@
   import { getResource, translate, type IntlString } from '@hcengineering/platform'
   import { get } from 'svelte/store'
 
-  import { checkPermission, pushAllowed, subscribePush } from '../utils'
+  import { canAskPopups, checkPermission, pushAllowed, showPopupNotification, subscribePush } from '../utils'
+  import PopupPermission from './PopupPermission.svelte'
   import Notification from './Notification.svelte'
 
   async function check (allowed: boolean): Promise<void> {
@@ -96,24 +103,37 @@
     return label
   }
 
+  /** The server writes the title in English; the inbox message has the same title for every language. */
+  async function localTitle (value: BrowserNotification): Promise<string> {
+    const message = await client.findOne(notification.class.CommonInboxNotification, {
+      _id: value.tag as Ref<CommonInboxNotification>
+    })
+    if (message?.header === undefined || !/^(departments|materials):/.test(message.header)) {
+      return await localize(value.title)
+    }
+    return await translate(message.header, { ...message.intlParams, ...message.props }, get(languageStore))
+  }
+
   async function notify (value: BrowserNotification): Promise<void> {
     const _id: Ref<Doc> | undefined = value.objectId
 
     const getSidebarObject = await getResource(workbench.function.GetSidebarObject)
     const sidebarObjectId = getSidebarObject()?._id
 
-    if (_id && _id === sidebarObjectId) {
+    const looking = !document.hidden && document.hasFocus()
+    if (looking && _id && _id === sidebarObjectId) {
       await removeNotification(value)
       return
     }
 
     const locObjectId = await getObjectIdFromLocation(getCurrentResolvedLocation())
 
-    if (_id && _id === locObjectId) {
+    if (looking && _id && _id === locObjectId) {
       await removeNotification(value)
       return
     }
-    value = { ...value, title: await localize(value.title), body: await localize(value.body) }
+    value = { ...value, title: await localTitle(value), body: await localize(value.body) }
+    showPopupNotification(value)
     addNotification(
       value.title,
       value.body,
@@ -132,6 +152,23 @@
   }
 
   const query = createQuery()
+
+  // Ask once whether messages may pop up on the computer, also when this page is in the background.
+  const askedKey = 'auraplex.popups.asked'
+  if (canAskPopups() && account.role !== AccountRole.ReadOnlyGuest && localStorage.getItem(askedKey) === null) {
+    localStorage.setItem(askedKey, '1')
+    const zh = get(languageStore) === 'zh'
+    addNotification(
+      zh ? '要不要打开电脑提醒？' : 'Show pop-ups on this computer?',
+      zh
+        ? '有新消息、新任务时，电脑右下角会弹出来。这个网页要开着，可以放在后台。'
+        : 'New messages and tasks pop up on your screen while this page is open, even in the background.',
+      PopupPermission,
+      undefined,
+      NotificationSeverity.Info,
+      'popup-permission'
+    )
+  }
 
   $: void check($pushAllowed)
 </script>

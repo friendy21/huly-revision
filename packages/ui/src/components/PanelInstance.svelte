@@ -15,7 +15,8 @@
 -->
 <script lang="ts">
   import { getResourceC } from '@hcengineering/platform'
-  import { afterUpdate, onMount } from 'svelte'
+  import { onMount } from 'svelte'
+  import { afterUpdate } from '../afterUpdate'
 
   import { deviceOptionsStore as deviceInfo, resizeObserver } from '..'
   import { closePanel, PanelProps, panelstore } from '../panelup'

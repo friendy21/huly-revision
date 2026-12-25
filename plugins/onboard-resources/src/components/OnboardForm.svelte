@@ -14,7 +14,13 @@
 -->
 <script lang="ts">
   import { LoginInfo, WorkspaceLoginInfo } from '@hcengineering/login'
-  import { getAccount, getAccountDisplayName, getWorkspaces, navigateToWorkspace } from '@hcengineering/login-resources'
+  import {
+    getAccountClient,
+    getAccount,
+    getAccountDisplayName,
+    getWorkspaces,
+    navigateToWorkspace
+  } from '@hcengineering/login-resources'
   import { OK } from '@hcengineering/platform'
   import { onMount } from 'svelte'
   import { Analytics } from '@hcengineering/analytics'
@@ -52,7 +58,20 @@
   }
 
   onMount(async () => {
-    account = await getAccount()
+    const current = await getAccount()
+    if (current?.token != null) {
+      try {
+        const info = await getAccountClient(current.token).getJoinRequestStatus()
+        if (info.enabled && !info.canCreate) {
+          goToLogin('selectWorkspace')
+          return
+        }
+      } catch {
+        goToLogin('selectWorkspace')
+        return
+      }
+    }
+    account = current
     if (account != null) {
       await ensureConfirmed(account)
     } else {

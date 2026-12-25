@@ -1,5 +1,5 @@
 // Copyright © 2026 Auraplex. Licensed under the Eclipse Public License, Version 2.0.
-import type { Domain } from '@hcengineering/core'
+import type { Class, Domain, Mixin as MixinOf, Obj, Ref } from '@hcengineering/core'
 import {
   ArrOf,
   Hidden,
@@ -32,6 +32,14 @@ import departments, {
   type DashboardLayout,
   type CustomerWork,
   type OrderFlow,
+  type OrderPhoto,
+  type OrderPrice,
+  type OrderShare,
+  type WorkOrder,
+  type WorkOrderMail,
+  type WorkOrderMedia,
+  type TvCard,
+  type TvSettings,
   type OrderRule,
   type RuleRun
 } from '@hcengineering/departments'
@@ -39,6 +47,8 @@ import departments, {
 import { TProblem } from './problem'
 
 export const DOMAIN_ORDERS = 'orders' as Domain
+/** Prices are kept apart from the orders and are read only through checked requests. */
+export const DOMAIN_ORDER_PRICES = 'order_prices' as Domain
 /** Tracking records live in their own table so their volume never slows the rest down. */
 export const DOMAIN_AUDIT = 'audit' as Domain
 
@@ -81,8 +91,101 @@ export class TDepartmentAccess extends TDepartment implements DepartmentAccess {
 // Icons of other plugins, by id, so this model does not depend on their packages.
 const icon = (id: string): any => id as any
 
+@Model(departments.class.TvSettings, core.class.Doc, DOMAIN_ORDERS)
+export class TTvSettings extends TDoc implements TvSettings {
+  @Hidden() welcome?: string
+  @Hidden() subtitle?: string
+  @Hidden() sideTitle?: string
+  @Hidden() images?: string[]
+  @Hidden() language?: TvSettings['language']
+  @Hidden() key?: string
+}
+
+@Model(departments.class.TvCard, core.class.Doc, DOMAIN_ORDERS)
+export class TTvCard extends TDoc implements TvCard {
+  @Hidden() kind!: TvCard['kind']
+  @Hidden() title!: string
+  @Hidden() text?: string
+  @Hidden() lines?: TvCard['lines']
+  @Hidden() at?: number
+  @Hidden() status?: TvCard['status']
+}
+
+@Model(departments.class.OrderPrice, core.class.Doc, DOMAIN_ORDER_PRICES)
+export class TOrderPrice extends TDoc implements OrderPrice {
+  @Hidden() total!: string
+  @Hidden() paid!: string
+  @Hidden() currency!: string
+}
+
+@Model(departments.class.OrderShare, core.class.Doc, DOMAIN_ORDER_PRICES)
+export class TOrderShare extends TDoc implements OrderShare {
+  @Hidden() order!: OrderShare['order']
+  @Hidden() key!: string
+  @Hidden() actor!: OrderShare['actor']
+}
+
+@Model(departments.class.WorkOrder, core.class.Doc, DOMAIN_ORDERS)
+@UX(
+  departments.string.WorkOrders,
+  icon('view:icon:List'),
+  undefined,
+  'number',
+  undefined,
+  departments.string.WorkOrders
+)
+export class TWorkOrder extends TDoc implements WorkOrder {
+  @Hidden() number!: string
+  @Hidden() title!: string
+  @Hidden() kind!: WorkOrder['kind']
+  @Hidden() customer!: string
+  @Hidden() contact!: string
+  @Hidden() phone!: string
+  @Hidden() address!: string
+  @Hidden() order!: WorkOrder['order']
+  @Hidden() orderNumber!: string
+  @Hidden() date!: number
+  @Hidden() assignee!: WorkOrder['assignee']
+  @Hidden() actor!: WorkOrder['actor']
+  @Hidden() work!: string
+  @Hidden() parts!: WorkOrder['parts']
+  @Hidden() showPhotos!: boolean
+  @Hidden() signature!: WorkOrder['signature']
+  @Hidden() voided!: WorkOrder['voided']
+}
+
+@Model(departments.class.WorkOrderMedia, core.class.Doc, DOMAIN_ORDERS)
+export class TWorkOrderMedia extends TDoc implements WorkOrderMedia {
+  @Hidden() workOrder!: WorkOrderMedia['workOrder']
+  @Hidden() actor!: WorkOrderMedia['actor']
+  @Hidden() kind!: WorkOrderMedia['kind']
+  @Hidden() name!: string
+  @Hidden() thumb!: string
+  @Hidden() file!: WorkOrderMedia['file']
+}
+
+@Model(departments.class.WorkOrderMail, core.class.Doc, DOMAIN_ORDERS)
+export class TWorkOrderMail extends TDoc implements WorkOrderMail {
+  @Hidden() workOrder!: WorkOrderMail['workOrder']
+  @Hidden() actor!: WorkOrderMail['actor']
+  @Hidden() at!: number
+  @Hidden() to!: WorkOrderMail['to']
+  @Hidden() pdf!: boolean
+}
+
+@Model(departments.class.OrderPhoto, core.class.Doc, DOMAIN_ORDERS)
+export class TOrderPhoto extends TDoc implements OrderPhoto {
+  @Hidden() order!: OrderPhoto['order']
+  @Hidden() actor!: OrderPhoto['actor']
+  @Hidden() stage!: string
+  @Hidden() thumb!: string
+  @Hidden() file!: OrderPhoto['file']
+  @Hidden() hidden?: boolean
+}
+
 @Model(departments.class.OrderFlow, core.class.Doc, DOMAIN_ORDERS)
 export class TOrderFlow extends TDoc implements OrderFlow {
+  @Hidden() name?: OrderFlow['name']
   @Hidden() stages!: OrderFlow['stages']
 }
 
@@ -95,6 +198,9 @@ export class TOrder extends TDoc implements Order {
   @Prop(TypeString(), departments.string.Customer) customer!: string
   @Prop(TypeString(), departments.string.Note) note!: string
   @Prop(TypeAccountUuid(), departments.string.SalesOwner) salesOwner!: Order['salesOwner']
+  @Hidden() flow?: Order['flow']
+  @Hidden() flowName?: Order['flowName']
+  @Hidden() customStages?: Order['customStages']
   @Hidden() stages!: Order['stages']
   @Prop(TypeNumber(), departments.string.CurrentStage) current!: number
   @Prop(TypeString(), departments.string.OrderState) state!: Order['state']
@@ -102,6 +208,8 @@ export class TOrder extends TDoc implements Order {
   @Hidden() paidAmount?: Order['paidAmount']
   @Hidden() paidNote?: Order['paidNote']
   @Hidden() paidBy?: Order['paidBy']
+  @Hidden() paidPercent?: number
+  @Hidden() paymentReleased?: boolean
   @Hidden() channel?: Order['channel']
   @Hidden() component?: Order['component']
   @Hidden() document?: Order['document']
@@ -119,6 +227,8 @@ export class TOrderAction extends TDoc implements OrderAction {
   @Hidden() stageOrder?: string[]
   @Hidden() assignee?: OrderAction['assignee']
   @Hidden() step?: number
+  @Hidden() stepId?: string
+  @Hidden() estimateDays?: number
   @Hidden() target?: string
   @Hidden() name?: string
   @Hidden() department?: OrderAction['department']
@@ -126,6 +236,8 @@ export class TOrderAction extends TDoc implements OrderAction {
   @Hidden() previousAssignee?: OrderAction['previousAssignee']
   @Hidden() paidAmount?: string
   @Hidden() paidNote?: string
+  @Hidden() paidPercent?: number
+  @Hidden() release?: boolean
   @Prop(TypeString(), departments.string.Note) reason?: string
 }
 
@@ -214,78 +326,209 @@ export class TCustomerWork extends TDoc implements CustomerWork {
   @Hidden() labels?: string[]
 }
 export function createModel (builder: Builder): void {
-  builder.createModel(TProblem, TCustomerWork, TDashboardLayout, TDepartmentAccess, TDepartmentAutoMembers, TOrderFlow, TOrder, TOrderAction, TOrderRule, TRuleRun, TAuditEvent, TTrackingSettings, TModuleSettings, TModuleGrant)
-  builder.mixin(departments.class.Problem, core.class.Class, core.mixin.IndexConfiguration, {
-    indexes: [],
-    searchDisabled: true
-  })
+  builder.createModel(
+    TProblem,
+    TCustomerWork,
+    TDashboardLayout,
+    TDepartmentAccess,
+    TDepartmentAutoMembers,
+    TOrderFlow,
+    TTvSettings,
+    TTvCard,
+    TOrderPhoto,
+    TOrderPrice,
+    TOrderShare,
+    TWorkOrder,
+    TWorkOrderMedia,
+    TWorkOrderMail,
+    TOrder,
+    TOrderAction,
+    TOrderRule,
+    TRuleRun,
+    TAuditEvent,
+    TTrackingSettings,
+    TModuleSettings,
+    TModuleGrant
+  )
+  for (const cls of [
+    departments.class.Problem,
+    departments.class.OrderPrice,
+    departments.class.OrderShare,
+    departments.class.WorkOrder,
+    departments.class.WorkOrderMedia,
+    departments.class.WorkOrderMail
+  ]) {
+    builder.mixin(cls, core.class.Class, core.mixin.IndexConfiguration, { indexes: [], searchDisabled: true })
+  }
   // Inbox: show orders by number and title, and open them on the orders page.
   // Mixin ids are written out so this model does not need the view model package.
-  builder.mixin(departments.class.Order, core.class.Class, 'view:mixin:ObjectTitle' as any, {
-    titleProvider: departments.function.OrderTitle
-  })
-  builder.mixin(departments.class.Order, core.class.Class, 'view:mixin:ObjectIdentifier' as any, {
-    provider: departments.function.OrderTitle
-  })
-  builder.mixin(departments.class.Order, core.class.Class, 'view:mixin:ObjectPanel' as any, {
-    component: departments.component.OrderPanel
-  })
-  builder.createDoc(workbench.class.Application, core.space.Model, {
-    label: departments.string.Dashboard,
-    icon: icon('tracker:icon:TimeReport'),
-    alias: 'dashboard',
-    hidden: false,
-    position: 'top',
-    order: -101,
-    component: departments.component.Dashboard
-  }, departments.app.Dashboard)
-  builder.createDoc(workbench.class.Application, core.space.Model, {
-    label: departments.string.TodayTasks,
-    icon: icon('view:icon:TodoList'),
-    alias: 'today-tasks',
-    hidden: false,
-    position: 'top',
-    order: -100,
-    component: departments.component.TodayTasks
-  }, departments.app.TodayTasks)
-  builder.createDoc(workbench.class.Application, core.space.Model, {
-    label: departments.string.Tracking,
-    icon: icon('view:icon:Eye'),
-    alias: 'tracking',
-    hidden: false,
-    navigatorModel: {
-      specials: [
-        { id: 'log', label: departments.string.ActivityLog, icon: icon('activity:icon:Activity'), component: departments.component.ActivityLog },
-        { id: 'workload', label: departments.string.Workload, icon: icon('tracker:icon:TimeReport'), component: departments.component.Workload },
-        { id: 'settings', label: departments.string.TrackingSettings, icon: icon('setting:icon:Setting'), component: departments.component.TrackingSettingsPage }
-      ],
-      spaces: []
+  builder.mixin(
+    departments.class.Order,
+    core.class.Class,
+    'view:mixin:ObjectTitle' as Ref<MixinOf<Class<Obj> & Record<string, unknown>>>,
+    {
+      titleProvider: departments.function.OrderTitle
     }
-  }, departments.app.Tracking)
-  builder.createDoc(workbench.class.Application, core.space.Model, {
-    label: departments.string.Orders,
-    icon: icon('view:icon:TodoList'),
-    alias: 'orders',
-    hidden: false,
-    navigatorModel: {
-      specials: [
-        { id: 'orders', label: departments.string.Orders, icon: icon('view:icon:List'), component: departments.component.Orders },
-        { id: 'board', label: departments.string.OrderBoard, icon: icon('view:icon:Table'), component: departments.component.OrderBoard },
-        { id: 'timeline', label: departments.string.OrderTimeline, icon: icon('calendar:icon:Calendar'), component: departments.component.OrderTimeline },
-        { id: 'flow', label: departments.string.OrderFlow, icon: icon('view:icon:Tree'), component: departments.component.OrderFlowSettings },
-        { id: 'rules', label: departments.string.OrderRules, icon: icon('setting:icon:Setting'), component: departments.component.OrderRules }
-      ],
-      spaces: []
+  )
+  builder.mixin(
+    departments.class.Order,
+    core.class.Class,
+    'view:mixin:ObjectIdentifier' as Ref<MixinOf<Class<Obj> & Record<string, unknown>>>,
+    {
+      provider: departments.function.OrderTitle
     }
-  }, departments.app.Orders)
-  builder.createDoc(workbench.class.Application, core.space.Model, {
-    label: departments.string.Departments,
-    icon: hr.icon.Department,
-    alias: departmentsId,
-    hidden: false,
-    navigatorModel: {
-      specials: [{ id: 'directory', label: departments.string.Departments, icon: hr.icon.Department, component: departments.component.Directory }],
-      spaces: []
+  )
+  builder.mixin(
+    departments.class.Order,
+    core.class.Class,
+    'view:mixin:ObjectPanel' as Ref<MixinOf<Class<Obj> & Record<string, unknown>>>,
+    {
+      component: departments.component.OrderPanel
     }
-  }, departments.app.Departments)
+  )
+  builder.createDoc(
+    workbench.class.Application,
+    core.space.Model,
+    {
+      label: departments.string.Dashboard,
+      icon: icon('tracker:icon:TimeReport'),
+      alias: 'dashboard',
+      hidden: false,
+      position: 'top',
+      order: -101,
+      component: departments.component.Dashboard
+    },
+    departments.app.Dashboard
+  )
+  builder.createDoc(
+    workbench.class.Application,
+    core.space.Model,
+    {
+      label: departments.string.TodayTasks,
+      icon: icon('view:icon:TodoList'),
+      alias: 'today-tasks',
+      hidden: false,
+      position: 'top',
+      order: -100,
+      component: departments.component.TodayTasks
+    },
+    departments.app.TodayTasks
+  )
+  builder.createDoc(
+    workbench.class.Application,
+    core.space.Model,
+    {
+      label: departments.string.Tracking,
+      icon: icon('view:icon:Eye'),
+      alias: 'tracking',
+      hidden: false,
+      navigatorModel: {
+        specials: [
+          {
+            id: 'log',
+            label: departments.string.ActivityLog,
+            icon: icon('activity:icon:Activity'),
+            component: departments.component.ActivityLog
+          },
+          {
+            id: 'workload',
+            label: departments.string.Workload,
+            icon: icon('tracker:icon:TimeReport'),
+            component: departments.component.Workload
+          },
+          {
+            id: 'settings',
+            label: departments.string.TrackingSettings,
+            icon: icon('setting:icon:Setting'),
+            component: departments.component.TrackingSettingsPage
+          }
+        ],
+        spaces: []
+      }
+    },
+    departments.app.Tracking
+  )
+  builder.createDoc(
+    workbench.class.Application,
+    core.space.Model,
+    {
+      label: departments.string.Orders,
+      icon: icon('view:icon:TodoList'),
+      alias: 'orders',
+      hidden: false,
+      navigatorModel: {
+        specials: [
+          {
+            id: 'orders',
+            label: departments.string.Orders,
+            icon: icon('view:icon:List'),
+            component: departments.component.Orders
+          },
+          {
+            id: 'work-orders',
+            label: departments.string.WorkOrders,
+            icon: icon('view:icon:Setting'),
+            component: departments.component.WorkOrders
+          },
+          {
+            id: 'board',
+            label: departments.string.OrderBoard,
+            icon: icon('view:icon:Table'),
+            component: departments.component.OrderBoard
+          },
+          {
+            id: 'timeline',
+            label: departments.string.OrderTimeline,
+            icon: icon('calendar:icon:Calendar'),
+            component: departments.component.OrderTimeline
+          },
+          {
+            id: 'flow',
+            label: departments.string.OrderFlow,
+            icon: icon('view:icon:Tree'),
+            component: departments.component.OrderFlowSettings,
+            visibleIf: departments.function.IsOrderAdmin
+          },
+          {
+            id: 'tv',
+            label: departments.string.TvScreen,
+            icon: icon('view:icon:Table'),
+            component: departments.component.TvScreen,
+            visibleIf: departments.function.IsOrderAdmin
+          },
+          {
+            id: 'rules',
+            label: departments.string.OrderRules,
+            icon: icon('setting:icon:Setting'),
+            component: departments.component.OrderRules,
+            visibleIf: departments.function.IsOrderAdmin
+          }
+        ],
+        spaces: []
+      }
+    },
+    departments.app.Orders
+  )
+  builder.createDoc(
+    workbench.class.Application,
+    core.space.Model,
+    {
+      label: departments.string.Departments,
+      icon: hr.icon.Department,
+      alias: departmentsId,
+      hidden: false,
+      navigatorModel: {
+        specials: [
+          {
+            id: 'directory',
+            label: departments.string.Departments,
+            icon: hr.icon.Department,
+            component: departments.component.Directory
+          }
+        ],
+        spaces: []
+      }
+    },
+    departments.app.Departments
+  )
 }

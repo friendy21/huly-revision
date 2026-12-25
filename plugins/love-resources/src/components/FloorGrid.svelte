@@ -13,8 +13,8 @@
 // limitations under the License.
 -->
 <script lang="ts">
-  import { createEventDispatcher, afterUpdate, onMount } from 'svelte'
-  import { resizeObserver, isSafari, deviceOptionsStore as deviceInfo } from '@hcengineering/ui'
+  import { createEventDispatcher, onMount } from 'svelte'
+  import { afterUpdate, resizeObserver, isSafari, deviceOptionsStore as deviceInfo } from '@hcengineering/ui'
   import { GRID_WIDTH } from '@hcengineering/love'
 
   export let floorContainer: HTMLDivElement

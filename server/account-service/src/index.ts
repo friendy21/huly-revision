@@ -106,7 +106,7 @@ export function serveAccount (measureCtx: MeasureContext, brandings: BrandingMap
   const mailAuthToken = process.env.MAIL_AUTH_TOKEN
 
   const frontURL = process.env.FRONT_URL
-  const productName = process.env.PRODUCT_NAME
+  const productName = process.env.PRODUCT_NAME ?? 'Auraplex'
   const lang = process.env.LANGUAGE ?? 'en'
 
   const wsLivenessDaysRaw = process.env.WS_LIVENESS_DAYS
@@ -125,6 +125,17 @@ export function serveAccount (measureCtx: MeasureContext, brandings: BrandingMap
   setMetadata(account.metadata.ProductName, productName)
   setMetadata(account.metadata.OtpTimeToLiveSec, parseInt(process.env.OTP_TIME_TO_LIVE ?? '60'))
   setMetadata(account.metadata.OtpRetryDelaySec, parseInt(process.env.OTP_RETRY_DELAY ?? '60'))
+  const joinTarget = process.env.JOIN_REQUEST_WORKSPACE?.trim().toLowerCase()
+  if (
+    joinTarget !== undefined &&
+    joinTarget !== '' &&
+    !/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/.test(joinTarget)
+  ) {
+    measureCtx.warn('Invalid JOIN_REQUEST_WORKSPACE, join requests disabled')
+    setMetadata(account.metadata.JoinRequestWorkspace, undefined)
+  } else {
+    setMetadata(account.metadata.JoinRequestWorkspace, joinTarget)
+  }
   setMetadata(account.metadata.MAIL_URL, mailUrl)
   setMetadata(account.metadata.MAIL_AUTH_TOKEN, mailAuthToken)
 
