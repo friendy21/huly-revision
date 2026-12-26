@@ -40,13 +40,68 @@ jobs:
       NOMAD_TOKEN: ${{ secrets.NOMAD_TOKEN }}
     steps:
       - name: Check out
-        uses: actions/checkout@v4
-        with:
-          # Keep node_modules and build output between runs so Rush only rebuilds what changed.
-          clean: false
-          # Only this commit: about 50 MB, against about 270 MB for every branch with its full
-          # history. The server's connection to GitHub drops on long downloads, which can't resume.
-          fetch-depth: 1
+        # Not actions/checkout (one long download that can't resume). Uses git only, so the
+        # runner has no actions to download either.
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          # The server's connection to GitHub drops every few minutes, and a git download can't
+          # resume, so fetch in small pieces that are each retried: first the commit and its
+          # folder listing (a few MB), then the file contents 500 at a time. Files from earlier
+          # runs stay, so later runs only download what changed. Untracked files (node_modules,
+          # build output) are kept, so Rush only rebuilds what changed.
+          cd "$GITHUB_WORKSPACE"
+          [ -d .git ] || git init -q
+          if git remote get-url origin > /dev/null 2>&1; then
+            git remote set-url origin "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY"
+          else
+            git remote add origin "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY"
+          fi
+          git config gc.auto 0
+          git config http.version HTTP/1.1
+          git config http.lowSpeedLimit 1000
+          git config http.lowSpeedTime 60
+          git config remote.origin.promisor true
+          git config remote.origin.partialclonefilter blob:none
+          if [ -n "${GITHUB_TOKEN:-}" ]; then
+            basic="$(printf 'x-access-token:%s' "$GITHUB_TOKEN" | base64 -w0)"
+            echo "::add-mask::$basic"
+            git config "http.$GITHUB_SERVER_URL/.extraheader" "AUTHORIZATION: basic $basic"
+          fi
+
+          retry () {
+            local n
+            for n in 1 2 3 4 5 6 7 8 9 10; do
+              "$@" && return 0
+              echo "Download dropped (try $n of 10), trying again in $((n * 10)) s ..."
+              sleep $((n * 10))
+            done
+            return 1
+          }
+          fetch_files () {
+            git -c fetch.negotiationAlgorithm=noop fetch --quiet --no-tags --no-write-fetch-head \
+              --recurse-submodules=no --filter=blob:none --stdin origin < "$1"
+          }
+
+          retry git fetch --quiet --no-tags --depth=1 --filter=blob:none origin "+$GITHUB_SHA:refs/remotes/origin/deploy"
+
+          missing="$RUNNER_TEMP/checkout-missing"
+          git rev-list --objects --missing=print "$GITHUB_SHA" | sed -n 's/^?//p' > "$missing"
+          echo "Files to download: $(wc -l < "$missing")"
+          rm -f "$missing".part.*
+          split -l 500 "$missing" "$missing.part."
+          for part in "$missing".part.*; do
+            [ -e "$part" ] || continue
+            retry fetch_files "$part"
+          done
+
+          left="$(git rev-list --objects --missing=print "$GITHUB_SHA" | grep -c '^?' || true)"
+          if [ "$left" != 0 ]; then
+            echo "::error::$left files are still missing after the download."
+            exit 1
+          fi
+          git checkout --quiet --force --detach "$GITHUB_SHA"
+          git log -1 --format='Checked out %h %s'
 
       - name: Check settings
         env:
@@ -73,9 +128,25 @@ jobs:
           fi
 
       - name: Set up Node
-        uses: actions/setup-node@v4
-        with:
-          node-version: 22
+        # From nodejs.org with a resumable, checked download (actions/setup-node fetches it from
+        # GitHub in one piece). Kept between runs.
+        env:
+          NODE_VERSION: v22.24.0
+          NODE_SHA256: 041b90ba23e6cdf953295aa9eb437e4eba1e161eb492d52b63c1860ae428a463
+        run: |
+          base="$RUNNER_TOOL_CACHE/auraplex-node"
+          dir="$base/$NODE_VERSION"
+          if [ ! -x "$dir/bin/node" ]; then
+            mkdir -p "$base"
+            bash deploy/scripts/fetch-file.sh "https://nodejs.org/dist/$NODE_VERSION/node-$NODE_VERSION-linux-x64.tar.gz" "$base/node-$NODE_VERSION.tar.gz" "$NODE_SHA256"
+            rm -rf "$dir.unpack"
+            mkdir -p "$dir.unpack"
+            tar -xzf "$base/node-$NODE_VERSION.tar.gz" -C "$dir.unpack" --strip-components=1
+            mv "$dir.unpack" "$dir"
+            rm -f "$base/node-$NODE_VERSION.tar.gz"
+          fi
+          echo "$dir/bin" >> "$GITHUB_PATH"
+          "$dir/bin/node" --version
 
       - name: Install regctl
         # Uploads to Harbor in 50 MB pieces; Cloudflare refuses requests over 100 MB.
@@ -84,15 +155,10 @@ jobs:
           REGCTL_SHA256: 5d29de7d03b04b50e03d7504bf57430d0d0cb434ffa126989b09960f1b0180e4
         run: |
           dir="$RUNNER_TOOL_CACHE/regctl/$REGCTL_VERSION"
-          bin="$dir/regctl"
-          if ! echo "$REGCTL_SHA256  $bin" | sha256sum -c --status 2> /dev/null; then
-            mkdir -p "$dir"
-            curl -fsSL -o "$bin.download" "https://github.com/regclient/regclient/releases/download/$REGCTL_VERSION/regctl-linux-amd64"
-            echo "$REGCTL_SHA256  $bin.download" | sha256sum -c -
-            chmod +x "$bin.download"
-            mv "$bin.download" "$bin"
-          fi
-          echo "REGCTL=$bin" >> "$GITHUB_ENV"
+          mkdir -p "$dir"
+          bash deploy/scripts/fetch-file.sh "https://github.com/regclient/regclient/releases/download/$REGCTL_VERSION/regctl-linux-amd64" "$dir/regctl" "$REGCTL_SHA256"
+          chmod +x "$dir/regctl"
+          echo "REGCTL=$dir/regctl" >> "$GITHUB_ENV"
           # Keep the Harbor login in this run's temp folder, which the runner empties.
           echo "REGCTL_CONFIG=$RUNNER_TEMP/regctl/config.json" >> "$GITHUB_ENV"
 
@@ -121,12 +187,12 @@ jobs:
         env:
           BEFORE: ${{ github.event.before }}
         run: |
-          # The checkout has only this commit, so fetch the one before it (small: most files are shared).
-          if ! git fetch --quiet --depth=1 --no-tags origin "$BEFORE"; then
+          # The checkout has only this commit, so fetch the one before it: its folder listing only.
+          if ! git fetch --quiet --depth=1 --no-tags --filter=blob:none origin "$BEFORE"; then
             echo "Could not fetch the previous commit; skipping the model version check."
             exit 0
           fi
-          changed="$(git diff --name-only "$BEFORE" "$GITHUB_SHA" || true)"
+          changed="$(git diff --name-only --no-renames "$BEFORE" "$GITHUB_SHA" || true)"
           if grep -q '^models/' <<< "$changed" && ! grep -qx 'common/scripts/version.txt' <<< "$changed"; then
             echo "::warning title=Model changed, version not raised::Files in models/ changed but common/scripts/version.txt did not. Existing workspaces only get model changes when that version goes up; raise it in the next commit, or run upgrade-workspace --force by hand."
           fi
@@ -174,8 +240,9 @@ jobs:
             fi
           } >> "$GITHUB_STEP_SUMMARY"
 
-      - name: Log out of Harbor
+      - name: Log out of Harbor and GitHub
         if: always()
         run: |
           if [ -n "${REGCTL:-}" ]; then bash deploy/scripts/harbor.sh logout || true; fi
           rm -rf "$RUNNER_TEMP/regctl"
+          git -C "$GITHUB_WORKSPACE" config --unset-all "http.$GITHUB_SERVER_URL/.extraheader" || true

@@ -43,6 +43,20 @@ Pushes go through Cloudflare, which refuses requests over 100 MB, so `harbor.sh`
 [regctl](https://github.com/regclient/regclient) in 50 MB pieces. The workflow downloads a pinned
 regctl and checks its SHA-256.
 
+## A dropping connection
+
+auraplex01's connection to GitHub drops every few minutes, and a normal checkout is one long
+download that can't resume. So the workflow uses no ready-made GitHub actions, and:
+
+* **checks out the code in small pieces**: first the commit and its folder listing (a few MB),
+  then the files 500 at a time, each piece retried up to 10 times. The first run downloads about
+  50 MB; later runs only download the files that changed.
+* **downloads Node (from nodejs.org) and regctl with `deploy/scripts/fetch-file.sh`**, which
+  resumes after every drop and checks the SHA-256. Both are kept on the server after the first run.
+* **retries npm downloads** 6 times with long timeouts (`common/config/rush/.npmrc`). Downloaded
+  packages stay on the server, so if the first build still fails on the network, re-run it and it
+  continues from there.
+
 ## Going back to an older version
 
 Actions → Deploy → Run workflow, and put the tag (for example `v9`) in
