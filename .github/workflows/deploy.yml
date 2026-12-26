@@ -44,7 +44,9 @@ jobs:
         with:
           # Keep node_modules and build output between runs so Rush only rebuilds what changed.
           clean: false
-          fetch-depth: 0
+          # Only this commit: about 50 MB, against about 270 MB for every branch with its full
+          # history. The server's connection to GitHub drops on long downloads, which can't resume.
+          fetch-depth: 1
 
       - name: Check settings
         env:
@@ -116,8 +118,15 @@ jobs:
 
       - name: Check model version
         if: ${{ !inputs.deploy_tag && github.event_name == 'push' && github.event.before != '0000000000000000000000000000000000000000' }}
+        env:
+          BEFORE: ${{ github.event.before }}
         run: |
-          changed="$(git diff --name-only "${{ github.event.before }}" "${{ github.sha }}" || true)"
+          # The checkout has only this commit, so fetch the one before it (small: most files are shared).
+          if ! git fetch --quiet --depth=1 --no-tags origin "$BEFORE"; then
+            echo "Could not fetch the previous commit; skipping the model version check."
+            exit 0
+          fi
+          changed="$(git diff --name-only "$BEFORE" "$GITHUB_SHA" || true)"
           if grep -q '^models/' <<< "$changed" && ! grep -qx 'common/scripts/version.txt' <<< "$changed"; then
             echo "::warning title=Model changed, version not raised::Files in models/ changed but common/scripts/version.txt did not. Existing workspaces only get model changes when that version goes up; raise it in the next commit, or run upgrade-workspace --force by hand."
           fi
