@@ -87,7 +87,7 @@ export class SidebarPage extends CommonPage {
   }
 
   async checkIfOfficeSidebarTabIsOpen (isExist: boolean, channelName: string): Promise<void> {
-    await expect(this.contentHeaderByTitle('Office')).toBeVisible({ visible: isExist })
+    await expect(this.contentHeaderByTitle('Meeting rooms')).toBeVisible({ visible: isExist })
   }
 
   async checkIfSidebarPageButtonIsExist (isExist: boolean, type: SidebarTabTypes): Promise<void> {

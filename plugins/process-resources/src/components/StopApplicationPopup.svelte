@@ -44,7 +44,7 @@
 </script>
 
 <Card
-  label={getEmbeddedLabel(approved ? L('申请取消', 'Cancel application') : L('撤回申请', 'Withdraw application'))}
+  label={getEmbeddedLabel(approved ? L('申请取消', 'Cancel request') : L('撤回申请', 'Withdraw request'))}
   okLabel={getEmbeddedLabel(approved ? L('确认取消', 'Cancel it') : L('确认撤回', 'Withdraw'))}
   okAction={save}
   canSave={!approved || reason.trim() !== ''}

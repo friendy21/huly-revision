@@ -1,6 +1,6 @@
 {
   "string": {
-    "TrackerApplication": "Přehled",
+    "TrackerApplication": "Projekty",
     "Projects": "Vaše projekty",
     "More": "Více",
     "Default": "Výchozí",
@@ -143,7 +143,7 @@
     "GotoBacklog": "Přejít na návrhy",
     "GotoComponents": "Přejít na komponenty",
     "GotoMyIssues": "Přejít na mé úkoly",
-    "GotoTrackerApplication": "Přepnout na aplikaci Přehled",
+    "GotoTrackerApplication": "Přepnout na projekty",
 
     "CreatedOne": "Vytvořeno",
     "MoveIssues": "Přesunout úkoly",
@@ -264,7 +264,7 @@
     "CreatedIssue": "Úkol vytvořen",
     "CreatedSubIssue": "Podúkol vytvořen",
     "ChangeStatus": "Změnit stav",
-    "ConfigLabel": "Přehled",
+    "ConfigLabel": "Projekty",
     "ConfigDescription": "Rozšíření pro správu pracovních úkolů a projektů.",
     "NoStatusFound": "Nebyl nalezen odpovídající stav",
     "CreateMissingStatus": "Vytvořit chybějící stav",

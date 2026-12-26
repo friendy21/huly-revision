@@ -149,7 +149,7 @@ import '@hcengineering/ai-assistant-assets'
 import '@hcengineering/rating-assets'
 
 import analyticsCollector, { analyticsCollectorId } from '@hcengineering/analytics-collector'
-import { coreId } from '@hcengineering/core'
+import { concatLink, coreId } from '@hcengineering/core'
 import love, { loveId } from '@hcengineering/love'
 import presentation, { createFileStorage, presentationId } from '@hcengineering/presentation'
 import print, { printId } from '@hcengineering/print'
@@ -351,7 +351,7 @@ export async function configurePlatform (onWorkbenchConnect?: () => Promise<void
   console.log('loading configuration', config)
   console.log('loaded branding', myBranding)
 
-  const title = myBranding.title ?? 'Huly Desktop'
+  const title = myBranding.title ?? 'Auraplex'
   ipcMain.setTitle(title)
 
   configureAnalyticsProviders(config)
@@ -418,7 +418,8 @@ export async function configurePlatform (onWorkbenchConnect?: () => Promise<void
 
   setMetadata(billingPlugin.metadata.BillingURL, config.BILLING_URL ?? '')
   setMetadata(presentation.metadata.PaymentUrl, config.PAYMENT_URL ?? '')
-  setMetadata(presentation.metadata.SignupUrl, config.SIGNUP_URL ?? 'https://huly.io/signup')
+  // Auraplex: sign up on this server unless SIGNUP_URL says otherwise.
+  setMetadata(presentation.metadata.SignupUrl, config.SIGNUP_URL ?? concatLink(config.FRONT_URL, '/login/signup'))
 
   setMetadata(support.metadata.SupportLink, myBranding.support?.supportLink ?? supportLink)
   setMetadata(support.metadata.ReportBugLink, myBranding.support?.reportBugLink ?? reportBugLink)

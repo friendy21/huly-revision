@@ -403,12 +403,12 @@
 
 <div class="hulyComponent apps work-page">
   <Header>
-    <span class="title work-page-title">{L('申请', 'Applications')}</span>
+    <span class="title work-page-title">{L('申请审批', 'Requests')}</span>
   </Header>
   <Scroller>
     <div class="body">
       <div class="section-head">
-        <div class="section-title work-section-title">{L('我要申请', 'New application')}</div>
+        <div class="section-title work-section-title">{L('我要申请', 'New request')}</div>
         {#if canBuildForms}
           <button class="new-form" on:click={newForm}>+ {L('新建申请表', 'New form')}</button>
         {/if}
@@ -454,7 +454,7 @@
 
       <div class="tabs work-surface-tabs">
         <button class:selected={tab === 'mine'} on:click={() => (tab = 'mine')}>
-          {L('我的申请', 'My applications')} ({mine.length})
+          {L('我的申请', 'My requests')} ({mine.length})
         </button>
         <button class:selected={tab === 'todo'} on:click={() => (tab = 'todo')}>
           {L('等我审批', 'Waiting for me')}
@@ -536,7 +536,7 @@
               {/if}
               <div class="todo-actions">
                 {#if isOwn(doc)}
-                  <span class="own-hint">{L('这是你自己的申请：', 'This is your own application:')}</span>
+                  <span class="own-hint">{L('这是你自己的申请：', 'This is your own request:')}</span>
                   <button class="pass" on:click={() => passDirectly(reqs)}>{L('无需审批，直接通过', 'No approval needed')}</button>
                   <UserBox
                     _class={contact.mixin.Employee}

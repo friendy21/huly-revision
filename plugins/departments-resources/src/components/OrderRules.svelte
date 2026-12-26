@@ -71,8 +71,8 @@
     stageStart: L('订单某段开始', 'An order stage starts'),
     paid: L('订单已付款', 'An order is paid'),
     stageOverdue: L('订单某段过期', 'An order stage is overdue'),
-    appApproved: L('申请审批通过', 'An application is approved'),
-    appRejected: L('申请被拒绝', 'An application is rejected'),
+    appApproved: L('申请审批通过', 'A request is approved'),
+    appRejected: L('申请被拒绝', 'A request is rejected'),
     waMessage: L('收到 WhatsApp 单聊消息', 'Incoming direct WhatsApp message')
   } satisfies Record<RuleTriggerKind, string>
   $: targetNames = {
@@ -232,7 +232,7 @@
     let event
     if (isApp(rule.trigger.kind)) {
       const found = cards.find((it) => it._id === dryTarget)
-      if (found === undefined) { dryResult = [L('请选一个申请。', 'Pick an application.')]; return }
+      if (found === undefined) { dryResult = [L('请选一个申请。', 'Pick a request.')]; return }
       const identity = found.createdBy === undefined ? undefined
         : await client.findOne(contact.class.SocialIdentity, { _id: found.createdBy as any })
       const applicant = staff.find((it) => it._id === identity?.attachedTo)?.personUuid
@@ -378,7 +378,7 @@
         <div class="panel">
           {#if isApp(rule.trigger.kind)}
             <select bind:value={dryTarget}>
-              <option value="">{L('选一个申请…', 'Pick an application…')}</option>
+              <option value="">{L('选一个申请…', 'Pick a request…')}</option>
               {#each cards as item}<option value={item._id}>{appTypeNames.get(item._class) ?? ''} {item.title}</option>{/each}
             </select>
           {:else}

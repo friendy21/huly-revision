@@ -102,7 +102,7 @@ function runTheApp (): void {
     quitApplication()
   }
 
-  console.log('Running Huly', process.env.MODEL_VERSION, process.env.VERSION, isMac, isDev, process.env.NODE_ENV)
+  console.log('Running Auraplex', process.env.MODEL_VERSION, process.env.VERSION, isMac, isDev, process.env.NODE_ENV)
 
   // Fix screen-sharing thumbnails being missing sometimes
   // See https://github.com/electron/electron/issues/44504
@@ -434,9 +434,14 @@ function runTheApp (): void {
 
     setupCookieHandler(config)
 
-    const updatesUrl = process.env.DESKTOP_UPDATES_URL ?? config.DESKTOP_UPDATES_URL ?? 'https://dist.huly.io'
+    // Auraplex: only update from a server you configure (DESKTOP_UPDATES_URL); never fall back to Huly's download server.
+    const updatesUrl = (process.env.DESKTOP_UPDATES_URL ?? config.DESKTOP_UPDATES_URL ?? '').trim()
+    if (updatesUrl === '') {
+      log.info('Automatic updates are off: DESKTOP_UPDATES_URL is not set')
+      return
+    }
     // NOTE: env format is: default_value;key1:value1;key2:value2...
-    const updatesChannels = (process.env.DESKTOP_UPDATES_CHANNEL ?? config.DESKTOP_UPDATES_CHANNELS ?? config.DESKTOP_UPDATES_CHANNEL ?? 'huly').split(';').map(c => c.trim().split(':'))
+    const updatesChannels = (process.env.DESKTOP_UPDATES_CHANNEL ?? config.DESKTOP_UPDATES_CHANNELS ?? config.DESKTOP_UPDATES_CHANNEL ?? 'latest').split(';').map(c => c.trim().split(':'))
     const updateChannelsMap: Record<string, string> = {}
     for (const channelInfo of updatesChannels) {
       if (channelInfo.length === 1) {
@@ -448,7 +453,7 @@ function runTheApp (): void {
     }
 
     const updatesChannelKey = packedConfig?.updatesChannelKey ?? 'default'
-    const updatesChannel = updateChannelsMap[updatesChannelKey] ?? updateChannelsMap.default ?? 'huly'
+    const updatesChannel = updateChannelsMap[updatesChannelKey] ?? updateChannelsMap.default ?? 'latest'
 
     log.info('updates channels', updatesChannels)
     log.info('updates channel', updatesChannelKey, updatesChannel)

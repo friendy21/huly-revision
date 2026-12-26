@@ -11,7 +11,7 @@
     "MemberCount": "{count, plural, =0 {brak pracowników} =1 {1 pracownik} other {# pracowników}}",
     "AssignLead": "Przypisz lidera zespołu",
     "TeamLeadTooltip": "{value}",
-    "HRApplication": "Zasoby ludzkie (w testach)",
+    "HRApplication": "Zasoby ludzkie",
     "MoveStaff": "Przeniesienie pracownika",
     "MoveStaffDescr": "Czy chcesz przenieść pracownika z oddziału {current} do oddziału {department}",
     "Departments": "Oddziały",

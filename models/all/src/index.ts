@@ -395,7 +395,7 @@ export default function buildModel (): Builder {
       loveModel,
       loveId,
       {
-        label: love.string.Office,
+        label: love.string.MeetingRooms,
         description: love.string.LoveDescription,
         enabled: true,
         beta: false,

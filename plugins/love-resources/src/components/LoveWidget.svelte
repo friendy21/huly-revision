@@ -51,7 +51,7 @@
   closeOnEscape={false}
   on:close
 >
-  <Breadcrumbs items={[{ label: love.string.Office }]} currentOnly />
+  <Breadcrumbs items={[{ label: love.string.MeetingRooms }]} currentOnly />
   <svelte:fragment slot="extra">
     {#if editable}
       <ButtonIcon icon={IconAdd} kind={'primary'} size={'small'} on:click={addFloor} />

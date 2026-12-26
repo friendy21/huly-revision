@@ -263,7 +263,7 @@ export function createModel (builder: Builder): void {
     workbench.class.Application,
     core.space.Model,
     {
-      label: love.string.Office,
+      label: love.string.MeetingRooms,
       icon: love.icon.Love,
       alias: loveId,
       hidden: false,
@@ -304,7 +304,7 @@ export function createModel (builder: Builder): void {
     workbench.class.Widget,
     core.space.Model,
     {
-      label: love.string.Office,
+      label: love.string.MeetingRooms,
       type: WidgetType.Fixed,
       icon: love.icon.Love,
       component: love.component.LoveWidget,
@@ -372,7 +372,7 @@ export function createModel (builder: Builder): void {
     core.space.Model,
     {
       name: loveId,
-      label: love.string.Office,
+      label: love.string.MeetingRooms,
       icon: love.icon.Love,
       component: love.component.Settings,
       group: 'settings-account',
@@ -387,7 +387,7 @@ export function createModel (builder: Builder): void {
     notification.class.NotificationGroup,
     core.space.Model,
     {
-      label: love.string.Office,
+      label: love.string.MeetingRooms,
       icon: love.icon.Love
     },
     love.ids.LoveNotificationGroup
@@ -408,7 +408,7 @@ export function createModel (builder: Builder): void {
   builder.createDoc(
     view.class.ActionCategory,
     core.space.Model,
-    { label: love.string.Office, visible: true },
+    { label: love.string.MeetingRooms, visible: true },
     love.category.Office
   )
 

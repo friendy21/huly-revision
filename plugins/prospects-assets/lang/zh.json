@@ -1,7 +1,7 @@
 {
   "string": {
     "ReviewPage": "待核对",
-    "AutoMail": "邮件发送",
+    "AutoMail": "自动邮件",
     "AutoMailSettings": "名片自动邮件",
     "AutoMailRefresh": "刷新",
     "AutoMailFailed": "邮件操作未完成",

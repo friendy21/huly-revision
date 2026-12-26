@@ -102,6 +102,11 @@
 * {
   --app-panel-width: 4.25rem;
 }
+// Auraplex: the vertical app bar with names shown. Set on <html> so floating menus and popups line up with it too.
+.wide-app-bar,
+.wide-app-bar * {
+  --app-panel-width: 12rem;
+}
 .antiPanel-application {
   flex-shrink: 0;
   display: flex;

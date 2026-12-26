@@ -21,10 +21,12 @@ import { SupportClientFactory, SupportConversation, SupportSystem } from './type
 export * from './types'
 export { deleteSupportConversation, updateSupportConversation } from './utils'
 
-export const supportLink = 'https://link.huly.io/slack'
-export const reportBugLink = 'https://github.com/hcengineering/platform/issues/new'
-export const docsLink = 'http://docs.huly.io/'
-export const privacyPolicyLink = 'https://v1.huly.io/legal/privacy/'
+// Auraplex: no default help links. Set them in the "support" section of branding.json;
+// a button whose link is empty is hidden.
+export const supportLink = ''
+export const reportBugLink = ''
+export const docsLink = ''
+export const privacyPolicyLink = ''
 
 /**
  * @public

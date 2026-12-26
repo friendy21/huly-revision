@@ -75,7 +75,8 @@ export class Settings {
       (this.store as any).get(Settings.SETTINGS_KEY_SERVER) as string ??
       this.packedConfig?.server ??
       process.env.FRONT_URL ??
-      'https://huly.app'
+      // Auraplex: placeholder, packaging sets the real address through FRONT_URL in desktop/.env.
+      'https://auraplex.example'
     )
   }
 

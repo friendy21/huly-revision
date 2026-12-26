@@ -232,7 +232,7 @@ export function createModel (builder: Builder): void {
   })
   builder.createDoc(workbench.class.Application, core.space.Model, {
     label: departments.string.Dashboard,
-    icon: icon('tracker:icon:TimeReport'),
+    icon: icon('task:icon:Dashboard'),
     alias: 'dashboard',
     hidden: false,
     position: 'top',
@@ -264,12 +264,12 @@ export function createModel (builder: Builder): void {
   }, departments.app.Tracking)
   builder.createDoc(workbench.class.Application, core.space.Model, {
     label: departments.string.Orders,
-    icon: icon('view:icon:TodoList'),
+    icon: icon('task:icon:Kanban'),
     alias: 'orders',
     hidden: false,
     navigatorModel: {
       specials: [
-        { id: 'orders', label: departments.string.Orders, icon: icon('view:icon:List'), component: departments.component.Orders },
+        { id: 'orders', label: departments.string.AllOrders, icon: icon('view:icon:List'), component: departments.component.Orders },
         { id: 'board', label: departments.string.OrderBoard, icon: icon('view:icon:Table'), component: departments.component.OrderBoard },
         { id: 'timeline', label: departments.string.OrderTimeline, icon: icon('calendar:icon:Calendar'), component: departments.component.OrderTimeline },
         { id: 'flow', label: departments.string.OrderFlow, icon: icon('view:icon:Tree'), component: departments.component.OrderFlowSettings },
@@ -284,7 +284,7 @@ export function createModel (builder: Builder): void {
     alias: departmentsId,
     hidden: false,
     navigatorModel: {
-      specials: [{ id: 'directory', label: departments.string.Departments, icon: hr.icon.Department, component: departments.component.Directory }],
+      specials: [{ id: 'directory', label: departments.string.AllDepartments, icon: hr.icon.Department, component: departments.component.Directory }],
       spaces: []
     }
   }, departments.app.Departments)

@@ -40,6 +40,7 @@ const love = plugin(loveId, {
   },
   string: {
     Office: '' as IntlString,
+    MeetingRooms: '' as IntlString,
     MyOffice: '' as IntlString,
     Room: '' as IntlString,
     IsKnocking: '' as IntlString,

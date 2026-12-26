@@ -350,9 +350,8 @@ services:
       - PRINT_URL=http://huly.local:4005
       - SIGN_URL=http://huly.local:4006
       #      - ANALYTICS_COLLECTOR_URL=http://huly.local:4017
-      - DESKTOP_UPDATES_URL=https://dist.huly.io
-      - DESKTOP_UPDATES_CHANNEL=dev
-      - DESKTOP_UPDATES_CHANNELS=dev;tracex:dev-tracex
+      # Auraplex: desktop app updates stay off until you host them; set your own address here, e.g.
+      # - DESKTOP_UPDATES_URL=https://auraplex.example/desktop
       - BRANDING_URL=http://huly.local:8087/branding.json
       - STREAM_URL=http://huly.local:1080/recording
       - PAYMENT_URL=http://huly.local:3040

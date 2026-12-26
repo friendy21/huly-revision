@@ -29,12 +29,12 @@
 
   import { mobileApps } from '../mobileApps'
   import AppItem from './AppItem.svelte'
-  import { appBarLabels } from '../appBarLabels'
 
   export let active: Ref<Application> | undefined
   export let apps: Application[] = []
   export let direction: 'vertical' | 'horizontal' = 'vertical'
   export let customAppProps: Map<string, any> = new Map<string, any>()
+  export let wide = false
 
   const todayTaskBadge = 'departments:component:TaskBadge' as AnyComponent
   const dispatch = createEventDispatcher()
@@ -175,7 +175,7 @@
   $: pinned = mobileApps.flatMap((alias) => visible.filter((app) => app.alias === alias))
 </script>
 
-<div class="flex-{direction === 'horizontal' ? 'row-center' : 'col-center'} clear-mins apps-{direction} relative">
+<div class="flex-{direction === 'horizontal' ? 'row-center' : 'col-center'} clear-mins apps-{direction} relative" class:wide>
   {#if loaded && permissionsLoaded}
     {#if $deviceInfo.isMobile && $deviceInfo.isPortrait}
       {#each pinned as app}
@@ -214,7 +214,7 @@
     {:else}
     <Scroller
       invertScroll
-      padding={direction === 'horizontal' ? '.75rem .5rem' : '.5rem .75rem'}
+      padding={direction === 'horizontal' ? '.75rem .5rem' : wide ? '.25rem .75rem .5rem' : '.5rem .75rem'}
       gap={direction === 'horizontal' ? 'gap-1' : 'gapV-1'}
       horizontal={direction === 'horizontal'}
       contentDirection={direction}
@@ -232,7 +232,7 @@
             notify={showNotify(app.alias, hasInboxNotifications, hasNewInboxNotifications, hasNewMessagesNotification)}
             {...customProps}
             dataId={`app-sidebar-${app.alias}`}
-            showLabel={$appBarLabels && direction === 'vertical'}
+            showLabel={wide}
             on:click={getClickHandler(app, customProps)}
           >
             {#if app.alias === 'today-tasks' && hasResource(todayTaskBadge)}<Component is={todayTaskBadge} />{/if}
@@ -252,7 +252,7 @@
             navigator={app._id === active && $deviceInfo.navigator.visible}
             {...customProps}
             dataId={`app-sidebar-${app.alias}`}
-            showLabel={$appBarLabels && direction === 'vertical'}
+            showLabel={wide}
             on:click={getClickHandler(app, customProps)}
           />
         </NavLink>
@@ -270,7 +270,7 @@
               notify={app.alias === chatId && hasNewInboxNotifications}
               {...customProps}
               dataId={`app-sidebar-${app.alias}`}
-            showLabel={$appBarLabels && direction === 'vertical'}
+              showLabel={wide}
               on:click={getClickHandler(app, customProps)}
             />
           </NavLink>
@@ -304,6 +304,13 @@
       margin-top: 1rem;
       width: 2.25rem;
       height: 1px;
+    }
+    // With the 0.25rem row gap this leaves 0.5rem above and below the line.
+    &.wide .divider {
+      align-self: stretch;
+      width: auto;
+      margin-top: 0.25rem;
+      margin-bottom: 0.5rem;
     }
   }
   .divider {

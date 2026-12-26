@@ -96,8 +96,8 @@ services:
       - PRINT_URL=http://localhost:4005
       - SIGN_URL=http://localhost:4006
       - ANALYTICS_COLLECTOR_URL=http://localhost:4007
-      - DESKTOP_UPDATES_URL=https://dist.huly.io
-      - DESKTOP_UPDATES_CHANNEL=dev
+      # Auraplex: desktop app updates stay off until you host them; set your own address here, e.g.
+      # - DESKTOP_UPDATES_URL=https://auraplex.example/desktop
       - BRANDING_URL=http://localhost:8087/branding.json
     restart: unless-stopped
   transactor:

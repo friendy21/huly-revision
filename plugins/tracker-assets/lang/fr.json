@@ -1,6 +1,6 @@
 {
   "string": {
-    "TrackerApplication": "Suivi",
+    "TrackerApplication": "Projets",
     "Projects": "Vos projets",
     "More": "Plus",
     "Default": "Par défaut",
@@ -150,7 +150,7 @@
     "GotoBacklog": "Aller au backlog",
     "GotoComponents": "Aller aux composants",
     "GotoMyIssues": "Aller à mes issues",
-    "GotoTrackerApplication": "Passer à l'application de suivi",
+    "GotoTrackerApplication": "Passer aux projets",
     "CreatedOne": "Créé",
     "MoveIssues": "Déplacer les issues",
     "MoveIssuesDescription": "Sélectionnez le projet vers lequel vous souhaitez déplacer les issues",
@@ -257,7 +257,7 @@
     "CreatedIssue": "Issue créée",
     "CreatedSubIssue": "Sub-issue créée",
     "ChangeStatus": "Changer le statut",
-    "ConfigLabel": "Suivi",
+    "ConfigLabel": "Projets",
     "ConfigDescription": "Extension pour gérer les éléments de travail et accomplir toutes les tâches.",
     "NoStatusFound": "Aucun statut correspondant trouvé",
     "CreateMissingStatus": "Créer un statut manquant",

@@ -584,6 +584,7 @@ export default plugin(departmentsId, {
     OrderPage29: '' as IntlString,
 
     Departments: '' as IntlString,
+    AllDepartments: '' as IntlString,
     CreateDepartment: '' as IntlString,
     DepartmentName: '' as IntlString,
     ChooseAdministrator: '' as IntlString,
@@ -615,6 +616,7 @@ export default plugin(departmentsId, {
     DriveSpace: '' as IntlString,
     Archived: '' as IntlString,
     Orders: '' as IntlString,
+    AllOrders: '' as IntlString,
     OrderFlow: '' as IntlString,
     Order: '' as IntlString,
     OrderNumber: '' as IntlString,

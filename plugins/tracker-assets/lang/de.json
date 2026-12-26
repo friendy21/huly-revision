@@ -1,6 +1,6 @@
 {
   "string": {
-    "TrackerApplication": "Tracker",
+    "TrackerApplication": "Projekte",
     "Projects": "Deine Projekte",
     "More": "Mehr",
     "Default": "Standard",
@@ -184,7 +184,7 @@
     "GotoBacklog": "Zum Backlog",
     "GotoComponents": "Zu Komponenten",
     "GotoMyIssues": "Zu meinen Aufgaben",
-    "GotoTrackerApplication": "Zum Tracker wechseln",
+    "GotoTrackerApplication": "Zu Projekten wechseln",
 
     "CreatedOne": "Erstellt",
     "MoveIssues": "Aufgaben verschieben",
@@ -305,7 +305,7 @@
     "CreatedIssue": "Aufgabe erstellt",
     "CreatedSubIssue": "Unteraufgabe erstellt",
     "ChangeStatus": "Status ändern",
-    "ConfigLabel": "Tracker",
+    "ConfigLabel": "Projekte",
     "ConfigDescription": "Erweiterung zur Verwaltung von Arbeitsaufgaben und deren Erledigung.",
     "NoStatusFound": "Kein passender Status gefunden",
     "CreateMissingStatus": "Fehlenden Status erstellen",

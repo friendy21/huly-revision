@@ -56,7 +56,7 @@
 </script>
 
 <Card
-  label={getEmbeddedLabel(L('修改申请', 'Change application'))}
+  label={getEmbeddedLabel(L('修改申请', 'Change request'))}
   okLabel={getEmbeddedLabel(L('完成', 'Done'))}
   okAction={save}
   canSave={title.trim() !== ''}
