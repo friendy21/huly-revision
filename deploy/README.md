@@ -76,6 +76,9 @@ deploys it.
    The runner's user needs:
    * `docker` without sudo (member of the `docker` group);
    * the `nomad` CLI, `curl`, `sha256sum` and `git` on its PATH;
+   * git 2.35 or newer for incremental builds. Ubuntu 22.04 ships 2.34; the build still works
+     with it, but Rush's build cache is then off and every deploy rebuilds every package. To
+     update: `sudo add-apt-repository ppa:git-core/ppa && sudo apt-get install git`;
    * about 30 GB free disk and 8 GB free memory while building. The first build takes the
      longest (it also builds the base images); later ones only rebuild what changed.
 

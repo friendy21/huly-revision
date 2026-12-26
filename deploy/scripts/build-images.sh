@@ -58,6 +58,16 @@ for line in "${IMAGES[@]}"; do
 done
 command="docker:build"
 [ "${REBUILD:-false}" = "true" ] && command="docker:rebuild"
+
+# Rush's build cache needs git 2.35 or newer to hash the source files, and stops the build
+# otherwise. Ubuntu 22.04 ships git 2.34. With an older git, build without the cache: Rush then
+# rebuilds every package, which is slower but works. Update git to get incremental builds back.
+git_version="$(git version | awk '{print $3}')"
+if ! printf '%s\n' 2.35.0 "$git_version" | sort -V -C; then
+  message="git $git_version is older than 2.35, so the Rush build cache is off and every package is rebuilt. Update git on this host to build only what changed."
+  if [ "${GITHUB_ACTIONS:-}" = "true" ]; then echo "::warning::$message"; else echo "$message"; fi
+  export RUSH_BUILD_CACHE_ENABLED=0
+fi
 DOCKER_VERSION="$TAG" node common/scripts/install-run-rush.js "$command" -p 2 "${args[@]}"
 
 # 3. Tag for "harbor.sh push". When Rush found nothing changed in a package it skips the docker
