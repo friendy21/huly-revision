@@ -68,17 +68,30 @@ if ! printf '%s\n' 2.35.0 "$git_version" | sort -V -C; then
   if [ "${GITHUB_ACTIONS:-}" = "true" ]; then echo "::warning::$message"; else echo "$message"; fi
   export RUSH_BUILD_CACHE_ENABLED=0
 fi
+# Rush shows only each step's stderr here. A step's full output, including webpack's errors
+# (which go to stdout), is in <project>/rush-logs/. When the build fails, print it for the steps
+# that report errors, newest first.
+started="$(mktemp)"
 echo "Memory before the build:"
 free -h || true
 if ! DOCKER_VERSION="$TAG" node common/scripts/install-run-rush.js "$command" -p 2 "${args[@]}"; then
+  echo "Full output of the steps that report errors (from <project>/rush-logs/):"
+  shown=0
+  while IFS= read -r log; do
+    grep -qE 'ERROR in |ERROR:|Error:|error TS[0-9]|Module not found|\[ERROR\]' "$log" || continue
+    echo "======== $log (last 150 lines) ========"
+    tail -n 150 "$log"
+    shown=$((shown + 1))
+    [ "$shown" -lt 10 ] || break
+  done < <(find . -path ./common/temp -prune -o -path '*/rush-logs/*.log' ! -name '*.error.log' -newer "$started" -printf '%T@ %p\n' 2>/dev/null | sort -rn | cut -d' ' -f2-)
   echo "Memory after the failed build:"
   free -h || true
-  echo "A step that failed with 'Exit code: 1' and no error message was killed or crashed: cross-env"
-  echo "reports a process that died from a signal as exit code 1. The kernel log says which (where"
-  echo "sudo works without a password, as on GitHub's machines):"
-  sudo -n dmesg 2>/dev/null | grep -iE 'killed process|out of memory|oom|segfault|traps:|general protection' | tail -10 || true
+  # A step killed by a signal (out of memory, crash) fails with "Exit code: 1" and no message; the
+  # kernel log shows it where sudo needs no password, as on GitHub's machines.
+  sudo -n dmesg 2>/dev/null | grep -iE 'killed process|out of memory|segfault|traps:|general protection' | tail -10 || true
   exit 1
 fi
+rm -f "$started"
 
 # 3. Tag for "harbor.sh push". When Rush found nothing changed in a package it skips the docker
 #    build, so the newest image (<image>:latest) is still the right one.
