@@ -89,7 +89,9 @@ push () {
   done
 
   tmp="$(mktemp -d "${RUNNER_TEMP:-${TMPDIR:-/tmp}}/harbor-push.XXXXXX")"
-  trap 'rm -rf "$tmp"' EXIT
+  # Expand the path now: the EXIT trap runs after push() returns, when its local tmp is gone
+  # (and set -u would fail the script on it).
+  trap "rm -rf -- '$tmp'" EXIT
   for name in $(names); do
     echo "Pushing $name:$tag ..."
     docker save "$LOCAL_PREFIX/$name:$tag" -o "$tmp/image.tar"
