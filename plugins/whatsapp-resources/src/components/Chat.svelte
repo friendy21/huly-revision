@@ -26,7 +26,7 @@
   import { SortingOrder, generateId, getCurrentAccount } from '@hcengineering/core'
   import { createQuery, getClient } from '@hcengineering/presentation'
   import { InboxNotificationsClientImpl } from '@hcengineering/notification-resources'
-  import { Button, Dialog, IconAttachment, Label, Scroller } from '@hcengineering/ui'
+  import { Button, Dialog, IconAttachment, Label, Scroller, Spinner } from '@hcengineering/ui'
   import { createEventDispatcher, onMount } from 'svelte'
   import whatsapp, {
     REPLY_WINDOW_MS,
@@ -120,6 +120,8 @@
   let busy = false
   let attachmentError = false
   let attachmentTooLarge = false
+  // Name of the file being sent to WhatsApp, shown while the upload runs ('' when it has none).
+  let sendingFile: string | undefined
   let fileInput: HTMLInputElement
   let connection: ConnectionState | undefined
   let error: IntlString | undefined
@@ -196,6 +198,7 @@
     attachmentTooLarge = file.size > (connection.mediaLimitMb ?? 20) * 1024 * 1024
     if (attachmentTooLarge) return
     busy = true
+    sendingFile = file.name
     try {
       await sendWahaAttachment(channel._id, file, draft)
       draft = ''
@@ -203,6 +206,7 @@
       attachmentError = true
     } finally {
       busy = false
+      sendingFile = undefined
       if (fileInput !== undefined) fileInput.value = ''
     }
   }
@@ -358,6 +362,12 @@
   </Scroller>
   </div>
   {#if attachmentError}<p class="error" role="alert"><Label label={whatsapp.string.Failed} /></p>{/if}
+  {#if sendingFile !== undefined}
+    <p class="sending" role="status">
+      <Spinner size="small" />
+      <span>{$languageStore === 'zh' ? '正在发送文件' : 'Sending file'}{sendingFile !== '' ? ' ' + sendingFile : ''}…</span>
+    </p>
+  {/if}
   <div class="composer" class:embedded on:dragover|preventDefault
     on:drop|preventDefault={(event) => upload(event.dataTransfer?.files[0])}>
     {#if connection?.provider === 'waha' && connection.connected}
@@ -508,6 +518,13 @@
   .error {
     color: var(--theme-error-color);
     white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+  .sending {
+    display: flex;
+    align-items: center;
+    gap: .5rem;
+    color: var(--theme-dark-color);
     overflow-wrap: anywhere;
   }
   input.invalid {

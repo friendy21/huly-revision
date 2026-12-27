@@ -6,7 +6,7 @@
   import WahaControls from './WahaControls.svelte'
   import whatsapp, { type WhatsappMessageDisplay } from '@hcengineering/whatsapp'
   import { onMount, tick } from 'svelte'
-  import { IconAttachment, Label, WorkSurface, languageStore } from '@hcengineering/ui'
+  import { IconAttachment, Label, Spinner, WorkSurface, languageStore } from '@hcengineering/ui'
   import WahaInvite from './WahaInvite.svelte'
   import WahaGroupManagement from './WahaGroupManagement.svelte'
   import WahaMessageDetails from './WahaMessageDetails.svelte'
@@ -37,6 +37,8 @@
   })
   let busy = false
   let error = false
+  // Name of the file being sent to the group, shown while the upload runs ('' when it has none).
+  let sendingFile: string | undefined
   let messageVersion = 0
   let text = ''
   let linkEnabled = false
@@ -142,13 +144,18 @@
         }
         return
       }
-      if (file !== undefined) await sendWahaAttachment(target, file, text)
-      else {
+      if (file !== undefined) {
+        sendingFile = file.name
+        await sendWahaAttachment(target, file, text)
+      } else {
         if (text.trim() === '') return
         await request('groups', 'POST', { group: target, text })
       }
       if (group === target) { text = ''; await loadMessages() }
-    } catch { error = true } finally { busy = false }
+    } catch { error = true } finally {
+      busy = false
+      sendingFile = undefined
+    }
   }
   $: pinned = newestPin(messages, now)
 </script>
@@ -186,6 +193,12 @@
       }} />{/if}
     <button class="work-surface-button" on:click={loadMessages}><Label label={s.AuraplexRefreshGroup} /></button>
     {#if error}<p role="alert"><Label label={s.Failed} /></p>{/if}
+    {#if sendingFile !== undefined}
+      <p class="sending" role="status">
+        <Spinner size="small" />
+        <span>{$languageStore === 'zh' ? '正在发送文件' : 'Sending file'}{sendingFile !== '' ? ' ' + sendingFile : ''}…</span>
+      </p>
+    {/if}
     {#if pinned}
     <div class="pinned"><strong>{$languageStore === 'zh' ? '置顶消息' : 'Pinned message'}</strong>
       <span>{quotePreview(pinned.body) || '📎'}</span>
@@ -250,6 +263,7 @@
   .group-compose-actions { display: flex; flex-wrap: wrap; justify-content: end; gap: .5rem; }
   .compose-context { display: flex; justify-content: space-between; align-items: center; gap: .5rem; padding: .35rem .55rem; background: var(--theme-active-surface); border-radius: var(--theme-card-radius); color: var(--theme-text); }
   .compose-context span { overflow-wrap: anywhere; }
+  .sending { display: flex; align-items: center; gap: .5rem; color: var(--theme-dark-color); overflow-wrap: anywhere; }
   .pinned { display: flex; align-items: center; gap: .5rem; flex-shrink: 0; padding: .5rem .75rem; background: var(--theme-active-surface); border-radius: var(--theme-card-radius); color: var(--theme-text); }
   .pinned strong { flex: none; }
   .pinned span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }

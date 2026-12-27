@@ -63,7 +63,12 @@ export async function request<T> (path: string, method = 'GET', body?: object): 
     throw new ConnectionError(whatsapp.string.Unavailable)
   }
   if (response.status === 503) throw new ConnectionError(whatsapp.string.Unavailable)
-  const result = await response.json().catch(() => { throw new ConnectionError(whatsapp.string.Unavailable) })
+  // Some endpoints answer errors with a bare status. "Not configured" is only right for 503;
+  // a refused request is a permission problem, anything else a plain failure.
+  const result = await response.json().catch(() => {
+    if (response.ok) throw new ConnectionError(whatsapp.string.Unavailable)
+    throw new ConnectionError(response.status === 401 || response.status === 403 ? whatsapp.string.Forbidden : whatsapp.string.Failed)
+  })
   if (!response.ok) {
     const labels: Record<string, IntlString> = {
       Forbidden: whatsapp.string.Forbidden,

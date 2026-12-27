@@ -1,7 +1,7 @@
 <!-- Copyright © 2026 Auraplex. Licensed under the Eclipse Public License, Version 2.0. -->
 <script lang="ts">
   import { onMount, onDestroy } from 'svelte'
-  import { Button, Label } from '@hcengineering/ui'
+  import { Button, Label, Spinner, languageStore } from '@hcengineering/ui'
   import whatsapp from '@hcengineering/whatsapp'
   import { readWahaAttachment } from '../api'
 
@@ -68,6 +68,12 @@
       <div><a href={url} download={name} target="_blank" rel="noopener noreferrer">{name || '—'}</a> · {Math.ceil(size / 1024)} KB</div>
       <a href={url} download={name} target="_blank" rel="noopener noreferrer"><Label label={whatsapp.string.WahaAttachment} /></a>
     {/if}
+  {:else if loading}
+    <!-- The file comes from the WhatsApp service and can take a while. -->
+    <div class="loading" role="status">
+      <Spinner size="small" />
+      <span>{$languageStore === 'zh' ? '正在加载文件…' : 'Loading file…'}</span>
+    </div>
   {:else if error || deferred}
     <Button label={whatsapp.string.WahaAttachment} on:click={load} />
   {/if}
@@ -78,5 +84,6 @@
   img { max-height: 16rem; object-fit: contain; }
   .sticker img { width: min(100%, 5.5rem); max-height: 5.5rem; }
   .attachment { overflow-wrap: anywhere; }
+  .loading { display: inline-flex; align-items: center; gap: .5rem; color: var(--theme-dark-color); }
   a { color: var(--theme-link-color); }
 </style>
