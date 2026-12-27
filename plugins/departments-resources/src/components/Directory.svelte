@@ -320,7 +320,7 @@
   $: canSeeContacts = canEdit || live?.contactVisibility === undefined || live.contactVisibility === 'company' ||
     (live.contactVisibility === 'department' && roles.some((role) => live?.[role.field].includes(me.uuid)))
   $: names = (ids: AccountUuid[]): string => staff.filter((person) => ids.includes(person.personUuid as AccountUuid))
-    .map((person) => formatName(person.name)).join('、')
+    .map((person) => formatName(person.name)).join($languageStore === 'zh' ? '、' : ', ')
   $: members = (ids: AccountUuid[]): Employee[] => staff.filter((person) => ids.includes(person.personUuid as AccountUuid))
   $: details = (person: Employee): string => channels.filter((channel) => channel.attachedTo === person._id)
     .map((channel) => channel.value).join(' · ')

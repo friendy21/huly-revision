@@ -21,12 +21,12 @@ const now = Date.parse('2026-11-27T04:00:00Z') // Friday 12:00 in Singapore
 function order (patch: Partial<Order> = {}): Order {
   return {
     _id: 'fake-order', _class: 'departments:class:Order', space: 'space', modifiedOn: 0, modifiedBy: 'x',
-    number: 'ORD-9', title: '测试贴标机', customer: '测试客户', note: '', salesOwner: sales, current: 2, state: 'active',
+    number: 'ORD-9', title: 'Test labeller', customer: 'Test customer', note: '', salesOwner: sales, current: 2, state: 'active',
     stages: [
-      { id: 'sales', name: '销售', status: 'done', steps: [] },
-      { id: 'design', name: '设计', status: 'done', steps: [] },
-      { id: 'production', name: '生产', department: prod, status: 'active', assignee: worker, startedOn: now - day, limitDays: 3, steps: [] },
-      { id: 'engineering', name: '工程', department: eng, status: 'waiting', steps: [] }
+      { id: 'sales', name: 'Sales', status: 'done', steps: [] },
+      { id: 'design', name: 'Design', status: 'done', steps: [] },
+      { id: 'production', name: 'Production', department: prod, status: 'active', assignee: worker, startedOn: now - day, limitDays: 3, steps: [] },
+      { id: 'engineering', name: 'Engineering', department: eng, status: 'waiting', steps: [] }
     ],
     ...patch
   } as unknown as Order
@@ -34,10 +34,10 @@ function order (patch: Partial<Order> = {}): Order {
 
 const rule = (patch: Partial<OrderRule> = {}): OrderRule => ({
   _id: 'fake-rule', _class: 'departments:class:OrderRule', space: 'space', modifiedOn: 0, modifiedBy: 'x',
-  name: '生产完成 → 工程交接', enabled: true,
+  name: 'Production done → engineering hand-over', enabled: true,
   trigger: { kind: 'stageDone', stage: 'production' },
   condition: {},
-  action: { kind: 'todo', target: 'deptSupervisors', department: eng, title: '交接：{订单号} {订单名}', dueDays: 2 },
+  action: { kind: 'todo', target: 'deptSupervisors', department: eng, title: 'Hand-over: {orderNumber} {orderName}', dueDays: 2 },
   ...patch
 } as unknown as OrderRule)
 
@@ -62,8 +62,8 @@ test('rules match the stage, department and text conditions', () => {
   expect(ruleApplies(rule(), orderRuleEvent('stageDone', order(), 1, now)).ok).toBe(false)
   expect(ruleApplies(rule(), orderRuleEvent('stageStart', order(), 2, now)).ok).toBe(false)
   expect(ruleApplies(rule({ condition: { department: eng } }), done).ok).toBe(false)
-  expect(ruleApplies(rule({ condition: { department: prod, customer: '测试' } }), done).ok).toBe(true)
-  expect(ruleApplies(rule({ condition: { title: '没有这个' } }), done).ok).toBe(false)
+  expect(ruleApplies(rule({ condition: { department: prod, customer: 'test' } }), done).ok).toBe(true)
+  expect(ruleApplies(rule({ condition: { title: 'not there' } }), done).ok).toBe(false)
   expect(ruleApplies(rule({ trigger: { kind: 'stageDone' } }), orderRuleEvent('stageDone', order(), 1, now)).ok).toBe(true)
 })
 
@@ -73,10 +73,12 @@ test('recipients, text and run ids', () => {
   expect(ruleRecipients({ ...rule().action, target: 'deptLeads', department: undefined }, done, leads)).toEqual([admin])
   expect(ruleRecipients({ ...rule().action, target: 'stageAssignee' }, done, leads)).toEqual([worker])
   expect(ruleRecipients({ ...rule().action, target: 'salesOwner' }, done, leads)).toEqual([sales])
-  expect(ruleText('交接：{订单号} {订单名} {客户} {阶段} {未知}', done)).toBe('交接：ORD-9 测试贴标机 测试客户 生产 {未知}')
+  expect(ruleText('Hand-over: {orderNumber} {orderName} {customer} {stage} {unknown}', done)).toBe('Hand-over: ORD-9 Test labeller Test customer Production {unknown}')
+  // Rules saved with the Chinese placeholder names keep working.
+  expect(ruleText('交接：{订单号} {订单名} {客户} {阶段}', done)).toBe('交接：ORD-9 Test labeller Test customer Production')
   expect(ruleRunId('a', done.key)).toBe(ruleRunId('a', done.key))
   expect(ruleRunId('a', done.key)).not.toBe(ruleRunId('a', orderRuleEvent('stageDone', order(), 2, now + 1).key))
-  const app = applicationRuleEvent('appApproved', { _id: 'fake-card', _class: 'fake:type', title: '报销', space: 's', modifiedOn: 0, modifiedBy: 'x' } as any, sales, [prod], 1)
+  const app = applicationRuleEvent('appApproved', { _id: 'fake-card', _class: 'fake:type', title: 'Expense claim', space: 's', modifiedOn: 0, modifiedBy: 'x' } as any, sales, [prod], 1)
   expect(ruleApplies(rule({ trigger: { kind: 'appApproved', appType: 'fake:type' }, condition: { department: prod } }), app).ok).toBe(true)
   expect(ruleRecipients({ kind: 'notify', target: 'applicant', title: 'x' }, app, leads)).toEqual([sales])
 })

@@ -15,7 +15,7 @@ const order = (): OrderLike => ({
   state: 'active',
   stages: [
     { id: 's', department: 'sales', status: 'done', steps: [] },
-    { id: 'p', department: 'production', status: 'active', assignee: 'li', steps: [{ name: '切割', done: false }] },
+    { id: 'p', department: 'production', status: 'active', assignee: 'li', steps: [{ name: 'Cutting', done: false }] },
     { id: 'e', department: 'engineering', status: 'waiting', steps: [] }
   ]
 })
@@ -37,11 +37,11 @@ test('supervisors assign people of their own department only', () => {
 })
 
 test('staff escalate with a reason; only supervisors return, to an earlier stage', () => {
-  expect(canOrderAction(order(), { kind: 'escalate', stage: 'p', reason: '图纸有问题' }, 'li', false, roleOf)).toBe(true)
+  expect(canOrderAction(order(), { kind: 'escalate', stage: 'p', reason: 'Drawing problem' }, 'li', false, roleOf)).toBe(true)
   expect(canOrderAction(order(), { kind: 'escalate', stage: 'p', reason: ' ' }, 'li', false, roleOf)).toBe(false)
-  expect(canOrderAction(order(), { kind: 'return', stage: 'p', target: 's', reason: '价格' }, 'li', false, roleOf)).toBe(false)
-  expect(canOrderAction(order(), { kind: 'return', stage: 'p', target: 's', reason: '价格' }, 'qiang', false, roleOf)).toBe(true)
-  expect(canOrderAction(order(), { kind: 'return', stage: 'p', target: 'e', reason: '价格' }, 'qiang', false, roleOf)).toBe(false)
+  expect(canOrderAction(order(), { kind: 'return', stage: 'p', target: 's', reason: 'Price' }, 'li', false, roleOf)).toBe(false)
+  expect(canOrderAction(order(), { kind: 'return', stage: 'p', target: 's', reason: 'Price' }, 'qiang', false, roleOf)).toBe(true)
+  expect(canOrderAction(order(), { kind: 'return', stage: 'p', target: 'e', reason: 'Price' }, 'qiang', false, roleOf)).toBe(false)
   expect(canOrderAction(order(), { kind: 'return', stage: 'p', target: 's' }, 'qiang', false, roleOf)).toBe(false)
 })
 
@@ -64,10 +64,10 @@ test('orders are created by working members for themselves, without stages', () 
 
 test('department admins only change the sub-steps of their own stage', () => {
   const before = [
-    { id: 's', name: '销售', department: 'sales', steps: [] },
-    { id: 'p', name: '生产', department: 'production', steps: ['进货'] }
+    { id: 's', name: 'Sales', department: 'sales', steps: [] },
+    { id: 'p', name: 'Production', department: 'production', steps: ['Purchasing'] }
   ]
-  const steps = [before[0], { ...before[1], steps: ['进货', '切割'] }]
+  const steps = [before[0], { ...before[1], steps: ['Purchasing', 'Cutting'] }]
   expect(canChangeFlow(before, steps, 'ming', false, roleOf)).toBe(true)
   expect(canChangeFlow(before, steps, 'qiang', false, roleOf)).toBe(false)
   expect(canChangeFlow(before, [before[1], before[0]], 'ming', false, roleOf)).toBe(false)
@@ -76,7 +76,7 @@ test('department admins only change the sub-steps of their own stage', () => {
 })
 
 test('insert: department admins and super admins add a stage after the current one', () => {
-  const insert = { kind: 'insert', stage: 'p', name: '销售补单', department: 'sales' }
+  const insert = { kind: 'insert', stage: 'p', name: 'Sales follow-up', department: 'sales' }
   const extra = { adminSomewhere: true, departments: ['sales', 'production'] }
   expect(canOrderAction(order(), insert, 'ming', false, roleOf, extra)).toBe(true)
   expect(canOrderAction(order(), insert, 'boss', true, roleOf, { departments: ['sales'] })).toBe(true)
@@ -96,8 +96,8 @@ test('reorder accepts exactly the waiting suffix and insert checks its position'
   const scope = { adminSomewhere: true, departments: ['p'] }
   expect(canOrderAction(value, { kind: 'reorder', stage, stageOrder: waiting }, 'admin', false, roleOf, scope)).toBe(true)
   expect(canOrderAction(value, { kind: 'reorder', stage, stageOrder: [stage, ...waiting] }, 'admin', false, roleOf, scope)).toBe(false)
-  expect(canOrderAction(value, { kind: 'insert', stage, name: '返工', department: 'p', position: value.current }, 'admin', false, roleOf, scope)).toBe(false)
-  expect(canOrderAction(value, { kind: 'insert', stage, name: '返工', department: 'p', position: value.stages.length }, 'admin', false, roleOf, scope)).toBe(true)
+  expect(canOrderAction(value, { kind: 'insert', stage, name: 'Rework', department: 'p', position: value.current }, 'admin', false, roleOf, scope)).toBe(false)
+  expect(canOrderAction(value, { kind: 'insert', stage, name: 'Rework', department: 'p', position: value.stages.length }, 'admin', false, roleOf, scope)).toBe(true)
 })
 
 test('approval and rejection are limited to the selected approver and owner', () => {
@@ -108,7 +108,7 @@ test('approval and rejection are limited to the selected approver and owner', ()
   expect(canOrderAction(value, { kind: 'approve', stage: stage.id }, 'li', false, roleOf)).toBe(true)
   expect(canOrderAction(value, { kind: 'approve', stage: stage.id }, 'qiang', false, roleOf)).toBe(false)
   expect(canOrderAction(value, { kind: 'reject', stage: stage.id }, 'boss', true, roleOf)).toBe(false)
-  expect(canOrderAction(value, { kind: 'reject', stage: stage.id, reason: '缺资料' }, 'boss', true, roleOf)).toBe(true)
+  expect(canOrderAction(value, { kind: 'reject', stage: stage.id, reason: 'Missing documents' }, 'boss', true, roleOf)).toBe(true)
 })
 
 test('a pending order is started by its salesperson or an administrator', () => {
@@ -136,7 +136,7 @@ test('people working on an order may link chat, tasks, document and folder once'
 })
 
 test('only super admins and company admins cancel an unfinished order, with a reason', () => {
-  const cancel = { kind: 'cancel', stage: 'p', reason: '客户取消' }
+  const cancel = { kind: 'cancel', stage: 'p', reason: 'Customer cancelled' }
   expect(canOrderAction(order(), cancel, 'boss', true, roleOf)).toBe(true)
   expect(canOrderAction(order(), cancel, 'admin', false, roleOf, { maintainer: true })).toBe(true)
   expect(canOrderAction(order(), cancel, 'ming', false, roleOf, { adminSomewhere: true })).toBe(false)

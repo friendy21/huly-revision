@@ -65,11 +65,11 @@ it('rejects non-owners, returns only this workspace, and stops only a scoped ses
 
 it('validates a company template and expands employee placeholders literally', async () => {
   expect(() => profileTemplate({ name: 'Demo', about: 'Info', picture: { mimetype: 'image/png', data: 'aW52YWxpZA==' } })).toThrow()
-  const template = profileTemplate({ name: 'Demo - {员工名}', about: 'Info', picture: 'remove' })
+  const template = profileTemplate({ name: 'Demo - {employee} / {员工名}', about: 'Info', picture: 'remove' })
   const feature = jest.fn(async () => ({}))
   await applyProfile({ feature } as unknown as WahaClient, 'fake', template, 'Test $&')
   expect(feature.mock.calls).toEqual([
-    ['/api/fake/profile/name', 'PUT', { name: 'Demo - Test $&' }, true],
+    ['/api/fake/profile/name', 'PUT', { name: 'Demo - Test $& / Test $&' }, true],
     ['/api/fake/profile/status', 'PUT', { status: 'Info' }, true],
     ['/api/fake/profile/picture', 'DELETE', undefined, true]
   ])

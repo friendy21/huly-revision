@@ -152,7 +152,7 @@
           <Button kind="regular" label={departments.string.FlowDeleteStage} disabled={stages.length <= 1} on:click={() => remove(i)} />
         {:else}
           <span>{stage.name}</span>
-          <span class="hint">（{depts.find((d) => d._id === stage.department)?.name ?? ''}）</span>
+          <span class="hint">{$languageStore === 'zh' ? '（' : '('}{depts.find((d) => d._id === stage.department)?.name ?? ''}{$languageStore === 'zh' ? '）' : ')'}</span>
         {/if}
       </div>
       {#if owner && moduleCanEdit}

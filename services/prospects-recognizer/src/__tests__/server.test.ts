@@ -53,7 +53,7 @@ test('reports malformed model replies and limits the number of photos', async ()
     })
   const invalid = await call(['data:image/jpeg;base64,YQ=='])
   expect(invalid.status).toBe(502)
-  expect((await invalid.json()).error).toBe('返回格式不对')
+  expect((await invalid.json()).error).toBe('Invalid response format')
   const tooMany = await call([
     'data:image/jpeg;base64,YQ==',
     'data:image/jpeg;base64,YQ==',
@@ -71,7 +71,7 @@ test('reports an AI timeout without exposing the error detail', async () => {
     body: JSON.stringify({ images: ['data:image/jpeg;base64,YQ=='] })
   })
   expect(res.status).toBe(502)
-  expect((await res.json()).error).toBe('识别超时')
+  expect((await res.json()).error).toBe('Recognition timed out')
 })
 test('logs only a job id, elapsed time and category', async () => {
   const spy = jest.spyOn(console, 'info').mockImplementation(() => {})

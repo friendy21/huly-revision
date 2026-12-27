@@ -158,7 +158,7 @@ export function createApp (
   app.post('/api/send', (req, res) => {
     void (async () => {
       if (!configured(await active(res.locals.workspace))) {
-        res.status(503).json({ error: '邮件未配置' })
+        res.status(503).json({ error: 'Mail not set up' })
         return
       }
       const { prospectId, requestId, subject, body } = req.body ?? {}
@@ -175,7 +175,7 @@ export function createApp (
         body.trim() === '' ||
         body.length > 30000
       ) {
-        res.status(400).json({ error: '邮件内容无效' })
+        res.status(400).json({ error: 'Invalid email content' })
         return
       }
       try {
@@ -183,14 +183,14 @@ export function createApp (
         res.json({ ok: true })
       } catch (err) {
         if (err instanceof MailUserError) res.status(400).json({ error: err.message })
-        else { res.status(409).json({ error: '发送没完成或结果不确定，请先到 Gmail 的“已发送”里看看，再在发送记录里标记。' }) }
+        else { res.status(409).json({ error: 'Sending did not finish or the result is unknown. Check the Gmail Sent folder, then mark the result in the mail history.' }) }
       }
     })()
   })
   app.post('/api/forward', (req, res) => {
     void (async () => {
       if (!configured(await active(res.locals.workspace))) {
-        res.status(503).json({ error: '邮件未配置' })
+        res.status(503).json({ error: 'Mail not set up' })
         return
       }
       const { prospectId, replyId, requestId } = req.body ?? {}
@@ -202,7 +202,7 @@ export function createApp (
         typeof requestId !== 'string' ||
         !requestIdPattern.test(requestId)
       ) {
-        res.status(400).json({ error: '转发请求无效' })
+        res.status(400).json({ error: 'Invalid forward request' })
         return
       }
       try {
@@ -210,12 +210,12 @@ export function createApp (
         res.json({ ok: true })
       } catch (err) {
         if (err instanceof MailUserError) res.status(400).json({ error: err.message })
-        else res.status(409).json({ error: '转发没完成或结果不确定，请先到 Gmail 的“已发送”里看看。' })
+        else res.status(409).json({ error: 'Forwarding did not finish or the result is unknown. Check the Gmail Sent folder.' })
       }
     })()
   })
   app.use((_error: unknown, _req: Request, res: Response, _next: NextFunction) => {
-    res.status(400).json({ error: '请求无效' })
+    res.status(400).json({ error: 'Invalid request' })
   })
   return app
 }

@@ -1726,7 +1726,7 @@ export async function OnMaterialStockMovement (txes: Tx[], control: TriggerContr
     }
     const receivers = await getReceiversInfo(control.ctx, [...new Set(recipients)], control)
     const contexts = await control.findAll(control.ctx, notification.class.DocNotifyContext, { objectId: material._id })
-    const body = `${material.code} · ${material.name}\n库存: ${tx.attributes.balance} / 最低库存: ${material.minimumStock}\n位置: ${material.rack ?? ''} / ${material.level ?? ''}`
+    const body = `${material.code} · ${material.name}\nStock: ${tx.attributes.balance} / Minimum stock: ${material.minimumStock}\nLocation: ${material.rack ?? ''} / ${material.level ?? ''}`
     const messageHtml = JSON.stringify({
       type: 'doc',
       content: [{ type: 'paragraph', content: [{ type: 'text', text: body }] }]
@@ -1782,11 +1782,9 @@ async function notifyOrder (
   order: Doc,
   accounts: AccountUuid[],
   header: CommonInboxNotification['header'],
-  zh: string,
-  en?: string
+  text: string
 ): Promise<void> {
-  // The text is sent in Chinese and English; the header is translated by each person's app.
-  const text = en === undefined ? zh : `${zh}\n${en}`
+  // The text is the same for everyone (English); the header is translated by each person's app.
   const targets = [...new Set(accounts)]
   if (targets.length === 0) return
   const receivers = await getReceiversInfo(control.ctx, targets, control)
@@ -1857,7 +1855,7 @@ async function syncOrderTodo (
     attachedSpace: order.space,
     collection: 'todos',
     user: employee._id,
-    title: `${order.number} ${order.title}：${stage.name}`,
+    title: `${order.number} ${order.title}: ${stage.name}`,
     description: '',
     workslots: 0,
     priority: 3,
@@ -1930,8 +1928,7 @@ async function applyOrderAction (control: TriggerControl, tx: TxCreateDoc<OrderA
   if (stage === undefined) return []
   const now = tx.modifiedOn
   const title = `${order.number} ${order.title}`
-  const reason = action.reason !== undefined && action.reason.trim() !== '' ? `\n原因：${action.reason}` : ''
-  const reasonEn = action.reason !== undefined && action.reason.trim() !== '' ? ` (reason: ${action.reason})` : ''
+  const reason = action.reason !== undefined && action.reason.trim() !== '' ? ` (reason: ${action.reason})` : ''
   let current = order.current
   let state = order.state
   const activateNext = async (next: OrderStage, previous: OrderStage): Promise<void> => {
@@ -1951,14 +1948,13 @@ async function applyOrderAction (control: TriggerControl, tx: TxCreateDoc<OrderA
           assignee: picked,
           auto: true
         }))
-        await notifyOrder(control, results, tx, order, [picked], departments.string.OrderAssigned, `${title}\n${next.name}：由你负责（自动指定）`, `${next.name}: you are in charge (assigned automatically)`)
+        await notifyOrder(control, results, tx, order, [picked], departments.string.OrderAssigned, `${title}\n${next.name}: you are in charge (assigned automatically)`)
       }
     }
     const leads = await departmentLeads(control, next.department)
     const people = [...leads, ...(next.assignee !== undefined ? [next.assignee] : [])]
     await notifyOrder(control, results, tx, order, people, departments.string.OrderHandedOver,
-      `${title}\n${previous.name} 已完成，轮到：${next.name}${next.assignee === undefined ? '，请分配负责人' : ''}`,
-      `${previous.name} is done, next: ${next.name}${next.assignee === undefined ? ' (please assign someone)' : ''}`)
+      `${title}\n${previous.name} is done, next: ${next.name}${next.assignee === undefined ? ' (please assign someone)' : ''}`)
   }
   const finishStage = async (paid: boolean): Promise<void> => {
     stage.status = 'done'
@@ -1970,7 +1966,7 @@ async function applyOrderAction (control: TriggerControl, tx: TxCreateDoc<OrderA
     } else {
       current = stages.length
       state = 'done'
-      await notifyOrder(control, results, tx, order, [order.salesOwner], departments.string.OrderFinished, `${title}\n全部完成`, 'All stages are done')
+      await notifyOrder(control, results, tx, order, [order.salesOwner], departments.string.OrderFinished, `${title}\nAll stages are done`)
     }
   }
   switch (action.kind) {
@@ -1989,7 +1985,7 @@ async function applyOrderAction (control: TriggerControl, tx: TxCreateDoc<OrderA
       const running = stages[order.current]
       const people = [order.salesOwner, ...(running?.assignee !== undefined ? [running.assignee] : [])]
       await notifyOrder(control, results, tx, order, people, departments.string.OrderCancelledNotice,
-        `${title}\n订单已取消${reason}`, `The order was cancelled${reasonEn}`)
+        `${title}\nThe order was cancelled${reason}`)
       results.unshift(control.txFactory.createTxUpdateDoc(departments.class.Order, order.space, order._id, { stages, state }))
       return results
     }
@@ -2023,9 +2019,9 @@ async function applyOrderAction (control: TriggerControl, tx: TxCreateDoc<OrderA
         (next.status !== 'active' && next.status !== 'approval')) return results
       const [employee] = await control.findAll(control.ctx, contact.mixin.Employee, { active: true, personUuid: next.assignee }, { limit: 1 })
       if (employee === undefined) return results
-      const prompt = '付款已撤销，请确认是否继续 / Payment reversed. Please confirm whether to continue'
+      const prompt = 'Payment reversed. Please confirm whether to continue'
       await notifyOrder(control, results, tx, order, [next.assignee], departments.string.OrderPaymentContinues,
-        title + '\n付款已撤销，' + next.name + ' 段继续，请确认是否继续', 'Payment reversed. ' + next.name + ' remains active. Please confirm whether to continue.')
+        title + '\nPayment reversed. ' + next.name + ' remains active. Please confirm whether to continue.')
       results.push(control.txFactory.createTxCreateDoc(orderTodoClass, orderTodoSpace, {
         attachedTo: order._id, attachedToClass: order._class, attachedSpace: order.space, collection: 'paymentFollowUps',
         user: employee._id, title: order.number + ' · ' + prompt, description: '', workslots: 0, priority: 3,
@@ -2059,16 +2055,16 @@ async function applyOrderAction (control: TriggerControl, tx: TxCreateDoc<OrderA
       }
       if (stage.assignee !== undefined) {
         await notifyOrder(control, results, tx, order, [stage.assignee], departments.string.OrderAssigned,
-          `${title}\n${stage.name}：由你负责（流程已开始）`, `${stage.name}: you are in charge (the order has started)`)
+          `${title}\n${stage.name}: you are in charge (the order has started)`)
       }
       await notifyOrder(control, results, tx, order, [order.salesOwner], departments.string.OrderHandedOver,
-        `${title}\n流程已开始`, 'The order has started')
+        `${title}\nThe order has started`)
       break
     }
     case 'assign':
       stage.assignee = action.assignee
       if (action.assignee !== undefined) {
-        await notifyOrder(control, results, tx, order, [action.assignee], departments.string.OrderAssigned, `${title}\n${stage.name}：由你负责`, `${stage.name}: you are in charge`)
+        await notifyOrder(control, results, tx, order, [action.assignee], departments.string.OrderAssigned, `${title}\n${stage.name}: you are in charge`)
       }
       break
     case 'step': {
@@ -2081,7 +2077,7 @@ async function applyOrderAction (control: TriggerControl, tx: TxCreateDoc<OrderA
       stage.status = 'active'
       if (stage.assignee !== undefined) {
         await notifyOrder(control, results, tx, order, [stage.assignee], departments.string.OrderReturned,
-          title + '\n' + stage.name + ' 审批未通过' + reason, `${stage.name}: approval rejected${reasonEn}`)
+          `${title}\n${stage.name}: approval rejected${reason}`)
       }
       break
     case 'approve':
@@ -2103,7 +2099,7 @@ async function applyOrderAction (control: TriggerControl, tx: TxCreateDoc<OrderA
           control.hierarchy.asIf(department, departments.mixin.DepartmentAccess)?.administrators ?? []
         const people = stage.approval.by === 'person' ? [stage.approval.person] : admins
         await notifyOrder(control, results, tx, order, people, departments.string.OrderHandedOver,
-          title + '\n' + stage.name + ' 等待审批', `${stage.name}: waiting for approval`)
+          `${title}\n${stage.name}: waiting for approval`)
         break
       }
       await finishStage(order.paidOn !== undefined)
@@ -2111,7 +2107,7 @@ async function applyOrderAction (control: TriggerControl, tx: TxCreateDoc<OrderA
     }
     case 'escalate': {
       const leads = await departmentLeads(control, stage.department)
-      await notifyOrder(control, results, tx, order, leads, departments.string.OrderEscalated, `${title}\n${stage.name} 上报主管${reason}`, `${stage.name}: raised to the supervisors${reasonEn}`)
+      await notifyOrder(control, results, tx, order, leads, departments.string.OrderEscalated, `${title}\n${stage.name}: raised to the supervisors${reason}`)
       break
     }
     case 'return': {
@@ -2130,7 +2126,7 @@ async function applyOrderAction (control: TriggerControl, tx: TxCreateDoc<OrderA
       if (action.assignee !== undefined) back.assignee = action.assignee
       current = target
       const people = [order.salesOwner, ...(back.assignee !== undefined ? [back.assignee] : [])]
-      await notifyOrder(control, results, tx, order, people, departments.string.OrderReturned, `${title}\n${stage.name} 退回到 ${back.name}${reason}`, `${stage.name}: sent back to ${back.name}${reasonEn}`)
+      await notifyOrder(control, results, tx, order, people, departments.string.OrderReturned, `${title}\n${stage.name}: sent back to ${back.name}${reason}`)
       break
     }
     case 'reorder': {
@@ -2150,7 +2146,7 @@ async function applyOrderAction (control: TriggerControl, tx: TxCreateDoc<OrderA
       if (position <= index || position > stages.length) return []
       stages.splice(position, 0, added)
       const leads = await departmentLeads(control, added.department)
-      await notifyOrder(control, results, tx, order, [order.salesOwner, ...leads], departments.string.OrderHandedOver, `${title}\n${stage.name} 之后插入了一段：${name}${reason}`, `Stage added after ${stage.name}: ${name}${reasonEn}`)
+      await notifyOrder(control, results, tx, order, [order.salesOwner, ...leads], departments.string.OrderHandedOver, `${title}\nStage added after ${stage.name}: ${name}${reason}`)
       break
     }
   }
@@ -2221,7 +2217,7 @@ async function ruleActionTxes (
   }
   if (people.length === 0) {
     run.result = 'skipped'
-    run.reason = '找不到要通知的人'
+    run.reason = 'Nobody to notify'
   } else if (rule.action.kind === 'todo') {
     const employees = await control.findAll(control.ctx, contact.mixin.Employee, { personUuid: { $in: people }, active: true })
     for (const employee of employees) {
@@ -2243,7 +2239,7 @@ async function ruleActionTxes (
     }
     if (employees.length === 0) {
       run.result = 'skipped'
-      run.reason = '这些人没有员工账号'
+      run.reason = 'These people have no employee account'
     }
   } else if (rule.action.kind === 'notify') {
     await notifyOrder(control, results, tx, event.target as any, people, departments.string.OrderRules, `${text}\n${event.label}`)
@@ -2325,11 +2321,10 @@ export async function OnApplicationCancelled (txes: Tx[], control: TriggerContro
       .map((it) => it.personUuid as AccountUuid | undefined)
       .filter((it): it is AccountUuid => it !== undefined && it !== control.ctx.contextData.account.uuid)
     const reason = typeof operations.cancelReason === 'string' && operations.cancelReason.trim() !== '' ? operations.cancelReason.trim() : undefined
-    const what = approved ? '申请人取消了这个已批准的申请' : '申请人撤回了这个申请'
-    const zh = `${card.title}\n${what}${reason !== undefined ? '：' + reason : ''}`
-    const en = `${approved ? 'The applicant cancelled this approved application' : 'The applicant withdrew this application'}${reason !== undefined ? ': ' + reason : ''}`
+    const what = approved ? 'The applicant cancelled this approved application' : 'The applicant withdrew this application'
+    const text = `${card.title}\n${what}${reason !== undefined ? ': ' + reason : ''}`
     await notifyOrder(control, results, update, card, accounts,
-      approved ? departments.string.ApplicationCancelled : departments.string.ApplicationWithdrawn, zh, en)
+      approved ? departments.string.ApplicationCancelled : departments.string.ApplicationWithdrawn, text)
   }
   return results
 }
@@ -2430,7 +2425,7 @@ export async function OnAuditLogin (txes: Tx[], control: TriggerControl): Promis
         control.txFactory.createTxCreateDoc(departments.class.AuditEvent, core.space.Workspace, {
           kind: 'login',
           actor: user,
-          label: '登录',
+          label: 'Sign in',
           count: 1,
           firstOn: now,
           lastOn: now
@@ -2478,7 +2473,7 @@ export async function OnAuditView (txes: Tx[], control: TriggerControl): Promise
       {
         kind: 'alert',
         actor,
-        label: `${settings.alertMinutes} 分钟内打开了 ${opened} 个页面`,
+        label: `Opened ${opened} pages in ${settings.alertMinutes} minutes`,
         count: opened,
         firstOn: now,
         lastOn: now

@@ -29,7 +29,7 @@ export class WahaClient implements WhatsAppProvider<string, string, WahaSession 
   constructor (private readonly config: Config, private readonly request: typeof fetch = fetch) {}
 
   private async call (path: string, method = 'GET', body?: unknown): Promise<Response> {
-    if (!this.config.wahaUrl || !this.config.wahaApiKey) throw new SendError('UNCONFIGURED', 'WhatsApp 未配置，请联系管理员。')
+    if (!this.config.wahaUrl || !this.config.wahaApiKey) throw new SendError('UNCONFIGURED', 'WhatsApp is not configured. Contact an administrator.')
     const response = await this.request(new URL(path, this.config.wahaUrl), {
       method,
       redirect: 'error',
@@ -216,9 +216,9 @@ export class WahaClient implements WhatsAppProvider<string, string, WahaSession 
       file: { data: bytes.toString('base64'), mimetype: mime, filename },
       ...(method === 'sendVideo' || method === 'sendVoice' ? { convert: true } : {})
     })
-    if (!response.ok) throw new SendError('WAHA_SEND', '附件发送失败，请检查连接。')
+    if (!response.ok) throw new SendError('WAHA_SEND', 'The attachment could not be sent. Check the connection.')
     const { id } = await response.json() as { id?: string }
-    if (typeof id !== 'string' || id === '') throw new SendError('WAHA_SEND', '附件发送状态未确认。')
+    if (typeof id !== 'string' || id === '') throw new SendError('WAHA_SEND', 'The attachment send status could not be confirmed.')
     return id
   }
 
@@ -258,9 +258,9 @@ export class WahaClient implements WhatsAppProvider<string, string, WahaSession 
 
   async send (session: string, phone: string, text: string): Promise<string> {
     const res = await this.call('/api/sendText', 'POST', { session, chatId: phone.endsWith('@g.us') ? phone : phone + '@c.us', text, linkPreview: false })
-    if (!res.ok) throw new SendError('WAHA_SEND', '发送失败，请检查号码或重新扫码连接。')
+    if (!res.ok) throw new SendError('WAHA_SEND', 'Sending failed. Check the number or scan the QR code again to reconnect.')
     const { id } = await res.json() as { id?: string }
-    if (typeof id !== 'string' || id === '') throw new SendError('WAHA_SEND', '发送状态未确认，请检查手机。')
+    if (typeof id !== 'string' || id === '') throw new SendError('WAHA_SEND', 'The send status could not be confirmed. Check the phone.')
     return id
   }
 }
@@ -286,7 +286,7 @@ export function parseWahaEvent (
     const timestamp = Number(payload.timestamp) * 1000
     if (Number.isFinite(timestamp) && timestamp > 0) {
       result.messages.push({ session, outgoing: false, phoneNumberId: ownPhone, wamid: 'call:' + payload.id, phone,
-        name: phone, content: '[WhatsApp 来电 / Incoming call]', timestamp })
+        name: phone, content: '[Incoming WhatsApp call]', timestamp })
     }
     return result
   }
@@ -304,5 +304,5 @@ export function parseWahaEvent (
 /** Auraplex: the text shown for a media message without a caption, by file type. */
 export function mediaPlaceholder (mimetype: unknown): string {
   const type = typeof mimetype === 'string' ? mimetype.split('/')[0] : ''
-  return type === 'image' ? '[图片]' : type === 'video' ? '[视频]' : type === 'audio' ? '[语音]' : '[文件]'
+  return type === 'image' ? '[Image]' : type === 'video' ? '[Video]' : type === 'audio' ? '[Audio]' : '[File]'
 }

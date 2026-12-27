@@ -40,7 +40,7 @@
 
   import WahaMessageDetails from './WahaMessageDetails.svelte'
   import WahaMessageTrigger from './WahaMessageTrigger.svelte'
-  import { newestPin, quotePreview, revokedPlaceholder, type MessageDraft } from '../messageActions'
+  import { isRevokedPlaceholder, newestPin, quotePreview, type MessageDraft } from '../messageActions'
   import { tick } from 'svelte'
   import WahaSendMenu from './WahaSendMenu.svelte'
   import { request } from '../api'
@@ -327,7 +327,7 @@
           {/if}
           {#if message.automatic}<span class="tag"><Label label={whatsapp.string.Automatic} /></span>{/if}
           <WahaMessageDetails {message} show="quote" />
-          <p>{message.revoked || message.content === revokedPlaceholder ? ($languageStore === 'zh' ? '消息已撤回' : 'Message revoked') : message.content}</p>
+          <p>{message.revoked || isRevokedPlaceholder(message.content) ? ($languageStore === 'zh' ? '消息已撤回' : 'Message revoked') : message.content}</p>
           {#if message.mediaAvailable && message.wamid && !message.revoked}
             <WahaAttachment sticker={message.sticker ?? false} mediaId={message.wamid} deferred={message.mediaDeferred ?? false} />
           {/if}

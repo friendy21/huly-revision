@@ -122,7 +122,7 @@
     <span class="gap" role="presentation" class:drop-target={target === cards.length}
       class:drop-allowed={dragging !== undefined && canDrop(cards.length)}
       on:dragover={(event) => dragOver(event, cards.length)}
-      on:drop={(event) => drop(event, cards.length)}>＋</span>
+      on:drop={(event) => drop(event, cards.length)}>+</span>
   {/if}
 </div>
 

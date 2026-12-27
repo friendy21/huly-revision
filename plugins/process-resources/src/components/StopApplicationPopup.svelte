@@ -52,7 +52,7 @@
   on:changeContent
 >
   <div class="stop">
-    <div class="what">「{title}」</div>
+    <div class="what">{L(`「${title}」`, `"${title}"`)}</div>
     <div>
       {approved
         ? L('这张单已经批准过。取消后审批过的人会收到通知，单子保留，状态变成"已取消"。', 'It was already approved. Approvers are told, the form is kept as "Cancelled".')

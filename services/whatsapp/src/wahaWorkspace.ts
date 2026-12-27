@@ -198,7 +198,7 @@ export function registerWahaWorkspace (
           case 'stickerSend': {
             const bytes = input.stickerId !== undefined ? await recentSticker() : validImage(input.data, 'image/webp', 500 * 1024)
             const result = await send('/api/sendSticker', { ...args, file: { mimetype: 'image/webp', data: bytes.toString('base64') } },
-              '[贴纸 / Sticker]', { sticker: true }, true)
+              '[Sticker]', { sticker: true }, true)
             const key = 'sticker-' + createHash('sha256').update(bytes).digest('hex')
             await media.write(session, key, bytes, { mimetype: 'image/webp', filename: 'sticker.webp' }).then(async () => {
               await store.mutateWahaData(entry, (data) => {
@@ -283,7 +283,7 @@ export function registerWahaWorkspace (
             const age = Date.now() - Number(item.timestamp) * 1000
             if (item.fromMe !== true || !Number.isFinite(age) || age < 0 || age > (op === 'edit' ? 15 * 60000 : 2 * 86400000)) return denied()
             paces.reserve(session + ':outgoing', 1000)
-            const text = op === 'edit' ? field(input.text, 4096) : '（已撤回 / Revoked）'
+            const text = op === 'edit' ? field(input.text, 4096) : '[Revoked]'
             await api.feature(messagePath(chatPath, item.id), op === 'edit' ? 'PUT' : 'DELETE', op === 'edit' ? { text } : undefined)
             if (input.group === undefined) await change(item.id, text, op === 'revoke')
             else if (op === 'revoke') await display(item.id, { revoked: true })

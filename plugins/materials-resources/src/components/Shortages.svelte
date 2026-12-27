@@ -62,9 +62,9 @@
   $: ready = productsReady && materialsReady && linesReady
   $: stale = results !== undefined && calculatedRevision !== revision
   $: visible = results?.filter((row) => filter === 'all' || row.status === filter) ?? []
-  const label: Record<ShortageStatus, string> = { shortage: $t('缺料'), problem: $t('有问题'), enough: $t('够用') }
+  const label: Record<ShortageStatus, string> = { shortage: '缺料', problem: '有问题', enough: '够用' }
   $: byId = new Map(products.map((p) => [p._id as string, p]))
-  // Material by code, for the "查看" photo button (first one wins if a code is in stock twice).
+  // Material by code, for the "View" photo button (first one wins if a code is in stock twice).
   $: byCode = materialsList.reduce((map, m) => {
     const code = normalizeCode(m.normalizedCode)
     if (!map.has(code)) map.set(code, m)
@@ -132,7 +132,7 @@
       calculatedRevision = revision
     } catch (e) {
       results = undefined
-      error = e instanceof Error ? e.message : $t('计算失败。')
+      error = e instanceof Error ? $t(e.message) : $t('计算失败。')
     }
   }
   function chooseExport (id: string, checked: boolean): void {
@@ -149,7 +149,7 @@
         shortageFilename(exportProducts, new Date())
       )
     } catch (e) {
-      error = e instanceof Error ? e.message : $t('导出失败。')
+      error = e instanceof Error ? $t(e.message) : $t('导出失败。')
     }
   }
 </script>
@@ -178,7 +178,7 @@
             aria-selected="false"
             on:mousedown|preventDefault={() => {
               add(p._id)
-            }}>{p.name}<span class="hint">{p.lines ?? 0} 行 BOM</span></button
+            }}>{p.name}<span class="hint">{$t('{count} 行 BOM').replace('{count}', String(p.lines ?? 0))}</span></button
           >
         {:else}
           <div class="none">{keyword === '' ? $t('所有产品都已添加') : $t('没有匹配的产品')}</div>
@@ -246,9 +246,10 @@
   {#if stale}<p role="status" class="error">{$t('产品、BOM、库存或选择已改变，请点击“重新计算”后查看和导出最新结果。')}</p>{/if}
   {#if results !== undefined && !stale}
     <p>
-      缺料 {results.filter((r) => r.status === 'shortage').length} 项 · 有问题 {results.filter(
-        (r) => r.status === 'problem'
-      ).length} 项 · 够用 {results.filter((r) => r.status === 'enough').length} 项
+      {$t('缺料 {shortage} 项 · 有问题 {problem} 项 · 够用 {enough} 项')
+        .replace('{shortage}', String(results.filter((r) => r.status === 'shortage').length))
+        .replace('{problem}', String(results.filter((r) => r.status === 'problem').length))
+        .replace('{enough}', String(results.filter((r) => r.status === 'enough').length))}
     </p>
     <div class="table">
       <table>
@@ -263,7 +264,7 @@
               class:problem={row.status === 'problem'}
               class:enough={row.status === 'enough'}
             >
-              <td>{label[row.status]}</td><td>{row.code !== '' ? row.code : '—'}</td><td
+              <td>{$t(label[row.status])}</td><td>{row.code !== '' ? row.code : '—'}</td><td
                 >{row.name !== '' ? row.name : '—'}</td
               ><td>{row.required ?? $t('未知')}</td><td>{row.assumedZero ? $t('未知（按 0 估算）') : (row.stock ?? $t('未知'))}</td
               ><td>{row.shortage ?? $t('未知')}</td>
@@ -273,10 +274,10 @@
                   : '—'}</td
               ><td
                 >{#each row.uses as use}<div>
-                    {use.product} × {use.count} / {use.section !== '' ? use.section : $t('未指定装配段')}：{use.required ??
+                    {use.product} × {use.count} / {use.section !== '' ? use.section : $t('未指定装配段')}{$chinese ? '：' : ': '}{use.required ??
                       $t('未知')}
                   </div>{/each}</td
-              ><td>{row.issues.join('；')}</td>
+              ><td>{row.issues.map((issue) => $t(issue)).join($chinese ? '；' : '; ')}</td>
               <td
                 >{#if byCode.get(normalizeCode(row.code)) !== undefined}<button
                     class="view"

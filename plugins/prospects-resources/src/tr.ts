@@ -1,5 +1,6 @@
 // Copyright © 2026 Auraplex. Licensed under the Eclipse Public License, Version 2.0.
-// Short page texts in Chinese with their English versions; other languages use English.
+// Short page texts keyed by their Chinese wording, with English versions. Chinese is shown only when the
+// language is exactly 'zh'; every other language, and no saved language, gets English.
 export const en: Record<string, string> = {
   名片模板: 'Business card template',
   '导入 Excel': 'Import Excel',
@@ -84,12 +85,20 @@ export const en: Record<string, string> = {
   不要再发: 'Do not email',
   邮件退回: 'Bounced',
   已发送: 'Sent',
-  请先选择负责人: 'Please choose an owner first'
+  请先选择负责人: 'Please choose an owner first',
+  '最后发邮件：': 'Last email: ',
+  '；发送次数：': '; emails sent: ',
+  '识别模型：': 'Recognition model: ',
+  '；识别时间：': '; recognized at: ',
+  '；人工确认：': '; checked by a person: ',
+  '查看已有记录：': 'Open existing record: ',
+  '发件邮箱：': 'Sending address: ',
+  '；上次检查收件箱：': '; inbox last checked: '
 }
 
-export const pick = (lang: string, zh: string): string => (lang === 'zh' || lang === '' ? zh : en[zh] ?? zh)
+export const pick = (lang: string, zh: string): string => (lang === 'zh' ? zh : en[zh] ?? zh)
 
-/** The app language as saved by the theme; tests and early code have none and keep Chinese. */
+/** The app language as saved by the theme; tests and early code have none and get English. */
 function savedLanguage (): string {
   try {
     return globalThis.localStorage?.getItem('lang') ?? ''

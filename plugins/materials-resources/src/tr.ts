@@ -1,5 +1,6 @@
 // Copyright © 2026 Auraplex. Licensed under the Eclipse Public License, Version 2.0.
-// Short page texts in Chinese with their English versions; other languages use English.
+// Page texts keyed by their Chinese wording, with English versions. Chinese is shown only for 'zh'; every other
+// language, or none saved yet, gets English.
 
 export const en: Record<string, string> = {
   "导入/导出": 'Import / Export',
@@ -304,10 +305,10 @@ export const en: Record<string, string> = {
   '导入库存 Excel（含照片）': 'Import stock Excel (with photos)',
   '先预览再确认。问题行默认不导入；已有流水的库存默认不覆盖（可在下面勾选用 Excel 覆盖）。':
     'Preview first, then confirm. Rows with problems are skipped; stock that already has movements is kept unless you tick the override below.',
-  '库存和 Excel 不一致、没有覆盖：': 'Stock differs from Excel and was not overridden:',
-  '条；系统里有、这次没有更新到的物料：': '; materials in the system not updated this time:',
+  '库存和 Excel 不一致、没有覆盖：': 'Stock differs from Excel and was not overridden: ',
+  '条；系统里有、这次没有更新到的物料：': 'items; materials in the system not updated this time: ',
   '条（Excel 里没有，或那一行有问题 / 没勾选）。物料目录里也可以用“导入情况”筛选查看。':
-    ' (missing from Excel, or the row has a problem / was not ticked). You can also filter by import status in the catalog.',
+    'items (missing from Excel, or the row has a problem / was not ticked). You can also filter by import status in the catalog.',
   '导出核对清单 Excel': 'Export check list (Excel)',
   行: 'Row',
   现有库存: 'Current stock',
@@ -420,12 +421,59 @@ export const en: Record<string, string> = {
   '未找到 AURA STOCK MAP-V2-K 工作表': 'Worksheet AURA STOCK MAP-V2-K not found',
   工作表链接无效: 'Invalid worksheet link',
   '前 100 行找不到库存表头': 'No stock header found in the first 100 rows',
-  '发现多个最低库存列，请先整理表头': 'Several minimum stock columns found; please tidy the header first'
+  '发现多个最低库存列，请先整理表头': 'Several minimum stock columns found; please tidy the header first',
+  '{count} 行 BOM': 'BOM lines: {count}',
+  '缺料 {shortage} 项 · 有问题 {problem} 项 · 够用 {enough} 项': 'Short: {shortage} · Problem: {problem} · Enough: {enough}',
+  '已出库 {count} 项': 'Items issued: {count}',
+  用途: 'Purpose',
+  '{code}：需要 {required}，库存 {stock}，缺 {shortage}': '{code}: required {required}, in stock {stock}, short by {shortage}',
+  '本次导入（{time}）：新建 {created} 条，更新 {updated} 条': 'This import ({time}): {created} created, {updated} updated',
+  '读取耗时 {seconds} 秒。将新建 {creates} 条，更新 {updates} 条；问题 {problems} 行。':
+    'Read in {seconds} s. {creates} to create, {updates} to update; {problems} rows with problems.',
+  '图片总数：{total}；无对应物料行或编号的图片：{unmatched}；关联错误：{errors}。编号修改后不会猜测照片归属。':
+    'Pictures: {total}; without a matching material row or code: {unmatched}; link errors: {errors}. Photos are not reassigned when a code is edited.',
+  '第 {row} 行图片': 'Picture in row {row}',
+  '用 Excel 库存覆盖系统库存（已有流水的物料也覆盖，每个变化记一条盘点记录，原因“{reason}”）。正式改在 Huly 里做出入库后，不要再勾选。':
+    'Replace system stock with Excel stock (materials with movements too; each change is recorded as a stock count with the reason "{reason}"). Once stock is moved in Huly, leave this unticked.',
+  '{count} 张': '{count}',
+  '确认导入 {count} 行': 'Confirm import ({count})',
+  位置: 'Location',
+  'CSV 文件格式有误': 'The CSV file format is wrong',
+  描述: 'Description',
+  // Texts that @hcengineering/materials returns in English; pick shows them in Chinese for 'zh'. Keep the English identical.
+  // The stock import field names (Code, Name, Model and so on) reuse the existing entries above with those values.
+  请至少选择一个产品: 'Select at least one product',
+  产品不能重复选择: 'A product cannot be selected twice',
+  台数必须为大于零的整数: 'Units must be a whole number above 0',
+  物料编号无效: 'Invalid material code',
+  'BOM 数量为零或无效': 'BOM quantity is zero or invalid',
+  '库存中找不到，按 0 估算': 'Not in the stock list, counted as 0',
+  '库存编号重复，无法确定库存': 'Code appears more than once in the stock list; stock is unclear',
+  '库存数字无效，按 0 估算': 'Invalid stock number, counted as 0',
+  需要数量过大: 'Required quantity is too large',
+  物料数据有问题: 'The material data has a problem',
+  库存中找不到物料: 'Material not found in stock',
+  '物料编号重复，无法确定出库物料': 'Material code appears more than once; cannot tell which material to issue',
+  '需要数量或库存无效，请重新计算': 'Required quantity or stock is invalid; calculate again',
+  '库存不足，请重新计算': 'Not enough stock; calculate again',
+  '出库数量无效，须大于 0 且最多 3 位小数': 'Invalid issue quantity; it must be above 0 with at most 3 decimal places'
 }
 
-export const pick = (lang: string, zh: string): string => (lang === 'zh' || lang === '' ? zh : en[zh] ?? zh)
+let chineseFor: Map<string, string> | undefined
 
-/** The app language as saved by the theme; tests and early code have none and keep Chinese. */
+/**
+ * Chinese only when the language is exactly 'zh'; every other language, or none saved yet, gets English.
+ * Also accepts the English texts that @hcengineering/materials returns (shortage problems, issue reasons, field names)
+ * and shows them in Chinese for 'zh' when en has them.
+ */
+export function pick (lang: string, text: string): string {
+  if (lang !== 'zh') return en[text] ?? text
+  if (en[text] !== undefined) return text
+  chineseFor ??= new Map(Object.entries(en).map(([zh, english]) => [english, zh]))
+  return chineseFor.get(text) ?? text
+}
+
+/** The app language as saved by the theme; tests and early code have none and get English. */
 function savedLanguage (): string {
   try {
     return globalThis.localStorage?.getItem('lang') ?? ''
@@ -437,4 +485,9 @@ function savedLanguage (): string {
 /** In plain code (Excel export, error messages). */
 export function tt (zh: string): string {
   return pick(savedLanguage(), zh)
+}
+
+/** In plain code: true when the saved language is Chinese, for punctuation and separators. */
+export function isChinese (): boolean {
+  return savedLanguage() === 'zh'
 }

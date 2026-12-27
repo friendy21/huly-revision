@@ -3,6 +3,7 @@ import type { OperationDomain, Ref } from '@hcengineering/core'
 import { getClient } from '@hcengineering/presentation'
 import type { PurchaseIssue, PurchaseOrder, PurchasePhotoKind, PurchaseStatus, ReceiptStatus } from '@hcengineering/materials'
 
+// The labels and errors below are keys of en in tr.ts; pages show them through $t.
 export const purchaseLabel: Record<PurchaseStatus, string> = { ordered: '已下单', shipping: '发货中', received: '已收到', problem: '问题件' }
 export const receiptLabel: Record<ReceiptStatus, string> = { pending: '未入库', partial: '部分入库', stocked: '已入库', historical: '历史记录（不入库）' }
 export const issueLabel: Record<PurchaseIssue, string> = { wrong: '发错货', short: '少货', damaged: '损坏', other: '其他' }

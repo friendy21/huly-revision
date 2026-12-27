@@ -1,166 +1,166 @@
-# WhatsApp Business 集成
+# WhatsApp Business integration
 
-本服务用于 Auraplex / Huly 的 WhatsApp Business 集成。
+This service provides the WhatsApp Business integration for Auraplex / Huly.
 
-## 当前进度
+## Current progress
 
-第 1～4 步已完成：连接管理、接收、回复、消息状态、24 小时窗口和模板消息。现在可以用本地模拟器发送客户消息，自动匹配或创建联系人，并通知连接者和关注该联系人的同事。
+Steps 1 to 4 are done: connection management, receiving, replying, message status, the 24-hour window and template messages. You can now use the local simulator to send customer messages, match or create contacts automatically, and notify the person who connected the integration and colleagues who follow the contact.
 
-联系人下面的 WhatsApp 消息窗口支持文字回复。客户最后一条消息超过 24 小时（或客户从没发过消息）时，只能选择已审核的模板发送。第 5 步（接真实 Meta）等有账号后再做。
+The WhatsApp message window under a contact supports text replies. When the customer's last message is more than 24 hours old (or the customer has never sent a message), only approved templates can be sent. Step 5 (connecting to the real Meta API) will follow once an account is available.
 
-## 给使用者：24 小时规则和模板消息
+## For users: the 24-hour rule and template messages
 
-这是 WhatsApp 官方（Meta）的规定，不是 Huly 的限制，没办法绕开。
+This is an official WhatsApp (Meta) rule, not a Huly limitation, and it cannot be bypassed.
 
-**什么时候可以随便打字？**
-客户最后一次给你发消息后的 24 小时内，可以像聊天一样随便打字回复，复制粘贴也可以。这段时间的回复不收费（每个号码每月前 1000 条，以 Meta 官方价格为准）。
+**When can I type freely?**
+Within 24 hours after the customer's last message to you, you can reply with any text, as in a normal chat, including copy and paste. Replies in this period are free (the first 1000 per number per month; Meta's official pricing applies).
 
-**什么时候只能发模板？**
-- 客户最后一条消息已经超过 24 小时；
-- 或者客户从来没给你发过消息（你想主动联系他）。
+**When can I only send templates?**
+- The customer's last message is more than 24 hours old;
+- Or the customer has never sent you a message (you want to start the conversation).
 
-这两种情况下，普通文字一律发不出去，Meta 会退回（错误码 131047）。只能发**事先在 Meta 后台写好、并审核通过的模板**。所以模板不是为了打字更快，而是这种时候唯一能发出去的方式。常见用法：跟进老客户、发货通知、付款提醒、预约确认。模板消息由 Meta **按条收费**。
+In both cases plain text cannot be sent and Meta rejects it (error code 131047). You can only send **templates written in advance in Meta's tools and approved**. So templates are not a typing shortcut; at those times they are the only way to get a message through. Common uses: following up with existing customers, shipping notices, payment reminders, appointment confirmations. Meta **charges per template message**.
 
-客户一回复，24 小时窗口就重新打开，又可以正常打字。
+As soon as the customer replies, the 24-hour window opens again and you can type normally.
 
-**怎么发模板？**
-1. 打开联系人，点 WhatsApp 图标，再点号码右边的 → 箭头，打开对话窗口。
-2. 窗口底部会提示“只能发送已审核的模板消息”，在“选择模板”里选一个。
-3. 模板里留空的地方（{{1}}、{{2}}…）会显示成“变量 1”“变量 2”，按模板内容填写。例如模板是“您好 {{1}}，您咨询的产品 {{2}} 已有新资料。”，变量 1 填称呼（王先生），变量 2 填产品名（A1 贴标机）。下面的预览会显示客户实际收到的内容。
-4. 点发送。消息上方会标“模板 · 模板名”。
+**How do I send a template?**
+1. Open the contact, click the WhatsApp icon, then click the → arrow to the right of the number to open the conversation window.
+2. The bottom of the window says that only approved template messages can be sent. Pick one under "Choose a template".
+3. The blanks in the template ({{1}}, {{2}}…) appear as "Variable 1", "Variable 2". Fill them in to match the template. For example, if the template is "Hello {{1}}, there is new information about {{2}}, the product you asked about.", enter the salutation (Mr Wang) in variable 1 and the product name (A1 labelling machine) in variable 2. The preview below shows what the customer will receive.
+4. Click Send. The message is labelled "Template · template name".
 
-**会保存吗？**
-- 模板本身存在 Meta 后台，一直都在，每次都能选。
-- 填的变量内容发完就清空，下次要重新填。
-- 发出去的消息会留在对话记录里。
+**Is anything saved?**
+- The templates themselves live in Meta's tools and are always available to choose.
+- The variable values are cleared after sending and must be filled in again next time.
+- Sent messages stay in the conversation history.
 
-**模板在哪里建？**
-在 Meta 的 WhatsApp 管理工具里建，审核通过后才会出现在 Huly 里。每个变量要写一个示例（比如“王先生”）。这一版只支持正文里的变量；模板标题、按钮里不要放变量，也不要用图片标题，否则不会出现在 Huly 的模板列表里。建议在模板名里写清楚用途，比如 followup_product、delivery_notice。
+**Where are templates created?**
+In Meta's WhatsApp Manager. They appear in Huly only after approval. Each variable needs a sample value (for example "Mr Wang"). This version supports variables in the body only; do not put variables in the template header or buttons, and do not use an image header, or the template will not appear in Huly's template list. Name templates after their purpose, for example followup_product or delivery_notice.
 
-## 本地试用第 1 步
+## Local trial, step 1
 
-1. 打开 http://huly.local:8087 并进入已有工作区。
-2. 设置 → 集成 → WhatsApp Business → 连接。
-3. 公司号码编号填写 100001，商业账户编号填写 200001。
-4. 访问令牌填写 local-test-token（只用于本地测试）。
-5. 点击连接，卡片显示号码编号及“令牌已保存在服务器”。
-6. 点击配置，可查看消息回调地址。令牌框为空，留空保存会保留原令牌。
-7. 点击断开，会一起删除连接记录及其服务器端密钥。
+1. Open http://huly.local:8087 and enter an existing workspace.
+2. Settings → Integrations → WhatsApp Business → Connect.
+3. Enter 100001 as the Phone Number ID and 200001 as the WhatsApp Business Account ID.
+4. Enter local-test-token as the access token (local testing only).
+5. Click Connect. The card shows the number ID and "Access token saved on server".
+6. Click Configure to see the webhook address. The token field is empty; saving it blank keeps the current token.
+7. Click Disconnect to delete the connection record together with its server-side secret.
 
-这些编号和令牌只用于本地测试。
+These IDs and the token are for local testing only.
 
-## 本地试用第 2 步
+## Local trial, step 2
 
-以下操作全部在本机完成。使用本机 Node.js、Docker Desktop，保持 Huly 已启动。
+Everything below runs on your own machine. Use the local Node.js and Docker Desktop, and keep Huly running.
 
-第一次准备模拟器配置，在 PowerShell 运行下面两行。已经有配置时会保留现有配置。
+To prepare the simulator configuration the first time, run the two lines below in PowerShell. An existing configuration is kept.
 
 ```powershell
 cd "C:\Auraplex app\platform"
 node services/whatsapp/mock/index.mjs setup --token local-test-token
 ```
 
-local-test-token 只用于本地测试。签名密钥和验证令牌由工具随机生成，写到 dev/.env.whatsapp.local。此文件已加入忽略规则，不提交。集成页的访问令牌应与该文件的 WHATSAPP_MOCK_TOKEN 相同。
+local-test-token is for local testing only. The tool generates a random signing secret and verify token and writes them to dev/.env.whatsapp.local. That file is git-ignored and never committed. The access token on the integration page must match WHATSAPP_MOCK_TOKEN in that file.
 
-一条命令启动本地 Graph 模拟器和 WhatsApp 服务。
+Start the local Graph simulator and the WhatsApp service with one command.
 
 ```powershell
 docker compose --project-directory dev -f dev/docker-compose.yaml -f dev/docker-compose.min.yaml -f services/whatsapp/mock/compose.mock.yaml up -d whatsapp-mock whatsapp
 ```
 
-然后打开 Huly → 设置 → 集成。如果还没连接，填写 Phone Number ID 为 100001，WABA ID 为 200001，访问令牌为 local-test-token（只用于本地测试）。
+Then open Huly → Settings → Integrations. If it is not connected yet, enter 100001 as the Phone Number ID, 200001 as the WABA ID and local-test-token as the access token (local testing only).
 
-模拟一个客户发来消息，运行下面这一行。
-
-```powershell
-node services/whatsapp/mock/index.mjs send --phone 6588880002 --name "测试客户" --text "你好，我想了解产品"
-```
-
-看到“已提交本地模拟消息”以后，等待几秒，可以用以下两种方式查看：
-
-1. 左侧 Inbox（收件箱）→ 点击通知分组标题 WhatsApp / 6588880002，直接打开会话。点击下面的“New WhatsApp message”文字会先打开客户资料。
-2. 左侧 Contacts（联系人）→ Person → 找到“测试客户”→ 点击 WhatsApp 图标 → 在号码旁点右箭头，即可打开消息窗口。也可以先打开客户资料，再用相同方式打开。
-
-每次运行 send 且不指定 --id，都会产生一条新的测试消息。
-
-找不到号码会自动新建联系人。已有号码即使带 +、空格、括号或横线，也会对应到原联系人，保持原来的号码值和姓名。没有客户昵称时用号码命名。
-
-通知默认发给连接集成的人，以及关注了该联系人的同事。同一个人只通知一次，用户关闭对应站内通知后会遵从该设置。打开 WhatsApp 会话时会把该会话的通知标为已读。
-
-### 验证重复推送、错误签名和不支持类型
+To simulate a customer message, run this line.
 
 ```powershell
-node services/whatsapp/mock/index.mjs send --phone 6588880002 --name "测试客户" --text "重复推送测试" --id wamid.local-repeat --repeat 2
-node services/whatsapp/mock/index.mjs send --phone 6588880002 --name "测试客户" --text "错误签名测试" --bad-signature
-node services/whatsapp/mock/index.mjs send --phone 6588880002 --name "测试客户" --text "图片占位测试" --type image
+node services/whatsapp/mock/index.mjs send --phone 6588880002 --name "Test Customer" --text "Hello, I would like to know more about your products"
 ```
 
-第一行推送两次，只应存一条消息。第二行应返回 HTTP 401，Huly 中不会出现。第三行会显示“不支持的消息类型”占位。
+After "Local mock message submitted" appears, wait a few seconds and check it in either of two ways:
 
-可选参数包括 --phone-number-id、--waba-id、--webhook、--id、--timestamp（秒）。测试其他公司号码时，必须先在对应工作区配置匹配的 Phone Number ID。模拟器仅允许向本机或本地 Docker 服务推送。
+1. Inbox on the left → click the notification group title WhatsApp / 6588880002 to open the conversation directly. Clicking the "New WhatsApp message" text below it opens the customer profile first.
+2. Contacts on the left → Person → find "Test Customer" → click the WhatsApp icon → click the right arrow next to the number to open the message window. You can also open the customer profile first and open it the same way.
 
-## 本地试用第 3 步
+Each run of send without --id creates a new test message.
 
-先按第 2 步启动模拟器并保持连接。进入 Contacts → Person → 测试客户，点击 WhatsApp 图标，再点击号码右侧箭头。也可以从 Inbox 点击 WhatsApp / 号码分组标题打开。
+If the number is not found, a new contact is created. An existing number still maps to its contact even with +, spaces, brackets or dashes, and keeps its original number value and name. Without a customer profile name, the contact is named after the number.
 
-在窗口底部“Reply to customer / 回复客户”输入文字，点击“Send / 发送”。发出的消息显示在右侧，状态从 Pending / 待发送、Sending / 发送中更新为 Sent / 已发送，约 1.5 秒后变为 Delivered / 已送达，约 3 秒后变为 Read / 已读。
+By default, notifications go to the person who connected the integration and to colleagues following the contact. Each person is notified once, and a user's in-app notification settings are respected. Opening a WhatsApp conversation marks its notifications as read.
 
-PowerShell 在仓库根目录运行下面命令，查看模拟器实际收到的回复号码、内容及消息编号。
+### Checking duplicate pushes, bad signatures and unsupported types
+
+```powershell
+node services/whatsapp/mock/index.mjs send --phone 6588880002 --name "Test Customer" --text "Duplicate push test" --id wamid.local-repeat --repeat 2
+node services/whatsapp/mock/index.mjs send --phone 6588880002 --name "Test Customer" --text "Bad signature test" --bad-signature
+node services/whatsapp/mock/index.mjs send --phone 6588880002 --name "Test Customer" --text "Image placeholder test" --type image
+```
+
+The first line pushes twice but only one message should be stored. The second line should return HTTP 401 and nothing appears in Huly. The third line shows an "Unsupported message type" placeholder.
+
+Optional parameters include --phone-number-id, --waba-id, --webhook, --id and --timestamp (seconds). To test another business number, first configure the matching Phone Number ID in the corresponding workspace. The simulator only pushes to this machine or local Docker services.
+
+## Local trial, step 3
+
+Start the simulator as in step 2 and stay connected. Go to Contacts → Person → Test Customer, click the WhatsApp icon, then click the arrow to the right of the number. You can also open it from the WhatsApp / number group title in Inbox.
+
+Type text in "Reply to customer" at the bottom of the window and click "Send". The sent message appears on the right, and its status changes from Pending and Sending to Sent, to Delivered after about 1.5 seconds and to Read after about 3 seconds.
+
+Run the command below in PowerShell from the repository root to see the number, text and message ID that the simulator actually received.
 
 ```powershell
 node services/whatsapp/mock/index.mjs received
 ```
 
-模拟器只保留最近 1000 条成功接收的请求供查看，重启模拟器后清空。Huly 里的消息继续保存在数据库。
+The simulator keeps only the latest 1000 accepted requests for inspection, and clears them on restart. Messages in Huly stay in the database.
 
-测试失败提示，先运行下面命令，再回到 Huly 发送一条文字。
+To test failure messages, run the command below first, then go back to Huly and send a text.
 
 ```powershell
 node services/whatsapp/mock/index.mjs error --mode token
 ```
 
-该消息应显示 Failed / 发送失败，以及“访问令牌无效或已过期”的中文原因和错误码 190。测试后恢复正常，再发一条新的文字。
+The message should show Failed, the reason "The access token is invalid or expired" and error code 190. Afterwards restore normal operation and send a new text.
 
 ```powershell
 node services/whatsapp/mock/index.mjs error --mode none
 ```
 
-队列重复通知不会重复发送同一条消息。服务重启后会检查待发送记录，继续处理。发送中断超过两分钟、请求超时或确认响应丢失时，显示无法确认结果的失败提示，需先核实客户是否收到，再决定是否新发一条。为避免客户收到重复内容，这类消息不会自动重发。
+Duplicate queue notifications never send the same message twice. After a restart the service checks pending records and continues. When sending is interrupted for more than two minutes, a request times out or the confirmation is lost, the message shows a failure saying the result could not be confirmed; check whether the customer received it before sending a new one. To avoid duplicate messages to the customer, these messages are never resent automatically.
 
-普通成员可以读取不含密钥的连接状态并回复。连接参数和令牌仍由管理员配置。
+Regular members can read the connection status (without secrets) and reply. Connection parameters and tokens are still configured by administrators.
 
-## 本地试用第 4 步
+## Local trial, step 4
 
-24 小时以“客户最后一条发来的消息”计算，我们自己发出的消息不算。客户从没发过消息时，也只能发模板。
+The 24 hours count from the customer's last incoming message; messages we send do not count. If the customer has never sent a message, only templates can be sent too.
 
-1. 用模拟器发一条“25 小时前”的客户消息。要用一个新号码，因为老号码已经有最近的消息，窗口还开着：
+1. Use the simulator to send a customer message from "25 hours ago". Use a new number, because the old number already has recent messages and its window is still open:
 
 ```powershell
-node services/whatsapp/mock/index.mjs send --phone 6588880009 --name "老客户" --text "上次问过的产品" --hours-ago 25
+node services/whatsapp/mock/index.mjs send --phone 6588880009 --name "Existing Customer" --text "About the product I asked about last time" --hours-ago 25
 ```
 
-2. 在 Huly 打开这个联系人的 WhatsApp 窗口。底部不再是输入框，而是提示“已超过 24 小时，只能发送已审核的模板消息”和模板选择。
-3. 选择 product_followup_zh，填写“变量 1”和“变量 2”，下面会显示预览。点击发送。消息上方显示“模板 · product_followup_zh”，状态同样更新到已读。
-4. 运行 `node services/whatsapp/mock/index.mjs received`，能看到 type 为 template、模板名和填写的变量。
-5. 再用这个号码发一条普通消息（不带 --hours-ago），窗口重新打开，底部恢复成普通输入框。
+2. In Huly, open this contact's WhatsApp window. Instead of the text box, the bottom shows that more than 24 hours have passed and only approved template messages can be sent, with a template picker.
+3. Choose product_followup_uk, fill in "Variable 1" and "Variable 2", and check the preview below. Click Send. The message is labelled "Template · product_followup_uk", and the status also updates to Read.
+4. Run `node services/whatsapp/mock/index.mjs received` to see type template, the template name and the variables you entered.
+5. Send a normal message from this number again (without --hours-ago). The window opens again and the bottom returns to the normal text box.
 
-测试窗口错误提示（模拟 Meta 那边认为已超时）：
+To test the window error (simulating Meta treating the window as expired):
 
 ```powershell
 node services/whatsapp/mock/index.mjs error --mode window
 ```
 
-然后在窗口还开着的联系人里发一条普通文字，应显示发送失败、“超过 24 小时回复窗口，请使用已审核的模板消息”和错误码 131047。模板消息不受影响。测试后运行 `error --mode none` 恢复。
+Then send a plain text to a contact whose window is still open. It should show the send failure "The 24-hour reply window has passed. Use an approved template message." and error code 131047. Template messages are not affected. Run `error --mode none` afterwards to restore.
 
-模拟器的模板列表里有 5 个模板：3 个可以发送；1 个还在审核（PENDING），1 个标题里有变量。后两个不会出现在 Huly 的模板选择里，因为这一版只支持正文变量（{{1}}、{{2}}…），不支持标题变量、按钮变量、图片标题和命名变量。
+The simulator's template list has 5 templates: 3 can be sent, 1 is still under review (PENDING) and 1 has a variable in its header. The last two never appear in Huly's template picker, because this version only supports body variables ({{1}}, {{2}}…), not header variables, button variables, image headers or named variables.
 
-需要临时缩短窗口做测试时，可以给 whatsapp 服务加环境变量 WHATSAPP_REPLY_WINDOW_MINUTES（例如 2，表示 2 分钟）。不设就是 24 小时。正式环境不要设置。界面提示文字仍写“24 小时”。
+To shorten the window temporarily for testing, set the environment variable WHATSAPP_REPLY_WINDOW_MINUTES on the whatsapp service (for example 2 for 2 minutes). Without it the window is 24 hours. Do not set it in production. The UI text still says "24 hours".
 
-### Graph 模拟器
+### Graph simulator
 
-本地 Graph 接口使用 mock 版本路径，提供 POST /mock/{phone_number_id}/messages 和 GET /mock/{waba_id}/message_templates。返回假的消息编号，约 1.5 秒后推送 delivered，3 秒后推送 read，所有回调带签名。包含中文和英文已审核模板、一个未审核模板和一个带标题变量的模板。发送模板时，模拟器像 Meta 一样检查模板名、语言（132001）和变量数量（132000）。
+The local Graph API uses the mock version path and provides POST /mock/{phone_number_id}/messages and GET /mock/{waba_id}/message_templates. It returns fake message IDs, pushes delivered after about 1.5 seconds and read after 3 seconds, and signs every callback. It includes approved templates in two English locales (en_US and en_GB), one template under review and one template with a header variable. When a template is sent, the simulator checks the template name, language (132001) and variable count (132000) the way Meta does.
 
-切换模拟错误，供第 3、4 步验证。
+Switch the simulated errors for the checks in steps 3 and 4.
 
 ```powershell
 node services/whatsapp/mock/index.mjs error --mode token
@@ -168,57 +168,57 @@ node services/whatsapp/mock/index.mjs error --mode window
 node services/whatsapp/mock/index.mjs error --mode none
 ```
 
-分别表示令牌错误、普通文字超出窗口错误、恢复正常。也可以不用 Docker，前台运行 node services/whatsapp/mock/index.mjs start 启动纯 Node 模拟器。Docker 中的 Huly 服务应使用 compose.mock.yaml 提供的内部地址。
+These mean a token error, a window error for plain text, and back to normal. You can also skip Docker and run node services/whatsapp/mock/index.mjs start in the foreground to start a plain Node simulator. Huly services in Docker should use the internal address provided by compose.mock.yaml.
 
-模拟器自测命令为 node --test services/whatsapp/mock/mock.test.mjs。
+The simulator self-test command is node --test services/whatsapp/mock/mock.test.mjs.
 
-## 安全和运行方式
+## Security and operation
 
-- 浏览器提交前使用 RSA-OAEP-SHA256 + AES-256-GCM 加密访问令牌。表单提交的请求只带密文。
-- 私钥只在服务进程内存，公钥挑战绑定当前账号和工作区，五分钟后失效且只能使用一次。
-- 在本地 HTTP 域名也使用系统随机数。正式环境仍需 HTTPS，以保护登录凭证和防止公钥被替换。
-- 输入令牌时，它会暂时存在密码输入框及加密函数内存。提交后清空。服务器不会把保存的令牌返回浏览器，不写前端缓存，也不写日志。
-- 访问令牌放在账号服务的 integration secret，普通集成记录只有 phoneNumberId 和 wabaId。
-- 只有工作区所有者、管理员或维护者可以配置。一个工作区只允许一个号码，同一号码不能重复连接不同工作区。
-- 第 1 步运行单个 WhatsApp 服务实例，通过串行写入避免本进程内的并发重复连接。多实例运行需要增加数据库唯一约束或分布式锁。
-- 健康检查为 GET /health。返回 {"status":"ok"} 表示服务已启动。
-- WhatsApp ChannelProvider 已移到 models/whatsapp，保留原编号。旧 Channel 数据沿用原号码和原联系人。
-- 每次推送先对原始请求体校验 HMAC-SHA256 签名。错误签名返回 401。验证回调要求 subscribe 模式和匹配的验证令牌。
-- 返回 200 前，推送先写入 whatsapp_events 数据卷。后台写入 Huly，失败最多尝试 5 次，间隔通常为 5 秒。尝试次数保存在文件名中，重启后继续累计。达到上限后移入 /var/lib/whatsapp/inbox/failed，保留内容并记录一次文件名，不再自动重试。损坏的文件也按相同规则隔离，其他推送继续处理。消息、联系人、通知用同一批操作提交，消息使用按公司号码和 wamid 生成的固定编号，重复推送不会重复入库。
-- 排查失败推送可运行 docker exec dev-whatsapp-1 ls /var/lib/whatsapp/inbox/failed。修复工作区等原因后，管理员可以把选定的文件复制回 inbox 根目录以重新尝试，并保留 failed 原件；不要直接清空文件夹。
-- 待处理推送属于临时传输记录，成功后清理对应文件。业务数据始终在 Huly 数据模型中。备份时保留该数据卷可避免丢失尚未完成的推送。
+- Before submitting, the browser encrypts the access token with RSA-OAEP-SHA256 + AES-256-GCM. The submitted form request carries only ciphertext.
+- The private key exists only in the service process memory. The public key challenge is bound to the current account and workspace, expires after five minutes and can be used only once.
+- The system random number generator is used even on local HTTP domains. Production still needs HTTPS to protect login credentials and prevent the public key from being replaced.
+- While you type the token, it is briefly held in the password field and the encryption function's memory, and cleared after submitting. The server never returns the saved token to the browser, never writes it to frontend caches and never logs it.
+- The access token is stored in the account service's integration secret. The regular integration record contains only phoneNumberId and wabaId.
+- Only workspace owners, administrators or maintainers can configure it. A workspace allows only one number, and the same number cannot be connected to different workspaces.
+- Step 1 runs a single WhatsApp service instance and serializes writes to avoid concurrent duplicate connections within the process. Running multiple instances needs a database unique constraint or a distributed lock.
+- The health check is GET /health. A response of {"status":"ok"} means the service has started.
+- The WhatsApp ChannelProvider moved to models/whatsapp and keeps its original ID. Existing Channel data keeps its original numbers and contacts.
+- Every push first has its HMAC-SHA256 signature checked against the raw request body. A bad signature returns 401. Webhook verification requires subscribe mode and a matching verify token.
+- Before returning 200, a push is first written to the whatsapp_events volume. It is written to Huly in the background, with at most 5 attempts, usually 5 seconds apart. The attempt count is stored in the file name and keeps counting after a restart. After the limit, the file moves to /var/lib/whatsapp/inbox/failed, its content is kept and the file name is logged once, and it is not retried automatically. Corrupt files are quarantined the same way while other pushes continue. Messages, contacts and notifications are committed in one batch, and messages use a fixed ID derived from the business number and wamid, so duplicate pushes are never stored twice.
+- To investigate failed pushes, run docker exec dev-whatsapp-1 ls /var/lib/whatsapp/inbox/failed. After fixing the cause (such as the workspace), an administrator can copy selected files back to the inbox root to retry them, keeping the originals in failed; do not just empty the folder.
+- Pending pushes are temporary transport records, and their files are removed after success. Business data always lives in the Huly data model. Keep this volume in backups to avoid losing pushes that have not finished.
 
-## 配置
+## Configuration
 
-| 环境变量 | 用途 |
+| Environment variable | Purpose |
 |---|---|
-| ACCOUNTS_URL | 账号服务内部地址 |
-| SECRET | Huly 服务认证密钥，从部署环境注入 |
-| PORT | 本服务端口，默认 8098 |
-| WHATSAPP_PUBLIC_URL | 浏览器可以访问的本服务地址，回调地址在其后加 /webhook |
-| WHATSAPP_ALLOWED_ORIGINS | 允许的网页来源，以英文逗号分隔 |
-| WHATSAPP_GRAPH_URL | Graph API 地址，默认 https://graph.facebook.com，本地配置指向模拟器 |
-| WHATSAPP_GRAPH_VERSION | 必填，本地填 mock，正式环境按照接入时 Meta 官方文档选择受支持的版本 |
-| WHATSAPP_APP_SECRET | webhook 签名校验，只放在服务器环境 |
-| WHATSAPP_VERIFY_TOKEN | webhook 验证，只放在服务器环境 |
-| WHATSAPP_REPLY_WINDOW_MINUTES | 只用于本地测试：缩短 24 小时窗口，单位分钟，最大 1440。正式环境不要设置 |
-| WHATSAPP_INBOX_DIR | 待处理推送目录，默认 /var/lib/whatsapp/inbox |
-| QUEUE_CONFIG | 监听 Huly 的 QueueTopic.Tx，处理待发送消息 |
-| REGION | 队列区域，必须与工作区 transactor 一致；本机为 cockroach |
+| ACCOUNTS_URL | Internal address of the account service |
+| SECRET | Huly service authentication secret, injected by the deployment environment |
+| PORT | Port of this service, 8098 by default |
+| WHATSAPP_PUBLIC_URL | Address of this service reachable from the browser; the webhook address appends /webhook |
+| WHATSAPP_ALLOWED_ORIGINS | Allowed web origins, comma-separated |
+| WHATSAPP_GRAPH_URL | Graph API address, https://graph.facebook.com by default; the local configuration points to the simulator |
+| WHATSAPP_GRAPH_VERSION | Required. Use mock locally; in production choose a supported version from Meta's official documentation at integration time |
+| WHATSAPP_APP_SECRET | Webhook signature check; keep it in the server environment only |
+| WHATSAPP_VERIFY_TOKEN | Webhook verification; keep it in the server environment only |
+| WHATSAPP_REPLY_WINDOW_MINUTES | Local testing only: shortens the 24-hour window, in minutes, at most 1440. Do not set it in production |
+| WHATSAPP_INBOX_DIR | Directory for pending pushes, /var/lib/whatsapp/inbox by default |
+| QUEUE_CONFIG | Listens to Huly's QueueTopic.Tx to process messages waiting to be sent |
+| REGION | Queue region; must match the workspace transactor. Locally it is cockroach |
 
-使用 compose.mock.yaml 时 Graph API 指向本地 whatsapp-mock 容器，接收 Huly 的回复并推送状态。
+With compose.mock.yaml, the Graph API points to the local whatsapp-mock container, which receives Huly's replies and pushes statuses.
 
-## 换成真实账号时
+## Switching to a real account
 
-这次只做本地开发。第 1～4 步已完成，拥有真实账号后，需要再执行独立的第 5 步验收。
+This round covers local development only. Steps 1 to 4 are done; once a real account is available, a separate step 5 acceptance is needed.
 
-1. 准备 Meta App、WhatsApp Business 账户和业务号码，取得 Phone Number ID、WABA ID、服务端访问令牌。
-2. 为 Huly 和 WhatsApp 服务配置可访问的 HTTPS 域名，并更新 WHATSAPP_PUBLIC_URL 和 WHATSAPP_ALLOWED_ORIGINS。
-3. 将 WHATSAPP_GRAPH_URL 改为 Meta 官方 Graph 地址，把 WHATSAPP_GRAPH_VERSION 设为当时支持的版本。代码不固定真实版本号。
-4. 在服务器安全地配置 WHATSAPP_APP_SECRET、WHATSAPP_VERIFY_TOKEN。保持 SECRET 与现有 Huly 部署一致。
-5. 在集成页使用真实编号和令牌重新连接。到 Meta 后台填入界面显示的 webhook 地址及相同的验证令牌，并配置消息订阅。
-6. 在 Meta 的 WhatsApp 管理工具里建模板并等审核通过。这一版只能发送“正文变量”的模板，模板标题、按钮里不要放变量，也不要用图片标题。
-7. 先用 Meta 测试号码验证收发、状态和模板。正式启用前另行检查权限、模板、客户许可、最新费率、备份及监控。
+1. Prepare a Meta app, a WhatsApp Business account and a business number, and get the Phone Number ID, WABA ID and a server-side access token.
+2. Configure reachable HTTPS domains for Huly and the WhatsApp service, and update WHATSAPP_PUBLIC_URL and WHATSAPP_ALLOWED_ORIGINS.
+3. Change WHATSAPP_GRAPH_URL to Meta's official Graph address and set WHATSAPP_GRAPH_VERSION to a version supported at that time. The code does not pin a real version number.
+4. Configure WHATSAPP_APP_SECRET and WHATSAPP_VERIFY_TOKEN securely on the server. Keep SECRET the same as in the existing Huly deployment.
+5. Reconnect on the integration page with the real IDs and token. In Meta's tools, enter the webhook address shown in the UI and the same verify token, and configure the message subscription.
+6. Create templates in Meta's WhatsApp Manager and wait for approval. This version can only send templates with body variables; do not put variables in the template header or buttons, and do not use an image header.
+7. Verify sending, receiving, statuses and templates with a Meta test number first. Before going live, separately review permissions, templates, customer consent, current pricing, backups and monitoring.
 
 ## WAHA deployment checklist
 

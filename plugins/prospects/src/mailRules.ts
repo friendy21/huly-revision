@@ -18,9 +18,9 @@ export function canSendMail (
   now: number
 ): string | undefined {
   const status = prospectMailStatus(prospect)
-  if (status === 'do-not-send' || status === 'bounced') return '该客户不能发送邮件'
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(prospect.email.trim())) return '客户邮箱无效'
-  if (prospect.lastEmailAt !== undefined && now - prospect.lastEmailAt < SEND_COOLDOWN_MS) { return '发送过于频繁，请稍后再试' }
+  if (status === 'do-not-send' || status === 'bounced') return 'This customer cannot be emailed'
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(prospect.email.trim())) return 'The customer email address is invalid'
+  if (prospect.lastEmailAt !== undefined && now - prospect.lastEmailAt < SEND_COOLDOWN_MS) { return 'Sent too recently. Please try again later.' }
   return undefined
 }
 /** The headers contain opaque message IDs, not email addresses; preserve case. */

@@ -54,9 +54,9 @@ const hasText = (value: string | undefined): boolean => typeof value === 'string
  * Who may move an order:
  * - assign: the stage's supervisors / department admin (any stage not finished yet)
  * - step, complete: the person in charge of the current stage, or its supervisors
- * - escalate ("上报主管"): anyone working on the current stage, with a reason
- * - return ("退回"): supervisors of the current stage, to an earlier stage, with a reason
- * - insert ("插入一段"): department admins, right after the current stage of this one order
+ * - escalate ("raise to supervisors"): anyone working on the current stage, with a reason
+ * - return ("send back"): supervisors of the current stage, to an earlier stage, with a reason
+ * - insert ("add a stage"): department admins, right after the current stage of this one order
  * Super admins may do everything; a finished order cannot change.
  */
 export function orderPaymentBlocksAction (order: OrderLike, action: OrderActionLike): boolean {

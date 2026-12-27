@@ -53,7 +53,8 @@
     downloadWorkbook(createWorkbook([{ name: title, rows: [
       ['采购单号', '供应商', '下单日期', '状态', '入库情况', '物料', '数量', '单位', '单价', '来源', '原始状态', '备注', '最后修改'].map($t), ...rows
     ] }]), datedFilename(title, '', new Date()))
-    void recordExport(title + ' · ' + $t('导出 Excel') + ' · ' + filtered.length)
+    // The tracking record is stored, so its label is English whatever the language of the person exporting.
+    void recordExport('Purchase orders · Export Excel · ' + filtered.length)
   }
 </script>
 

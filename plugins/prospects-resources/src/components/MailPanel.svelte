@@ -218,8 +218,8 @@
   {/if}
   <h3><Label label={prospects.string.PageMail} /></h3>
   <p class="hint">
-    {#if statusMessage !== ''}{statusMessage}{:else}发件邮箱：{address}{#if lastPoll !== undefined}
-        ；上次检查收件箱：{time(lastPoll.at)}
+    {#if statusMessage !== ''}{statusMessage}{:else}{$t('发件邮箱：')}{address}{#if lastPoll !== undefined}
+        {$t('；上次检查收件箱：')}{time(lastPoll.at)}
         {lastPoll.ok ? $t('正常') : (lastPoll.error ?? $t('失败'))}{/if}{/if}
   </p>
   <label class="owner"
@@ -238,7 +238,9 @@
       >
     </div>
   {:else if configured}
-    <p class="hint">这个客户的状态是$t('不要再发')或$t('邮件退回')，不能发邮件。</p>
+    <p class="hint">{$chinese
+      ? '这个客户的状态是“不要再发”或“邮件退回”，不能发邮件。'
+      : 'This customer is marked "Do not email" or "Bounced", so no email can be sent.'}</p>
   {/if}
   {#if error}<p role="alert">{error}</p>{/if}{#if notice}<p class="ok">{notice}</p>{/if}
   {#if mails.length === 0}
@@ -257,7 +259,7 @@
           {#if mail.direction !== 'forward'}<pre>{mail.body}</pre>{/if}
           {#if mail.delivery === 'uncertain' || (mail.delivery === 'sending' && Date.now() - mail.sentAt > 120000)}
             <div class="row">
-              <span class="hint">请到 Gmail 的$t('已发送')里看看这封有没有发出：</span>
+              <span class="hint">{$chinese ? '请到 Gmail 的“已发送”里看看这封有没有发出：' : 'Check the Gmail Sent folder to see whether this email went out:'}</span>
               <button
                 on:click={() => {
                   void resolve(mail, true)
@@ -274,7 +276,9 @@
             {@const done = forwards.filter((it) => it.replyTo === mail._id && it.delivery !== 'failed')}
             <div class="row">
               {#each done as item (item._id)}<span class="hint"
-                  >已转给 {item.recipient}（{time(item.sentAt)}，{deliveryText[item.delivery]}）</span
+                  >{$chinese
+                    ? `已转给 ${item.recipient}（${time(item.sentAt)}，${deliveryText[item.delivery]}）`
+                    : `Forwarded to ${item.recipient} (${time(item.sentAt)}, ${deliveryText[item.delivery]})`}</span
                 >{/each}
               {#if done.length === 0}
                 <button
@@ -282,7 +286,7 @@
                   title={owner === '' ? $t('请先选择负责人') : ''}
                   on:click={() => {
                     void forward(mail)
-                  }}>转给{ownerLabel}</button
+                  }}>{$chinese ? `转给${ownerLabel}` : `Forward to ${ownerLabel}`}</button
                 >
               {/if}
             </div>

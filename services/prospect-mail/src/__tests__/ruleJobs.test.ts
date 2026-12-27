@@ -7,7 +7,7 @@ const now = Date.parse('2026-11-27T04:00:00Z')
 const order = (startedOn: number, patch: Partial<Order> = {}): Order => ({
   _id: 'fake-order', _class: 'departments:class:Order', number: 'ORD-9', title: 'fake', customer: 'fake', salesOwner: 'fake-sales',
   state: 'active', current: 0,
-  stages: [{ id: 'production', name: '生产', department: 'fake-dept', status: 'active', startedOn, limitDays: 2, steps: [] }],
+  stages: [{ id: 'production', name: 'Production', department: 'fake-dept', status: 'active', startedOn, limitDays: 2, steps: [] }],
   ...patch
 } as unknown as Order)
 

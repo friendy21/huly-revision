@@ -45,7 +45,7 @@ function fixture (): {
     space: 'owner-space',
     owner: 'owner',
     createdBy: 'owner-social',
-    content: '你好，产品有货',
+    content: 'Hello, the product is in stock',
     direction: 'outgoing',
     status: 'pending',
     phone: '6588880001',
@@ -126,7 +126,7 @@ it('claims once under duplicate queue events and sends formatted channel numbers
   expect(f.request).toHaveBeenCalledTimes(1)
   const [url, init] = f.request.mock.calls[0] as unknown as [string, RequestInit]
   expect(url).toBe('http://localhost:8097/mock/100001/messages')
-  expect(JSON.parse(String(init.body))).toMatchObject({ to: '6588880001', text: { body: '你好，产品有货' } })
+  expect(JSON.parse(String(init.body))).toMatchObject({ to: '6588880001', text: { body: 'Hello, the product is in stock' } })
   expect(init.headers).toMatchObject({ Authorization: 'Bearer test-secret' })
   expect(f.message).toMatchObject({ status: 'sent', wamid: 'wamid.reply' })
 })
@@ -138,7 +138,7 @@ it('saves safe failure details without leaking provider error text', async () =>
   )
   await f.sender.handle(workspace, f.message._id)
   expect(f.message).toMatchObject({ status: 'failed', errorCode: '190' })
-  expect(f.message.errorMessage).toContain('访问令牌')
+  expect(f.message.errorMessage).toContain('access token')
   expect(f.message.errorMessage).not.toContain('test-secret')
 })
 
@@ -171,7 +171,7 @@ it('maps a window rejection and rejects missing response IDs safely', async () =
       ok: false,
       json: async () => ({ error: { code: 131047 } })
     })) as any)
-  ).rejects.toThrow('24 小时')
+  ).rejects.toThrow('24-hour')
   await expect(
     sendText(config, 'secret', '100001', '6588880001', 'test', (async () => ({
       ok: true,
@@ -217,10 +217,10 @@ it('recovers pending messages and marks interrupted sends uncertain without rese
 it('sends approved templates with body variables and validates them first', async () => {
   const f = fixture()
   Object.assign(f.message, {
-    content: '您好 王先生，您咨询的产品 A1 已有新资料。',
+    content: 'Hello Mr Wang, there is new information about product A1.',
     templateName: 'product_followup_zh',
     templateLanguage: 'zh_CN',
-    templateParameters: ['王先生', 'A1']
+    templateParameters: ['Mr Wang', 'A1']
   })
   await f.sender.handle(workspace, f.message._id)
   expect(f.request).toHaveBeenCalledTimes(1)
@@ -237,7 +237,7 @@ it('sends approved templates with body variables and validates them first', asyn
         {
           type: 'body',
           parameters: [
-            { type: 'text', text: '王先生' },
+            { type: 'text', text: 'Mr Wang' },
             { type: 'text', text: 'A1' }
           ]
         }
@@ -256,7 +256,7 @@ it('sends approved templates with body variables and validates them first', asyn
 it('sends templates without variables without a components list', async () => {
   const f = fixture()
   Object.assign(f.message, {
-    content: '感谢',
+    content: 'Thanks',
     templateName: 'thanks_zh',
     templateLanguage: 'zh_CN',
     templateParameters: []
@@ -266,13 +266,13 @@ it('sends templates without variables without a components list', async () => {
   expect(JSON.parse(String(init.body)).template).toEqual({ name: 'thanks_zh', language: { code: 'zh_CN' } })
 })
 
-it('maps template errors to Chinese hints', async () => {
+it('maps template errors to readable hints', async () => {
   const f = fixture()
   Object.assign(f.message, { templateName: 't', templateLanguage: 'zh_CN', templateParameters: [] })
   f.request.mockImplementation(async () => ({ ok: false, json: async () => ({ error: { code: 132000 } }) }) as any)
   await f.sender.handle(workspace, f.message._id)
   expect(f.message).toMatchObject({ status: 'failed', errorCode: '132000' })
-  expect(f.message.errorMessage).toContain('模板变量')
+  expect(f.message.errorMessage).toContain('number of variables')
 })
 
 it('looks up the authenticated message author’s personal binding', async () => {

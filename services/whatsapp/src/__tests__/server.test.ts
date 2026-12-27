@@ -117,7 +117,7 @@ function incoming (): object {
             value: {
               metadata: { phone_number_id: '100001' },
               messages: [
-                { id: 'wamid.http', from: '6588880001', timestamp: '1700000000', type: 'text', text: { body: '你好' } }
+                { id: 'wamid.http', from: '6588880001', timestamp: '1700000000', type: 'text', text: { body: 'Hello' } }
               ]
             }
           }
@@ -196,7 +196,7 @@ it('lists only sendable approved templates with the server-side token', async ()
           name: 'b_followup',
           language: 'zh_CN',
           status: 'APPROVED',
-          components: [{ type: 'BODY', text: '您好 {{1}}' }]
+          components: [{ type: 'BODY', text: 'Hello {{1}}' }]
         },
         { name: 'a_thanks', language: 'en_US', status: 'APPROVED', components: [{ type: 'BODY', text: 'Thanks' }] },
         { name: 'draft', language: 'en_US', status: 'PENDING', components: [{ type: 'BODY', text: 'x' }] },
@@ -228,7 +228,7 @@ it('lists only sendable approved templates with the server-side token', async ()
   expect(text).not.toContain('server-only-token')
   expect(JSON.parse(text).templates).toEqual([
     { name: 'a_thanks', language: 'en_US', body: 'Thanks', parameterCount: 0 },
-    { name: 'b_followup', language: 'zh_CN', body: '您好 {{1}}', parameterCount: 1 }
+    { name: 'b_followup', language: 'zh_CN', body: 'Hello {{1}}', parameterCount: 1 }
   ])
   const [url, init] = graphRequest.mock.calls[0]
   expect(url).toContain('http://localhost:2/mock/200001/message_templates?status=APPROVED')

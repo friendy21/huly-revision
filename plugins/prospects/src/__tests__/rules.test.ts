@@ -25,17 +25,17 @@ test('counts this week and month and groups empty fields', () => {
   const records = [
     prospect({
       createdOn: new Date(2026, 10, 17).getTime(),
-      source: '展会',
+      source: 'Trade fair',
       country: 'SG',
       industry: '',
       status: 'new'
     }),
-    prospect({ createdOn: new Date(2026, 10, 1).getTime(), source: '展会', country: '', industry: '', status: 'sent' })
+    prospect({ createdOn: new Date(2026, 10, 1).getTime(), source: 'Trade fair', country: '', industry: '', status: 'sent' })
   ]
   const stats = prospectStats(records, now)
   expect([stats.total, stats.week, stats.month]).toEqual([2, 1, 2])
-  expect(stats.source['展会']).toBe(2)
-  expect(stats.industry['未填写']).toBe(2)
+  expect(stats.source['Trade fair']).toBe(2)
+  expect(stats.industry['']).toBe(2)
 })
 test('validates recognized fields without copying unknown keys', () => {
   const result = parseRecognition({

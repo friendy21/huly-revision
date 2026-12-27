@@ -283,7 +283,7 @@ function schedule (delay = Math.min(config.pollMs, 60_000)): void {
       .catch((err) => {
         // Never log the error object itself: some libraries include credentials in it.
         const authFailed = (err as { authenticationFailed?: boolean })?.authenticationFailed === true
-        lastPoll = { at: Date.now(), ok: false, error: authFailed ? '邮箱登录失败' : '收信失败' }
+        lastPoll = { at: Date.now(), ok: false, error: authFailed ? 'Mailbox sign-in failed' : 'Could not check the inbox' }
         console.error(JSON.stringify({ event: 'poll-failed', authFailed, stage: pollStage, kind: (err as Error)?.name, code: (err as { code?: string })?.code }))
       })
       .finally(() => {

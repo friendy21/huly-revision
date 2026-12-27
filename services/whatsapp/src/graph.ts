@@ -30,14 +30,14 @@ export class SendError extends Error {
 }
 
 export function graphError (code: string): SendError {
-  if (code === '190') return new SendError(code, '访问令牌无效或已过期，请管理员重新配置连接。')
-  if (code === '131047') return new SendError(code, '超过 24 小时回复窗口，请使用已审核的模板消息。')
-  if (code === '10' || code === '200') return new SendError(code, '账号没有发送权限，请管理员检查配置。')
-  if (code === '132000') return new SendError(code, '模板变量数量不对，请检查后重新发送。')
-  if (code === '132001') return new SendError(code, '找不到这个模板或这个语言版本，请到 Meta 后台确认模板已审核通过。')
-  if (code === '132015' || code === '132016') return new SendError(code, '这个模板已被暂停或停用，请换一个模板。')
-  if (code === '130429' || code === '131048') return new SendError(code, '发送过于频繁，请稍后再试。')
-  return new SendError(code, '消息发送失败，请检查账号配置或稍后重试。')
+  if (code === '190') return new SendError(code, 'The access token is invalid or expired. Ask an administrator to reconfigure the connection.')
+  if (code === '131047') return new SendError(code, 'The 24-hour reply window has passed. Use an approved template message.')
+  if (code === '10' || code === '200') return new SendError(code, 'The account is not allowed to send messages. Ask an administrator to check the configuration.')
+  if (code === '132000') return new SendError(code, 'The template has the wrong number of variables. Check them and send again.')
+  if (code === '132001') return new SendError(code, 'The template or this language version was not found. Check in Meta Business Manager that the template is approved.')
+  if (code === '132015' || code === '132016') return new SendError(code, 'This template is paused or disabled. Choose another template.')
+  if (code === '130429' || code === '131048') return new SendError(code, 'Too many messages sent. Try again later.')
+  return new SendError(code, 'The message could not be sent. Check the account configuration or try again later.')
 }
 
 export interface TemplateMessage {
@@ -73,7 +73,7 @@ async function postMessage (
   } catch (err) {
     if (err instanceof SendError) throw err
     // A timeout can occur after the provider accepted the message. Do not auto-resend.
-    throw new SendError('DELIVERY_UNKNOWN', '无法确认发送结果，请先核实客户是否收到，再决定是否重新发送。')
+    throw new SendError('DELIVERY_UNKNOWN', 'The send result could not be confirmed. Check whether the customer received the message before sending it again.')
   }
 }
 
@@ -193,7 +193,7 @@ export async function listTemplates (
     if (!response.ok) throw graphError(String(data.error?.code ?? response.status))
   } catch (err) {
     if (err instanceof SendError) throw err
-    throw new SendError('SERVICE_UNAVAILABLE', '读取模板失败，请稍后再试。')
+    throw new SendError('SERVICE_UNAVAILABLE', 'Could not load the templates. Try again later.')
   }
   const list: any[] = Array.isArray(data?.data) ? data.data : []
   return list
@@ -234,7 +234,7 @@ export class MetaProvider implements WhatsAppProvider<MetaConnection, MetaBind, 
   async send (connection: MetaConnection, phone: string, content: string, template?: TemplateMessage): Promise<string> {
     const { phoneNumberId, token } = connection
     if (typeof phoneNumberId !== 'string' || token === undefined || token === '') {
-      throw new SendError('190', '访问令牌未配置，请管理员重新连接。')
+      throw new SendError('190', 'No access token is configured. Ask an administrator to reconnect.')
     }
     return template === undefined
       ? await sendText(this.config, token, phoneNumberId, phone, content, this.request)

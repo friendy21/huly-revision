@@ -121,18 +121,18 @@ export class OutgoingService {
         message.owner === undefined ||
         !space.members.includes(message.owner)
       ) {
-        throw new SendError('INVALID_MESSAGE', '消息不属于发件人的私人空间。')
+        throw new SendError('INVALID_MESSAGE', 'The message is not in the private space of the sender.')
       }
       const identities = await client.findAll(contact.class.SocialIdentity, { attachedTo: employee._id })
       if (!identities.some((identity) => identity._id === message.createdBy)) {
-        throw new SendError('INVALID_MESSAGE', '无法确认发件人身份。')
+        throw new SendError('INVALID_MESSAGE', 'The sender could not be verified.')
       }
       // Auraplex: validate the same owner, private space and recipient for either provider.
       const useWaha = this.config.provider === 'waha'
       const integration = (
         await Promise.all(identities.map(async (identity) => await this.store.get(workspace, identity._id)))
       ).find((entry) => (useWaha ? entry?.data?.wahaPhone : entry?.data?.phoneNumberId) === message.phoneNumberId)
-      if (integration === undefined) throw new SendError('NOT_CONNECTED', 'WhatsApp 尚未连接，请管理员在设置中连接。')
+      if (integration === undefined) throw new SendError('NOT_CONNECTED', 'WhatsApp is not connected. Ask an administrator to connect it in settings.')
       const phoneNumberId = useWaha ? integration.data?.wahaPhone : integration.data?.phoneNumberId
       const channel = await client.findOne(contact.class.Channel, { _id: message.attachedTo as Ref<Channel> })
       const phone = normalizePhone(channel?.value ?? '')
@@ -149,12 +149,12 @@ export class OutgoingService {
         message.content.length > 4096 ||
         (message.templateName !== undefined && (useWaha || !validTemplate(message)))
       ) {
-        throw new SendError('INVALID_MESSAGE', '消息或号码无效，请检查后重新发送。')
+        throw new SendError('INVALID_MESSAGE', 'The message or number is invalid. Check it and send again.')
       }
       if (useWaha) {
         const session = integration.data?.wahaSession
         if (session !== sessionName(workspace, integration.socialId) || integration.data?.wahaStatus !== 'WORKING') {
-          throw new SendError('NOT_CONNECTED', 'WhatsApp 已断开，请重新扫码。')
+          throw new SendError('NOT_CONNECTED', 'WhatsApp is disconnected. Scan the QR code again.')
         }
         const settings = runtimeConfig(this.config, await this.store.serviceSettings(workspace))
         wamid = await this.store.wahaRequest(integration, settings, this.request,
@@ -176,8 +176,8 @@ export class OutgoingService {
     } catch (err) {
       failure =
         err instanceof SendError ? err : err instanceof FeatureError && ['NewChatQuota', 'NewChatLocked'].includes(err.code)
-          ? new SendError(err.code, err.code === 'NewChatLocked' ? '主动联系已锁定 / New conversations are locked' : '主动联系额度已用完 / New conversation quota exhausted')
-          : new SendError('SERVICE_UNAVAILABLE', '发送服务暂时不可用，请稍后重新发送。')
+          ? new SendError(err.code, err.code === 'NewChatLocked' ? 'New conversations are locked' : 'New conversation quota exhausted')
+          : new SendError('SERVICE_UNAVAILABLE', 'The sending service is temporarily unavailable. Send again later.')
     }
     // Keep a failed persistence write in 'sending'. Recovery marks it uncertain instead of sending again.
     const finish = client.apply('whatsapp-send-result')
@@ -214,7 +214,7 @@ export class OutgoingService {
           await ops.update(message, {
             status: 'failed',
             errorCode: 'DELIVERY_UNKNOWN',
-            errorMessage: '发送过程被中断，无法确认结果，请先核实客户是否收到，再决定是否重新发送。'
+            errorMessage: 'Sending was interrupted and the result could not be confirmed. Check whether the customer received the message before sending it again.'
           })
           await ops.commit()
         }

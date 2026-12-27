@@ -52,7 +52,7 @@ export async function importHistoricalPurchases (args: DomainParams, access: Mat
       const stamp = Date.parse(item.date + 'T12:00:00Z')
       txes.push(factory.createTxCreateDoc(purchaseClass, space, {
         number, normalizedNumber, supplier: item.supplier.trim(), orderDate: item.date,
-        notes: [['用途 / Purpose', item.purpose], ['经办人 / PIC', item.pic], ['备注 / Remark', item.remark]]
+        notes: [['Purpose', item.purpose], ['PIC', item.pic], ['Remark', item.remark]]
           .filter(([, value]) => value.trim() !== '').map(([label, value]) => label + ': ' + value.trim()).join('\n'),
         lines: [{ id: fingerprint, name: material?.name ?? [item.code.trim(), item.description.trim()].filter(Boolean).join(' · '),
           quantity: item.quantity, unit: item.unit.trim(), material: material?._id }],

@@ -227,7 +227,8 @@ export class AutomatedMail {
       if (!(await assign.commit()).result) return false
     }
     const person = await this.client.findOne(contact.class.Person, { personUuid: actor })
-    const message = formatMarketingMail(template, fresh, person === undefined ? '' : formatName(person.name))
+    const message = formatMarketingMail(template, fresh, person === undefined ? '' : formatName(person.name),
+      kind === 'intro' ? current.settings.language : 'en')
     const key = kind === 'intro' ? 'once' : campaign?.id ?? ''
     if (!await this.records.claim(`prospect-${kind}`, key, email)) {
       const claimed = await this.records.claimedOn(`prospect-${kind}`, key, email)

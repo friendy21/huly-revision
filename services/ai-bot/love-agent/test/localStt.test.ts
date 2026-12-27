@@ -48,12 +48,12 @@ test('Whisper receives multipart WAV and retries twice when the service fails', 
     req.on('end', () => {
       requests.push({ url: req.url, body })
       res.writeHead(requests.length === 3 ? 200 : 503, { 'Content-Type': 'application/json' })
-      res.end(JSON.stringify({ text: '会议 hello selamat' }))
+      res.end(JSON.stringify({ text: 'meeting hello selamat' }))
     })
   })
   t.after(mock.close)
   const endpoint = transcriptionEndpoint(mock.origin, mock.origin)
-  assert.equal(await transcribe(endpoint, 'mock', '', '', { sampleRate, audio: speech(1), startedAt: 0 }), '会议 hello selamat')
+  assert.equal(await transcribe(endpoint, 'mock', '', '', { sampleRate, audio: speech(1), startedAt: 0 }), 'meeting hello selamat')
   assert.equal(requests.length, 3)
   for (const request of requests) {
     assert.equal(request.url, '/v1/audio/transcriptions')

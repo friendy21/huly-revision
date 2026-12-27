@@ -591,10 +591,10 @@ export class DepartmentGuardMiddleware extends BaseMiddleware implements Middlew
       const todo = 'time:class:ToDo' as Ref<Class<import('@hcengineering/core').AttachedDoc>>
       txes.push(factory.createTxCollectionCUD(customer._class, customer._id, customer.space, 'replyFollowUps',
         factory.createTxCreateDoc(todo, 'time:space:ToDos' as Ref<Space>, {
-          user: employee._id, title: '回复客户 / Reply to ' + row.name, description: '', dueDate: replyDue(now), doneOn: null,
+          user: employee._id, title: 'Reply to ' + row.name, description: '', dueDate: replyDue(now), doneOn: null,
           workslots: 0, priority: 3, visibility: 'private', rank: '0|hzzzzz:'
         } as any)))
-      const comment = createComment(customer, '客户回复由 ' + employee.name + ' 认领 / Customer reply assigned to ' + employee.name)
+      const comment = createComment(customer, 'Customer reply assigned to ' + employee.name)
       if (comment !== undefined) txes.push(comment)
       const batch = factory.createTxApplyIf(core.space.Workspace, id,
         [{ _class: customer._class, query: { _id: customer._id, modifiedOn: customer.modifiedOn } },
@@ -622,8 +622,8 @@ export class DepartmentGuardMiddleware extends BaseMiddleware implements Middlew
     const employeeClass = 'contact:mixin:Employee' as Ref<Class<Doc & { personUuid?: string, name: string }>>
     const createCallTask = (incoming: IncomingWhatsappCall, employee: Ref<Doc>, type: 'reminder' | 'callback', dueDate: number): TxCUD<Doc> => {
       const title = type === 'reminder'
-        ? '确认 WhatsApp 来电 / Confirm WhatsApp call'
-        : 'WhatsApp 回电 / Return WhatsApp call'
+        ? 'Confirm WhatsApp call'
+        : 'Return WhatsApp call'
       return factory.createTxCollectionCUD(
         channelClass, incoming.attachedTo as Ref<import('@hcengineering/core').AttachedDoc>, incoming.space, 'callFollowUps',
         factory.createTxCreateDoc(todo, 'time:space:ToDos' as Ref<Space>, {
@@ -747,9 +747,9 @@ export class DepartmentGuardMiddleware extends BaseMiddleware implements Middlew
     const txes: TxCUD<Doc>[] = [factory.createTxCreateDoc(work, core.space.Workspace, {
       kind: 'call', customer: doc._id, title, actor: actor.uuid, outcome: args.outcome, note: args.note.trim(), next: args.next, time: now
     })]
-    const outcomes: Record<string, string> = { connected: '接通 / Connected', missed: '没接 / Missed',
-      voicemail: '留言 / Voicemail', wrong: '号码错 / Wrong number' }
-    const note = '通话记录 / Call: ' + outcomes[args.outcome] + (args.note.trim() ? ' · ' + args.note.trim() : '')
+    const outcomes: Record<string, string> = { connected: 'Connected', missed: 'Missed',
+      voicemail: 'Voicemail', wrong: 'Wrong number' }
+    const note = 'Call: ' + outcomes[args.outcome] + (args.note.trim() ? ' · ' + args.note.trim() : '')
     const comment = createComment(doc, note)
     if (comment !== undefined) txes.push(comment)
     return { domain, value: await this.provideTx(ctx, txes) }
@@ -927,8 +927,8 @@ export class DepartmentGuardMiddleware extends BaseMiddleware implements Middlew
     const factory = new TxFactory(actor.primarySocialId)
     const txes: TxCUD<Doc>[] = siblings.filter((row) => row._id !== request._id)
       .map((row) => factory.createTxRemoveDoc(row._class, row.space, row._id))
-    const names = former.map((person) => person.name).join('、')
-    const message = `超级管理员 ${employee.name} 代为处理（原审批人：${names}） / ${employee.name} handled this as workspace owner (original approvers: ${names}).`
+    const names = former.map((person) => person.name).join(', ')
+    const message = `${employee.name} handled this as workspace owner (original approvers: ${names}).`
     if (this.context.hierarchy.hasClass('chunter:class:ChatMessage' as Ref<Class<Doc>>)) {
       txes.push(factory.createTxCreateDoc('chunter:class:ChatMessage' as Ref<Class<Doc>>, card.space, {
         attachedTo: card._id, attachedToClass: card._class, collection: 'comments',

@@ -20,7 +20,7 @@ import OrderRules from './components/OrderRules.svelte'
 import departments, { type Order } from '@hcengineering/departments'
 import type { Client, Doc, Ref } from '@hcengineering/core'
 
-/** Inbox and links show an order as "ORD-0001 顶部贴标机". */
+/** Inbox and links show an order as "ORD-0001 Top labeller". */
 async function orderTitle (client: Client, ref: Ref<Doc>, doc?: Doc): Promise<string> {
   const order = (doc as Order | undefined) ?? await client.findOne(departments.class.Order, { _id: ref as Ref<Order> })
   return order === undefined ? '' : `${order.number ?? ''} ${order.title}`.trim()

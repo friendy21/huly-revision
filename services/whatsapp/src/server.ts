@@ -217,7 +217,7 @@ export function createApp (
             async (scoped) => await new WahaMedia(scoped, request).save(body.session, message.wamid, body.payload.media)).catch((err) => {
               if (err instanceof WahaMediaTooLarge) {
                 const name = body.payload.media?.filename
-                message.content = '[文件太大，未下载]' + (typeof name === 'string' ? ' ' + name.slice(0, 160) : '')
+                message.content = '[File too large, not downloaded]' + (typeof name === 'string' ? ' ' + name.slice(0, 160) : '')
               }
               return false
             })

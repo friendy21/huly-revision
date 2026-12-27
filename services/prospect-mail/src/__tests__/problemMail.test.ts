@@ -30,7 +30,7 @@ test('sends one mail for each receiving lead, owner fallback or informed supervi
   await run()
   await run()
   expect(send.mock.calls.map(([account, subject]) => [account, subject])).toEqual([
-    ['fixture-lead', 'Auraplex · PRB-0001'], ['fixture-owner', 'Auraplex · PRB-0001'], ['fixture-cc', 'Auraplex · PRB-0001 · 知会 / FYI']
+    ['fixture-lead', 'Auraplex · PRB-0001'], ['fixture-owner', 'Auraplex · PRB-0001'], ['fixture-cc', 'Auraplex · PRB-0001 · FYI']
   ])
   expect(send.mock.calls[0][2]).toContain('https://fixture.test/workbench/fixture/today-tasks?problem=fixture-problem')
   expect(send.mock.calls[0][2]).toContain(entry.description)

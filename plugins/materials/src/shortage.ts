@@ -36,10 +36,13 @@ export interface CalculationProduct {
 }
 type Stock = Pick<Material, 'normalizedCode' | 'name' | 'stock' | 'rack' | 'level'>
 
-/** Pure calculation: unknown or invalid quantities never become a confident shortage or zero demand. */
+/**
+ * Pure calculation: unknown or invalid quantities never become a confident shortage or zero demand.
+ * Problems and errors are English; the materials pages translate them for Chinese through their tr.ts.
+ */
 export function calculateShortages (products: CalculationProduct[], materials: Stock[]): ShortageRow[] {
-  if (products.length === 0) throw new Error('请至少选择一个产品')
-  if (new Set(products.map((p) => p.id)).size !== products.length) throw new Error('产品不能重复选择')
+  if (products.length === 0) throw new Error('Select at least one product')
+  if (new Set(products.map((p) => p.id)).size !== products.length) throw new Error('A product cannot be selected twice')
   const stock = new Map<string, Stock[]>()
   for (const item of materials) {
     const key = normalizeCode(item.normalizedCode)
@@ -53,8 +56,8 @@ export function calculateShortages (products: CalculationProduct[], materials: S
   { code: string, name: string, invalidCode: boolean, invalidQuantity: boolean, total: Decimal, uses: ShortageUse[] }
   >()
   for (const product of products) {
-    if (!Number.isSafeInteger(product.count) || product.count <= 0) throw new Error('台数必须为大于零的整数')
-    if (product.lines.length === 0) throw new Error(`产品 ${product.name} 没有 BOM 明细`)
+    if (!Number.isSafeInteger(product.count) || product.count <= 0) throw new Error('Units must be a whole number above 0')
+    if (product.lines.length === 0) throw new Error(`Product ${product.name} has no BOM lines`)
     for (const [index, line] of product.lines.entries()) {
       const code = normalizeCode(line.code)
       const invalidCode = line.codeProblem || code === ''
@@ -91,15 +94,15 @@ export function calculateShortages (products: CalculationProduct[], materials: S
   for (const item of grouped.values()) {
     const records = item.invalidCode ? [] : (stock.get(item.code) ?? [])
     const issues: string[] = []
-    if (item.invalidCode) issues.push('物料编号无效')
-    if (item.invalidQuantity) issues.push('BOM 数量为零或无效')
-    if (!item.invalidCode && records.length === 0) issues.push('库存中找不到，按 0 估算')
-    if (records.length > 1) issues.push('库存编号重复，无法确定库存')
+    if (item.invalidCode) issues.push('Invalid material code')
+    if (item.invalidQuantity) issues.push('BOM quantity is zero or invalid')
+    if (!item.invalidCode && records.length === 0) issues.push('Not in the stock list, counted as 0')
+    if (records.length > 1) issues.push('Code appears more than once in the stock list; stock is unclear')
     const one = records.length === 1 ? records[0] : undefined
     const validStock = one !== undefined && Number.isFinite(one.stock) && one.stock >= 0
-    if (one !== undefined && !validStock) issues.push('库存数字无效，按 0 估算')
+    if (one !== undefined && !validStock) issues.push('Invalid stock number, counted as 0')
     const total = item.total.toNumber()
-    if (!Number.isFinite(total)) issues.push('需要数量过大')
+    if (!Number.isFinite(total)) issues.push('Required quantity is too large')
     const required = item.invalidQuantity || !Number.isFinite(total) ? undefined : total
     const assumedZero = (!item.invalidCode && records.length === 0) || (one !== undefined && !validStock)
     const stockValue = validStock ? one?.stock : undefined

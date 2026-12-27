@@ -20,7 +20,8 @@ export function exportQuotationExcel (quote: Quotation, t: (key: string) => stri
     [t('有效期'), quote.validity ?? quote.validDays], [t('交货条款'), quote.deliveryTerm], [t('付款条款'), quote.paymentTerm],
     [t('备注'), [quote.notes, ...(quote.terms ?? [])].filter(Boolean).join('\n')]
   ] }]), quotationFilename(quote) + '.xlsx')
-  void recordExport(t('报价单') + ' · Excel · ' + quote.number)
+  // The tracking record is stored, so its label is English whatever the language of the person exporting.
+  void recordExport('Quotation · Excel · ' + quote.number)
 }
 
 export function openQuotationPrintWindow (): Window | null {
@@ -55,5 +56,5 @@ export async function exportQuotationPdf (quote: Quotation, popup: Window, t: (k
   await paginateQuotation(popup.document)
   popup.focus()
   popup.print()
-  void recordExport(t('报价单') + ' · PDF · ' + quote.number)
+  void recordExport('Quotation · PDF · ' + quote.number)
 }

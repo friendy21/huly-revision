@@ -8,6 +8,7 @@
   import { getCurrentLocation, navigate } from '@hcengineering/ui'
   import type { ProspectFilterField } from '../filter'
   import { prospectFieldLabel, watchProspectTemplate } from '../templateFields'
+  import { chinese } from '../trStore'
 
   const query = createQuery()
   let template: ProspectTemplate | undefined
@@ -77,7 +78,7 @@
       {#each Object.entries(stats[group.key]) as [key, count]}<button
           on:click={() => {
             open(group.key, key)
-          }}>{statuses[key] ?? key}：{count}</button
+          }}>{key === '' ? local(prospects.string.PageMissing) : statuses[key] ?? key}{$chinese ? '：' : ': '}{count}</button
         >{/each}
     </div>
   {/each}

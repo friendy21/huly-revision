@@ -2,6 +2,7 @@
 <script lang="ts">
   import { Label } from '@hcengineering/ui'
   import materials from '@hcengineering/materials'
+  import { chinese, t } from '../trStore'
 
   import attachment, { type Photo } from '@hcengineering/attachment'
   import { SortingOrder } from '@hcengineering/core'
@@ -56,7 +57,7 @@
     </div>
     <p class="info">
       {material.name}{#if location !== ''}
-        · 位置：{location}{/if}
+        · {$t('位置')}{$chinese ? '：' : ': '}{location}{/if}
     </p>
     <div class="viewer">
       {#if current !== undefined}

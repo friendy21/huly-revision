@@ -27,7 +27,7 @@ export async function sendProblemMail (
         try {
           const date = new Date(event.time).toISOString().slice(0, 10)
           if (!await records.claim('problem-mail', date, problem._id, String(index), recipient)) continue
-          const subject = 'Auraplex · ' + problem.number + (cc.has(recipient) ? ' · 知会 / FYI' : '')
+          const subject = 'Auraplex · ' + problem.number + (cc.has(recipient) ? ' · FYI' : '')
           await send(recipient, subject, text)
         } catch {
           onFailure('problem-mail')

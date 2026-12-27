@@ -33,7 +33,7 @@ export interface MailAutomation extends Doc {
 }
 
 export const defaultAutomation: AutoMailSettings = {
-  enabled: false, limit: 50, waitDays: 3, language: 'zh',
+  enabled: false, limit: 50, waitDays: 3, language: 'en',
   zh: { subject: '', body: '' }, en: { subject: '', body: '' }
 }
 
@@ -75,7 +75,11 @@ export function introCandidates (customers: Prospect[], after: number, removed: 
   }).sort((a, b) => (a.createdOn ?? 0) - (b.createdOn ?? 0))
 }
 
-export function formatMarketingMail (template: MailTemplate, customer: Prospect, owner: string): MailTemplate {
+/**
+ * Fills in the template variables. The English names ({name}, {company}, {title}, {owner}) and the Chinese ones
+ * used by older templates both work. Mail written from the Chinese template also gets the opt-out line in Chinese.
+ */
+export function formatMarketingMail (template: MailTemplate, customer: Prospect, owner: string, language: 'zh' | 'en' = 'en'): MailTemplate {
   const fields: Record<string, string> = {
     name: customer.name, '姓名': customer.name, company: customer.company, '公司': customer.company,
     title: customer.title, '职位': customer.title, owner, '负责人': owner
@@ -83,7 +87,8 @@ export function formatMarketingMail (template: MailTemplate, customer: Prospect,
   const replace = (text: string): string => text.replace(/\{([^{}]+)\}/g, (match, key: string) => fields[key] ?? match)
   return {
     subject: replace(template.subject).replace(/[\r\n]+/g, ' ').slice(0, 200),
-    body: replace(template.body).slice(0, 29_000) + '\n\n不想再收到邮件请回复 STOP / Reply STOP or unsubscribe to opt out.'
+    body: replace(template.body).slice(0, 29_000) + '\n\n' +
+      (language === 'zh' ? '不想再收到邮件请回复 STOP / Reply STOP or unsubscribe to opt out.' : 'Reply STOP or unsubscribe to opt out.')
   }
 }
 

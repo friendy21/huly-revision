@@ -3,19 +3,21 @@
 // https://www.eclipse.org/legal/epl-2.0
 import { calculateShortages, type CalculationProduct, type ShortageRow, type Material } from '@hcengineering/materials'
 import { createWorkbook, datedFilename, type Cell, type RowStyle, type Sheet } from './xlsx'
-import { tt } from './tr'
+import { isChinese, tt } from './tr'
 
 type Stock = Pick<Material, 'normalizedCode' | 'name' | 'stock' | 'rack' | 'level'>
-const names: Record<ShortageRow['status'], string> = { shortage: tt('缺料'), problem: tt('有问题'), enough: tt('够用') }
+const names: Record<ShortageRow['status'], string> = { shortage: '缺料', problem: '有问题', enough: '够用' }
 const colours: Record<ShortageRow['status'], RowStyle> = { shortage: 'red', problem: 'yellow', enough: undefined }
-const headings = [tt('状态'), tt('编号'), tt('名称'), tt('需要'), tt('库存'), tt('缺多少'), tt('位置（货架 / 层）'), tt('用于产品和装配段'), tt('问题')]
+const headings = ['状态', '编号', '名称', '需要', '库存', '缺多少', '位置（货架 / 层）', '用于产品和装配段', '问题']
 function sheetFor (name: string, rows: ShortageRow[]): Sheet {
+  // Read the language on every export, so a language switch is followed without reloading.
+  const chinese = isChinese()
   return {
     name,
     rows: [
-      headings,
+      headings.map(tt),
       ...rows.map((r): Cell[] => [
-        names[r.status],
+        tt(names[r.status]),
         r.code,
         r.name,
         r.required ?? tt('未知'),
@@ -25,10 +27,10 @@ function sheetFor (name: string, rows: ShortageRow[]): Sheet {
         r.uses
           .map(
             (u) =>
-              `${u.product} × ${u.count} / ${u.section !== '' ? u.section : tt('未指定装配段')}：${u.required ?? tt('未知')}`
+              `${u.product} × ${u.count} / ${u.section !== '' ? u.section : tt('未指定装配段')}${chinese ? '：' : ': '}${u.required ?? tt('未知')}`
           )
-          .join('；'),
-        r.issues.join('；')
+          .join(chinese ? '；' : '; '),
+        r.issues.map(tt).join(chinese ? '；' : '; ')
       ])
     ],
     styles: [undefined, ...rows.map((r) => colours[r.status])]

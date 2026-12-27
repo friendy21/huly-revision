@@ -14,7 +14,7 @@ const server = createServer((request, response) => {
         response.writeHead(503).end('{}')
         return
       }
-      response.end(JSON.stringify({ text: '这是虚构的会议语音。Please send the demo notes. Terima kasih.' }))
+      response.end(JSON.stringify({ text: 'This is a fictional meeting recording. Please send the demo notes. Terima kasih.' }))
     } else if (request.url === '/v1/chat/completions') {
       if (process.env.MOCK_SUMMARY_FAIL === '1') {
         response.end(JSON.stringify({ choices: [{ message: { content: 'mock invalid result' } }] }))
@@ -22,9 +22,9 @@ const server = createServer((request, response) => {
       }
       response.end(JSON.stringify({
         choices: [{ message: { content: JSON.stringify({
-          points: ['这是虚构的测试会议。'],
-          decisions: ['下次会议核对演示。'],
-          actions: [{ title: '发送测试纪要', owner: '', dueDate: '2026-12-03' }]
+          points: ['This is a fictional test meeting.'],
+          decisions: ['Review the demo at the next meeting.'],
+          actions: [{ title: 'Send the test minutes', owner: '', dueDate: '2026-12-03' }]
         }) } }]
       }))
     } else {

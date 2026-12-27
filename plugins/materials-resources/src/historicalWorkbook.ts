@@ -1,6 +1,7 @@
 // Copyright © 2026 Auraplex. Licensed under the Eclipse Public License, Version 2.0.
 import { normalizeCode, parseQuantity } from '@hcengineering/materials'
 import { readWorkbookSheet } from './stockWorkbook'
+import { tt } from './tr'
 
 export interface HistoricalRow {
   code: string
@@ -60,13 +61,13 @@ export function readHistoricalWorkbook (data: Uint8Array): { code: string, rows:
   const byNumber = new Map(rows.map((row) => [row.number, row.cells]))
   const code = byNumber.get(3)?.C?.text.trim() ?? ''
   const description = byNumber.get(4)?.C?.text.trim() ?? ''
-  if (code === '') throw new Error('物料编号 C3 为空')
-  if (code.length > 120 || description.length > 350) throw new Error('物料编号或描述过长')
-  if (normalizeCode(byNumber.get(2)?.B?.text ?? '') !== 'AURAPLEX PRODUCTION SHEET') throw new Error('缺少生产记录表标题')
+  if (code === '') throw new Error(tt('物料编号 C3 为空'))
+  if (code.length > 120 || description.length > 350) throw new Error(tt('物料编号或描述过长'))
+  if (normalizeCode(byNumber.get(2)?.B?.text ?? '') !== 'AURAPLEX PRODUCTION SHEET') throw new Error(tt('缺少生产记录表标题'))
   const header = byNumber.get(9)
   if (![['A', 'NO.'], ['B', 'DATE REPEAT ORDER'], ['C', 'QTY'], ['E', 'SUPPLIER'], ['F', 'STATUS'],
     ['G', 'PURPOSE'], ['H', 'PIC'], ['I', 'REMARK']].every(([col, label]) => normalizeCode(header?.[col]?.text ?? '').replace(/\s+/g, ' ') === label)) {
-    throw new Error('第 9 行的采购表头格式不对')
+    throw new Error(tt('第 9 行的采购表头格式不对'))
   }
   const result: HistoricalRow[] = []
   const invalidRows: number[] = []

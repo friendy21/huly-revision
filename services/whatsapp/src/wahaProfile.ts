@@ -59,6 +59,7 @@ export async function applyProfile (
   api: WahaClient, session: string, template: ProfileTemplate, employee: string
 ): Promise<void> {
   const path = '/api/' + session + '/profile/'
+  // The Chinese placeholder name stays accepted for templates saved with it.
   const name = template.name.replace(/\{(?:员工名|employee)\}/g, () => employee).slice(0, 100)
   const change = async (field: string, method: 'PUT' | 'DELETE', data?: object): Promise<void> => {
     const result = await api.feature<{ success?: boolean }>(path + field, method, data, true)

@@ -261,7 +261,7 @@
       if (waiting.every((it) => it.user === myPerson)) {
         return { text: state, tone: 'wait', note: zh ? '等你处理：去「等我审批」' : 'Your turn: see "Waiting for me"' }
       }
-      const names = [...new Set(waiting.map((it) => personName(it.user, people)))].join('、')
+      const names = [...new Set(waiting.map((it) => personName(it.user, people)))].join(zh ? '、' : ', ')
       return { text: state, tone: 'wait', note: zh ? `等 ${names} 审批` : `Waiting for ${names}` }
     }
     return { text: state, tone: rejected !== undefined ? 'bad' : 'wait', note }

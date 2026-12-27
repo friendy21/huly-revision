@@ -45,7 +45,8 @@
   let elapsed = 0
   // Off by default: stock is kept in Huly. On during the Excel period: Excel stock wins, as a stocktake record.
   let overrideStock = false
-  const OVERRIDE_REASON = $t('Excel 导入覆盖')
+  // Stored as the stocktake reason, so it is written in English whatever the language of the person importing.
+  const OVERRIDE_REASON = 'Excel import override'
   interface StockDiff {
     material: Material
     excel: number
@@ -372,10 +373,12 @@
     {#if report !== undefined}
       <div class="report">
         <p>
-          本次导入（{formatDateTime(report.at)}）：新建 {report.created} 条，更新 {report.updated} 条{report.overridden >
-          0
+          {$t('本次导入（{time}）：新建 {created} 条，更新 {updated} 条')
+            .replace('{time}', formatDateTime(report.at) ?? '')
+            .replace('{created}', String(report.created))
+            .replace('{updated}', String(report.updated))}{report.overridden > 0
             ? ($chinese ? `，用 Excel 覆盖库存 ${report.overridden} 条` : `, ${report.overridden} stock values replaced by Excel`)
-            : ''}。
+            : ''}{$chinese ? '。' : '.'}
         </p>
         <p>
           {$t('库存和 Excel 不一致、没有覆盖：')}<b>{report.diffs.length}</b> {$t('条；系统里有、这次没有更新到的物料：')}<b
@@ -389,23 +392,26 @@
     {/if}
     {#if loaded}
       <p>
-        读取耗时 {elapsed.toFixed(1)} 秒。将新建 {creates} 条，更新 {updates} 条；问题 {preview.filter(
-          (x) => x.issues.length > 0
-        ).length} 行。
+        {$t('读取耗时 {seconds} 秒。将新建 {creates} 条，更新 {updates} 条；问题 {problems} 行。')
+          .replace('{seconds}', elapsed.toFixed(1))
+          .replace('{creates}', String(creates))
+          .replace('{updates}', String(updates))
+          .replace('{problems}', String(preview.filter((x) => x.issues.length > 0).length))}
       </p>
       <p>
-        图片总数：{pictures.length}；无对应物料行或编号的图片：{pictures.filter(
-          (p) => (originalCodes.get(p.row) ?? '') === ''
-        ).length}；关联错误：{pictures.filter((p) => p.problem !== undefined).length}。编号修改后不会猜测照片归属。
+        {$t('图片总数：{total}；无对应物料行或编号的图片：{unmatched}；关联错误：{errors}。编号修改后不会猜测照片归属。')
+          .replace('{total}', String(pictures.length))
+          .replace('{unmatched}', String(pictures.filter((p) => (originalCodes.get(p.row) ?? '') === '').length))
+          .replace('{errors}', String(pictures.filter((p) => p.problem !== undefined).length))}
       </p>
       {#each pictures.filter((p) => p.problem !== undefined || (originalCodes.get(p.row) ?? '') === '') as picture}
-        <p>第 {picture.row} 行图片：{picture.problem ?? $t('没有对应物料编号')}</p>
+        <p>{$t('第 {row} 行图片').replace('{row}', String(picture.row))}{$chinese ? '：' : ': '}{picture.problem ?? $t('没有对应物料编号')}</p>
       {/each}
       <label class="override"
         ><input type="checkbox" bind:checked={overrideStock} disabled={busy} />
         <span
-          >用 Excel 库存覆盖系统库存（已有流水的物料也覆盖，每个变化记一条盘点记录，原因“{OVERRIDE_REASON}”）。正式改在
-          Huly 里做出入库后，不要再勾选。</span
+          >{$t('用 Excel 库存覆盖系统库存（已有流水的物料也覆盖，每个变化记一条盘点记录，原因“{reason}”）。正式改在 Huly 里做出入库后，不要再勾选。')
+            .replace('{reason}', OVERRIDE_REASON)}</span
         ></label
       >
       <div class="table">
@@ -466,15 +472,15 @@
                     }}
                   /></td
                 ><td
-                  >{(picturesByRow.get(item.row.row) ?? []).length} 张{originalCodes.get(item.row.row) !==
+                  >{$t('{count} 张').replace('{count}', String((picturesByRow.get(item.row.row) ?? []).length))}{originalCodes.get(item.row.row) !==
                   normalizeCode(item.row.code)
                     ? $t('（编号已变，不导入）')
                     : ''}</td
                 ><td>
                   {#each importFieldChanges(item.row, item.existing) as change}<div>
-                      {change.label}: {change.before} → {change.after}
+                      {$t(change.label)}: {change.before} → {change.after}
                     </div>{/each}
-                </td><td>{item.issues.map((issue) => names[issue]).join('、')}{stockNote(item, overrideStock)}</td></tr
+                </td><td>{item.issues.map((issue) => names[issue]).join($chinese ? '、' : ', ')}{stockNote(item, overrideStock)}</td></tr
               >
             {/each}
           </tbody>
@@ -482,7 +488,7 @@
       </div>
       <div class="footer">
         <button class="primary" on:click={submit} disabled={busy || creates + updates === 0}
-          >确认导入 {creates + updates} 行</button
+          >{$t('确认导入 {count} 行').replace('{count}', String(creates + updates))}</button
         >
       </div>
     {/if}

@@ -13,7 +13,7 @@
   import { peopleOf, visibleDepartments } from '../trackingScope'
   import { createWorkbook, downloadWorkbook } from '../xlsx'
 
-  /** 工作量: per person and department, what got done in the period and what is late. */
+  /** Workload: per person and department, what got done in the period and what is late. */
   const client = getClient()
   const hierarchy = client.getHierarchy()
   const me = getCurrentAccount()
@@ -84,7 +84,7 @@
       depts: visible
         .filter((d) => [...d.administrators, ...d.supervisors, ...d.employees].includes(who))
         .map((d) => d.name)
-        .join('、'),
+        .join($languageStore === 'zh' ? '、' : ', '),
       stagesDone: finished.length,
       avgDays: used.length === 0 ? '' : (used.reduce((a, b) => a + b, 0) / used.length).toFixed(1),
       stagesOpen: stages.filter((s) => s.status === 'active').length,

@@ -111,7 +111,7 @@ export class LocalSTT implements Stt {
   }
 
   private failureMessage (): string {
-    return this.language.startsWith('en') ? '(This segment could not be transcribed)' : '（这段没识别出来）'
+    return this.language === 'zh' ? '（这段没识别出来）' : '(This segment could not be transcribed)'
   }
 
   private async publish (participant: string, transcript: string, timestamp: number): Promise<void> {

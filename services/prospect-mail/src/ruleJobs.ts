@@ -41,7 +41,7 @@ async function act (
     return { mail: { to: people, subject: 'Auraplex · ' + text, text: text + '\n' + event.label }, mailState: 'pending' }
   }
   const employees = await client.findAll(contact.mixin.Employee, { personUuid: { $in: people }, active: true })
-  if (employees.length === 0) return { result: 'skipped', reason: '这些人没有员工账号' }
+  if (employees.length === 0) return { result: 'skipped', reason: 'These people have no employee account' }
   if (rule.action.kind === 'todo') {
     for (const employee of employees) {
       await client.addCollection(time.class.ToDo, time.space.ToDos, order._id, order._class, 'ruleTodos', {
@@ -125,12 +125,12 @@ async function runEvents (
       if (await client.findOne(departments.class.RuleRun, { _id: id }) !== undefined) continue
       if (!await records.claim('rule', 'once', id)) continue
       const people = ruleRecipients(rule.action, event, (team) => allTeams.find((it) => it._id === team))
-      let outcome: Partial<RuleRun> = people.length === 0 ? { result: 'skipped', reason: '找不到要通知的人' } : {}
+      let outcome: Partial<RuleRun> = people.length === 0 ? { result: 'skipped', reason: 'Nobody to notify' } : {}
       if (people.length > 0) {
         try {
           outcome = await act(client, rule, event, people, now)
         } catch {
-          outcome = { result: 'failed', reason: '执行出错' }
+          outcome = { result: 'failed', reason: 'Error while running' }
         }
       }
       await client.createDoc(departments.class.RuleRun, core.space.Workspace, {
@@ -150,7 +150,7 @@ export async function sendRuleMails (
     if (run.mail === undefined) continue
     if (!await records.claim('rule-mail', 'once', run._id)) continue
     if (send === undefined) {
-      await client.update(run, { mailState: 'failed', reason: '公司邮箱没配置' })
+      await client.update(run, { mailState: 'failed', reason: 'Company mailbox not set up' })
       continue
     }
     let failed = 0
@@ -161,6 +161,6 @@ export async function sendRuleMails (
         failed++
       }
     }
-    await client.update(run, failed === 0 ? { mailState: 'sent' } : { mailState: 'failed', reason: `${failed} 封没发出` })
+    await client.update(run, failed === 0 ? { mailState: 'sent' } : { mailState: 'failed', reason: `${failed} emails not sent` })
   }
 }

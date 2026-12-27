@@ -44,7 +44,7 @@ export interface DepartmentAccess extends Department {
 
 export type OrderApproval = { by: 'deptAdmins' } | { by: 'person', person: AccountUuid }
 
-/** One stage of the order flow template, e.g. 设计 handled by the design department. */
+/** One stage of the order flow template, e.g. Design handled by the design department. */
 export interface OrderFlowStage {
   id: string
   name: string
@@ -127,11 +127,11 @@ export interface OrderAction extends Doc {
 }
 
 export const defaultOrderStages: OrderFlowStage[] = [
-  { id: 'sales', name: '销售', steps: [] },
-  { id: 'design', name: '设计', waitForPayment: true, steps: [] },
-  { id: 'production', name: '生产', steps: [] },
-  { id: 'engineering', name: '工程', steps: [] },
-  { id: 'training', name: '去客户工厂教', steps: [] }
+  { id: 'sales', name: 'Sales', steps: [] },
+  { id: 'design', name: 'Design', waitForPayment: true, steps: [] },
+  { id: 'production', name: 'Production', steps: [] },
+  { id: 'engineering', name: 'Engineering', steps: [] },
+  { id: 'training', name: 'On-site training', steps: [] }
 ]
 
 export type AuditKind = 'update' | 'delete' | 'login' | 'view' | 'export' | 'search' | 'alert' | 'whatsapp'

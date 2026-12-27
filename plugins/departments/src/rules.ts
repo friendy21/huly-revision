@@ -37,7 +37,7 @@ export interface RuleAction {
   /** For department targets: this department; empty = the department of the event. */
   department?: Ref<Department>
   person?: AccountUuid
-  /** To-do title / message, with {订单号} {订单名} {客户} {阶段} {申请标题}. */
+  /** To-do title / message, with {orderNumber} {orderName} {customer} {stage} {appTitle} (or the older Chinese names). */
   title: string
   /** To-do due date: this many working days later (end of day, Singapore). */
   dueDays?: number
@@ -57,7 +57,7 @@ export interface RuleRun extends Doc {
   rule: Ref<OrderRule>
   target: Ref<Doc>
   targetClass: string
-  /** What happened, e.g. "ORD-0003 测试 · 生产 完成". */
+  /** What happened, e.g. "ORD-0003 Test · Production". */
   label: string
   key: string
   at: number
@@ -99,23 +99,23 @@ export type RuleCheck = { ok: true } | { ok: false, reason: string }
 const contains = (value: string | undefined, part: string | undefined): boolean =>
   part === undefined || part.trim() === '' || (value ?? '').toLowerCase().includes(part.trim().toLowerCase())
 
-/** Does the rule react to this event? The reason (Chinese) is shown in the dry run and the run log. */
+/** Does the rule react to this event? The reason is shown in the dry run. */
 export function ruleApplies (rule: Pick<OrderRule, 'trigger' | 'condition'>, event: RuleEvent): RuleCheck {
   const { trigger, condition } = rule
-  if (trigger.kind !== event.kind) return { ok: false, reason: '触发不同' }
+  if (trigger.kind !== event.kind) return { ok: false, reason: 'Different trigger' }
   if (trigger.stage !== undefined && trigger.stage !== '' && trigger.stage !== event.stageId) {
-    return { ok: false, reason: '不是规则选的阶段' }
+    return { ok: false, reason: 'Not the stage the rule picked' }
   }
   if (trigger.appType !== undefined && trigger.appType !== '' && trigger.appType !== event.appType) {
-    return { ok: false, reason: '不是规则选的申请类型' }
+    return { ok: false, reason: 'Not the request type the rule picked' }
   }
   if (condition.department !== undefined && !event.departments.includes(condition.department)) {
-    return { ok: false, reason: '部门不符合条件' }
+    return { ok: false, reason: 'The department does not match' }
   }
   if (event.kind === 'waMessage') return event.whatsapp !== undefined && matchesWhatsappEvent(condition, event.whatsapp)
     ? { ok: true } : { ok: false, reason: 'WhatsApp conditions did not match' }
-  if (!contains(event.customer, condition.customer)) return { ok: false, reason: '客户名不含条件里的文字' }
-  if (!contains(event.orderTitle ?? event.appTitle, condition.title)) return { ok: false, reason: '名称不含条件里的文字' }
+  if (!contains(event.customer, condition.customer)) return { ok: false, reason: 'The customer name does not contain the text' }
+  if (!contains(event.orderTitle ?? event.appTitle, condition.title)) return { ok: false, reason: 'The name does not contain the text' }
   return { ok: true }
 }
 
@@ -139,9 +139,15 @@ export function ruleRecipients (
   return [...new Set(people)]
 }
 
-/** Fill {订单号} {订单名} {客户} {阶段} {申请标题} (and the English names) in a title. */
+/**
+ * Fill {orderNumber} {orderName} {customer} {stage} {appTitle} {employee} in a title. Rules saved earlier
+ * may use the Chinese names, which keep working.
+ */
 export function ruleText (template: string, event: RuleEvent): string {
   const values: Record<string, string> = {
+    orderNumber: event.orderNumber ?? '',
+    orderName: event.orderTitle ?? '',
+    appTitle: event.appTitle ?? '',
     订单号: event.orderNumber ?? '',
     订单名: event.orderTitle ?? '',
     客户: event.customer ?? '',

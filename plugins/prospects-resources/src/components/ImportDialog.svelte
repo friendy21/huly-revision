@@ -134,11 +134,11 @@
         <p><b>{L(`可以导入 ${plan.add.length} 张`, `${plan.add.length} can be imported`)}</b>{#if review > 0}{L(`（其中 ${review} 张电话和已有名片相同，会放进"待核对"）`, ` (${review} share a phone number and go to review)`)}{/if}</p>
         {#if plan.skipped.length > 0}
           <p>{L(`跳过 ${plan.skipped.length} 行：`, `${plan.skipped.length} rows skipped:`)}</p>
-          <ul>{#each plan.skipped.slice(0, 30) as item}<li>{L(`第 ${item.row} 行`, `Row ${item.row}`)}：{reasonText[item.reason]}</li>{/each}
+          <ul>{#each plan.skipped.slice(0, 30) as item}<li>{L(`第 ${item.row} 行：`, `Row ${item.row}: `)}{reasonText[item.reason]}</li>{/each}
             {#if plan.skipped.length > 30}<li>…</li>{/if}</ul>
         {/if}
         {#if plan.unknownHeaders.length > 0}
-          <p class="warn">{L('这些列没认出来，不会导入：', 'These columns were not recognised and are ignored: ')}{plan.unknownHeaders.join('、')}</p>
+          <p class="warn">{L('这些列没认出来，不会导入：', 'These columns were not recognised and are ignored: ')}{plan.unknownHeaders.join(L('、', ', '))}</p>
         {/if}
       </div>
       <footer>

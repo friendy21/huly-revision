@@ -32,18 +32,18 @@ describe('local meeting summaries', () => {
       prompts.push(messages[1].content)
       const final = messages[1].content.startsWith('Merge')
       const content = {
-        points: final ? ['合并要点'] : ['讨论事项'],
-        decisions: ['继续'],
-        actions: [{ title: '发报告', owner: 'Alice', dueDate: '2026-12-03' }]
+        points: final ? ['Merged point'] : ['Discussion item'],
+        decisions: ['Continue'],
+        actions: [{ title: 'Send report', owner: 'Alice', dueDate: '2026-12-03' }]
       }
       return { choices: [{ message: { content: JSON.stringify(content) } }] }
     })
-    const result = await summarizeMeeting([{ speaker: 'Alice', text: '会议演示'.repeat(500) }, {
-      speaker: 'Bob', text: '中文会议测试'.repeat(500)
+    const result = await summarizeMeeting([{ speaker: 'Alice', text: 'demo'.repeat(500) }, {
+      speaker: 'Bob', text: 'review'.repeat(500)
     }], '2026-11-30', { url: origin + '/v1', allowedOrigins: origin, model: 'fake-model', key: '' })
     expect(prompts).toHaveLength(3)
-    expect(prompts[2]).toContain('讨论事项')
-    expect(result.points).toEqual(['合并要点'])
+    expect(prompts[2]).toContain('Discussion item')
+    expect(result.points).toEqual(['Merged point'])
     expect(result.actions[0]).toEqual(expect.objectContaining({ owner: 'Alice', dueDate: '2026-12-03' }))
   })
 
