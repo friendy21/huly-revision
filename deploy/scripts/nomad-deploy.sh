@@ -23,9 +23,12 @@ JOB_FILE=deploy/nomad/huly.nomad.hcl
 JOB=huly
 WAIT_MINUTES=20
 export NOMAD_ADDR="${NOMAD_ADDR:-http://127.0.0.1:4646}"
+# Without the trailing slash: "<addr>/" + "/v1/..." gives "//v1/...", which Nomad answers with a
+# redirect instead of JSON.
+while [ "${NOMAD_ADDR%/}" != "$NOMAD_ADDR" ]; do NOMAD_ADDR="${NOMAD_ADDR%/}"; done
 vars=(-var "registry=$REGISTRY" -var "image_tag=$TAG")
 
-api () { curl -fsS -H "X-Nomad-Token: ${NOMAD_TOKEN:-}" "$NOMAD_ADDR/v1/$1"; }
+api () { curl -fsSL -H "X-Nomad-Token: ${NOMAD_TOKEN:-}" "$NOMAD_ADDR/v1/$1"; }
 field () { node -e 'let d=JSON.parse(require("fs").readFileSync(0,"utf8")); for (const k of process.argv[1].split(".")) d = d == null ? d : d[k]; console.log(d ?? "")' "$1"; }
 
 nomad job validate "${vars[@]}" "$JOB_FILE"
