@@ -50,9 +50,9 @@
 </script>
 
 <button class="hulyTableAttr-content__row w-full" class:hovered class:selected on:contextmenu on:click>
-  <button class="hulyTableAttr-content__row-dragMenu">
+  <div class="hulyTableAttr-content__row-dragMenu">
     <IconMoreV2 size={'small'} />
-  </button>
+  </div>
   {#if attribute.automationOnly === true}
     <div class="hulyTableAttr-content__row-icon" use:tooltip={{ label: view.string.AutomationOnly }}>
       <Icon icon={view.icon.Setting} size={'small'} />

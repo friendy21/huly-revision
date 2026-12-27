@@ -126,9 +126,9 @@
       selected = undefined
     }}
   >
-    <button class="hulyTableAttr-content__row-dragMenu" class:drag={!disableMouseOver}>
+    <div class="hulyTableAttr-content__row-dragMenu" class:drag={!disableMouseOver}>
       <IconMoreV2 size={'small'} />
-    </button>
+    </div>
     <div class="hulyTableAttr-content__row-label font-regular-14 accent">
       <ModernEditbox
         kind={'ghost'}
