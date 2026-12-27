@@ -73,8 +73,10 @@ free -h || true
 if ! DOCKER_VERSION="$TAG" node common/scripts/install-run-rush.js "$command" -p 2 "${args[@]}"; then
   echo "Memory after the failed build:"
   free -h || true
-  echo "A step that failed with 'Exit code: 1' and no error message was most likely killed for lack of memory:"
-  echo "cross-env reports a killed process as exit code 1. The web app build (@hcengineering/prod) needs the most."
+  echo "A step that failed with 'Exit code: 1' and no error message was killed or crashed: cross-env"
+  echo "reports a process that died from a signal as exit code 1. The kernel log says which (where"
+  echo "sudo works without a password, as on GitHub's machines):"
+  sudo -n dmesg 2>/dev/null | grep -iE 'killed process|out of memory|oom|segfault|traps:|general protection' | tail -10 || true
   exit 1
 fi
 
