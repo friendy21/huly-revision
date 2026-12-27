@@ -360,6 +360,12 @@ export function start (
     }
     const target = process.env.PROSPECTS_SERVICE_URL
     if (target === undefined || target === '') {
+      // Not set up is a normal answer for /status: the page then says "not configured" instead of
+      // "unreachable", and the browser logs no error. Recognizing still fails with 503.
+      if (req.path === '/status') {
+        res.json({ configured: false })
+        return
+      }
       res.status(503).json({ error: '识别服务未配置' })
       return
     }
