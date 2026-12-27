@@ -14,13 +14,13 @@
 -->
 
 <script lang="ts">
-  import { createEventDispatcher, afterUpdate, onDestroy } from 'svelte'
+  import { createEventDispatcher, onDestroy } from 'svelte'
   import calendar, { AccessLevel, Calendar, generateEventId, getPrimaryCalendar } from '@hcengineering/calendar'
   import { getCurrentEmployee } from '@hcengineering/contact'
   import { Ref, getCurrentAccount } from '@hcengineering/core'
   import { getClient } from '@hcengineering/presentation'
   import { TagElement } from '@hcengineering/tags'
-  import { Label, Separator, defineSeparators, deviceOptionsStore as deviceInfo } from '@hcengineering/ui'
+  import { afterUpdate, Label, Separator, defineSeparators, deviceOptionsStore as deviceInfo } from '@hcengineering/ui'
   import { ToDosMode } from '..'
   import PlanningCalendar from './PlanningCalendar.svelte'
   import ToDosNavigator from './ToDosNavigator.svelte'

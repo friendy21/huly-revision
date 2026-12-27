@@ -13,7 +13,8 @@
 // limitations under the License.
 -->
 <script lang="ts">
-  import { afterUpdate, createEventDispatcher } from 'svelte'
+  import { createEventDispatcher } from 'svelte'
+  import { afterUpdate } from '../../afterUpdate'
   import { capitalizeFirstLetter } from '../../utils'
   import Button from '../Button.svelte'
   import IconArrowLeft from '../icons/ArrowLeft.svelte'

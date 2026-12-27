@@ -13,7 +13,8 @@
 // limitations under the License.
 -->
 <script lang="ts">
-  import { afterUpdate, onDestroy } from 'svelte'
+  import { onDestroy } from 'svelte'
+  import { afterUpdate } from '../afterUpdate'
 
   export let margin: number = 12
   export let show: boolean

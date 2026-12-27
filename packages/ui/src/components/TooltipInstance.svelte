@@ -24,7 +24,8 @@
 </script>
 
 <script lang="ts">
-  import { afterUpdate, onDestroy, onMount } from 'svelte'
+  import { onDestroy, onMount } from 'svelte'
+  import { afterUpdate } from '../afterUpdate'
   import { resizeObserver } from '../resize'
   import { closeTooltip, tooltipstore as tooltip } from '../tooltips'
   import { modalStore as modals } from '../modals'

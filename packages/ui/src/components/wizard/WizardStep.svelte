@@ -15,7 +15,7 @@
 -->
 <script lang="ts">
   import { IntlString, translate } from '@hcengineering/platform'
-  import { afterUpdate } from 'svelte'
+  import { afterUpdate } from '../../afterUpdate'
   import { WizardItemPosition, WizardItemPositionState } from '../..'
   import { themeStore } from '@hcengineering/theme'
 
