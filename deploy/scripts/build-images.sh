@@ -68,7 +68,15 @@ if ! printf '%s\n' 2.35.0 "$git_version" | sort -V -C; then
   if [ "${GITHUB_ACTIONS:-}" = "true" ]; then echo "::warning::$message"; else echo "$message"; fi
   export RUSH_BUILD_CACHE_ENABLED=0
 fi
-DOCKER_VERSION="$TAG" node common/scripts/install-run-rush.js "$command" -p 2 "${args[@]}"
+echo "Memory before the build:"
+free -h || true
+if ! DOCKER_VERSION="$TAG" node common/scripts/install-run-rush.js "$command" -p 2 "${args[@]}"; then
+  echo "Memory after the failed build:"
+  free -h || true
+  echo "A step that failed with 'Exit code: 1' and no error message was most likely killed for lack of memory:"
+  echo "cross-env reports a killed process as exit code 1. The web app build (@hcengineering/prod) needs the most."
+  exit 1
+fi
 
 # 3. Tag for "harbor.sh push". When Rush found nothing changed in a package it skips the docker
 #    build, so the newest image (<image>:latest) is still the right one.
