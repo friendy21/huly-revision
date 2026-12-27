@@ -279,6 +279,12 @@
     "morgan@<1.12.1": "^1.12.1", // moderate · 3 advisories
     "semver@<7.8.6": "^7.8.6", // moderate · 3 advisories
     "stream-json@<3.6.0": "^3.6.0", // moderate · 3 advisories
+    // Except for minio (8.0.7 is its newest release): it loads stream-json/jsonl/Parser.js and calls
+    // .make(), which stream-json 3 no longer has (the file is jsonl/parser.js and ESM-only). On Linux
+    // that breaks every bundle that includes minio. minio uses the JSONL parser only for
+    // listenBucketNotification, which Huly never calls, and the 1.x advisories (Assembler, filters,
+    // JSONC) are in code that parser does not use.
+    "minio>stream-json": "1.9.1",
     "ajv@<8.18.0": "^8.18.0", // moderate · 2 advisories
     "yaml@<2.8.3": "^2.8.3", // moderate · 2 advisories
     "@opentelemetry/core@<2.8.0": "^2.8.0", // moderate · 1 advisory
