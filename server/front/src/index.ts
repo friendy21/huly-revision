@@ -940,7 +940,9 @@ async function getGeneratePreview (
           contentType = 'image/avif'
           break
         case 'heif':
+          // sharp 0.35 requires the HEIF compression; av1 is the encoder its libvips ships with.
           pipeline = pipeline.heif({
+            compression: 'av1',
             effort: 0
           })
           contentType = 'image/heif'

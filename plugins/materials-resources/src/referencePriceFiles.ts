@@ -16,7 +16,7 @@ async function pdfRows (file: File): Promise<PriceSource[]> {
   const task = getDocument({
     data: new Uint8Array(await file.arrayBuffer()),
     disableFontFace: true,
-    useWasm: false,
+    // pdfjs-dist 4.x has no WebAssembly option; if it is upgraded to 5.x, add useWasm: false here.
     isOffscreenCanvasSupported: false,
     useWorkerFetch: false
   })
