@@ -1,6 +1,13 @@
-# Auraplex: on every push to main, build the images on auraplex01, push them to Harbor
-# under the next release tag (v9, v10, ...), and roll out the Nomad job with that tag.
-# Runs on the self-hosted runner on the Nomad host (label "auraplex01"). Setup: deploy/README.md.
+# Auraplex: on every push to main, build the images, push them to Harbor under the next
+# release tag (v9, v10, ...), and roll out the Nomad job with that tag.
+#
+# Two jobs:
+#   build   on GitHub's own Linux machine. The image build needs several GB of memory at
+#           once (the web app's webpack build most of all), which auraplex01 can't spare next
+#           to production, and that machine also has a fast connection to GitHub and npm.
+#   deploy  on the self-hosted runner on the Nomad host (label "auraplex01"). It only needs
+#           deploy/ and the nomad CLI.
+# Setup: deploy/README.md.
 name: Deploy
 
 on:
@@ -27,29 +34,158 @@ permissions:
   contents: read
 
 jobs:
-  deploy:
-    # Never add pull_request triggers here: this runner can reach the Nomad host.
-    runs-on: [self-hosted, auraplex01]
-    timeout-minutes: 240
+  build:
+    name: Build and push images
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    outputs:
+      tag: ${{ steps.tag.outputs.tag }}
     env:
       LOCAL_PREFIX: auraplex.local/huly
       # <harbor host>:<port>/<project>; https:// in front is fine. Best as a secret, which also
       # hides it in the logs; a repository variable works too.
       HARBOR_REGISTRY: ${{ secrets.HARBOR_REGISTRY || vars.HARBOR_REGISTRY }}
-      NOMAD_ADDR: ${{ secrets.NOMAD_ADDR || vars.NOMAD_ADDR || 'http://127.0.0.1:4646' }}
-      NOMAD_TOKEN: ${{ secrets.NOMAD_TOKEN }}
     steps:
       - name: Check out
+        uses: actions/checkout@v5
+        with:
+          # All commits but no old files: the model version check compares with the commit
+          # before this push, and git fetches the folder listings it needs on demand.
+          fetch-depth: 0
+          filter: tree:0
+
+      - name: Check settings
+        env:
+          HARBOR_USERNAME: ${{ secrets.HARBOR_USERNAME }}
+          HARBOR_PASSWORD: ${{ secrets.HARBOR_PASSWORD }}
+          DEPLOY_TAG: ${{ inputs.deploy_tag }}
+        run: |
+          missing=""
+          [ -n "$HARBOR_REGISTRY" ] || missing="$missing HARBOR_REGISTRY"
+          [ -n "$HARBOR_USERNAME" ] || missing="$missing HARBOR_USERNAME"
+          [ -n "$HARBOR_PASSWORD" ] || missing="$missing HARBOR_PASSWORD"
+          if [ -n "$missing" ]; then
+            echo "::error title=Missing secrets::Add the repository secrets$missing (Settings, Secrets and variables, Actions). See deploy/README.md."
+            exit 1
+          fi
+          # Hide the Harbor host in every later log line, with and without the port.
+          registry="$(source deploy/scripts/images.sh && harbor_registry)"
+          host="${registry%%/*}"
+          echo "::add-mask::$host"
+          echo "::add-mask::${host%%:*}"
+          if [ -n "$DEPLOY_TAG" ] && ! [[ "$DEPLOY_TAG" =~ ^v[0-9]+$ ]]; then
+            echo "::error title=Bad tag::The tag to deploy must look like v9."
+            exit 1
+          fi
+
+      - name: Free disk space
+        if: ${{ !inputs.deploy_tag }}
+        uses: ./.github/actions/free-disk-space
+
+      - name: Set up Node
+        if: ${{ !inputs.deploy_tag }}
+        uses: actions/setup-node@v5
+        with:
+          node-version-file: .nvmrc
+
+      - name: Install regctl
+        # Uploads to Harbor in 50 MB pieces; Cloudflare refuses requests over 100 MB.
+        env:
+          REGCTL_VERSION: v0.12.0
+          REGCTL_SHA256: 5d29de7d03b04b50e03d7504bf57430d0d0cb434ffa126989b09960f1b0180e4
+        run: |
+          dir="$RUNNER_TEMP/regctl-bin"
+          mkdir -p "$dir"
+          bash deploy/scripts/fetch-file.sh "https://github.com/regclient/regclient/releases/download/$REGCTL_VERSION/regctl-linux-amd64" "$dir/regctl" "$REGCTL_SHA256"
+          chmod +x "$dir/regctl"
+          echo "REGCTL=$dir/regctl" >> "$GITHUB_ENV"
+          echo "REGCTL_CONFIG=$RUNNER_TEMP/regctl/config.json" >> "$GITHUB_ENV"
+
+      - name: Log in to Harbor
+        env:
+          HARBOR_USERNAME: ${{ secrets.HARBOR_USERNAME }}
+          HARBOR_PASSWORD: ${{ secrets.HARBOR_PASSWORD }}
+        run: bash deploy/scripts/harbor.sh login
+
+      - name: Pick the release tag
+        id: tag
+        env:
+          DEPLOY_TAG: ${{ inputs.deploy_tag }}
+        run: |
+          if [ -n "$DEPLOY_TAG" ]; then
+            bash deploy/scripts/harbor.sh has-tag "$DEPLOY_TAG"
+            tag="$DEPLOY_TAG"
+          else
+            tag="$(bash deploy/scripts/harbor.sh next-tag)"
+          fi
+          echo "Release tag: $tag"
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+
+      - name: Check model version
+        if: ${{ !inputs.deploy_tag && github.event_name == 'push' && github.event.before != '0000000000000000000000000000000000000000' }}
+        env:
+          BEFORE: ${{ github.event.before }}
+        run: |
+          if ! changed="$(git diff --name-only --no-renames "$BEFORE" "$GITHUB_SHA")"; then
+            echo "The commit before this push is not in the history (force push?); skipping the model version check."
+            exit 0
+          fi
+          if grep -q '^models/' <<< "$changed" && ! grep -qx 'common/scripts/version.txt' <<< "$changed"; then
+            echo "::warning title=Model changed, version not raised::Files in models/ changed but common/scripts/version.txt did not. Existing workspaces only get model changes when that version goes up; raise it in the next commit, or run upgrade-workspace --force by hand."
+          fi
+
+      - name: Let the front read its release name at start
+        if: ${{ !inputs.deploy_tag }}
+        # release.txt is built into the front when it has a value. Left empty, the front reads
+        # RELEASE when it starts, and the Nomad job sets that to the release tag, so the name
+        # is right even when the front image did not change.
+        run: ': > common/scripts/release.txt'
+
+      - name: Build images
+        if: ${{ !inputs.deploy_tag }}
+        env:
+          TAG: ${{ steps.tag.outputs.tag }}
+          REBUILD: ${{ inputs.rebuild && 'true' || 'false' }}
+          # Remove each package's bundle once its image is built, to save disk space.
+          DOCKER_BUILD_CLEANUP: 'true'
+          # A fresh machine has no Rush build cache to restore, and writing one would only
+          # cost time and disk, so build without it.
+          RUSH_BUILD_CACHE_ENABLED: '0'
+        run: bash deploy/scripts/build-images.sh "$TAG"
+
+      - name: Push images to Harbor
+        if: ${{ !inputs.deploy_tag }}
+        env:
+          TAG: ${{ steps.tag.outputs.tag }}
+        run: bash deploy/scripts/harbor.sh push "$TAG"
+
+      - name: Log out of Harbor
+        if: always()
+        run: |
+          if [ -n "${REGCTL:-}" ]; then bash deploy/scripts/harbor.sh logout || true; fi
+          rm -rf "$RUNNER_TEMP/regctl"
+
+  deploy:
+    name: Deploy to Nomad
+    needs: build
+    # Never add pull_request triggers to this workflow: this runner can reach the Nomad host.
+    runs-on: [self-hosted, auraplex01]
+    timeout-minutes: 60
+    env:
+      HARBOR_REGISTRY: ${{ secrets.HARBOR_REGISTRY || vars.HARBOR_REGISTRY }}
+      NOMAD_ADDR: ${{ secrets.NOMAD_ADDR || vars.NOMAD_ADDR || 'http://127.0.0.1:4646' }}
+      NOMAD_TOKEN: ${{ secrets.NOMAD_TOKEN }}
+      TAG: ${{ needs.build.outputs.tag }}
+    steps:
+      - name: Check out the deploy folder
         # Not actions/checkout (one long download that can't resume). Uses git only, so the
         # runner has no actions to download either.
         env:
           GITHUB_TOKEN: ${{ github.token }}
         run: |
-          # The server's connection to GitHub drops every few minutes, and a git download can't
-          # resume, so fetch in small pieces that are each retried: first the commit and its
-          # folder listing (a few MB), then the file contents 500 at a time. Files from earlier
-          # runs stay, so later runs only download what changed. Untracked files (node_modules,
-          # build output) are kept, so Rush only rebuilds what changed.
+          # This job only needs deploy/ (the Nomad job and its scripts). The server's connection
+          # to GitHub drops every few minutes and a git download can't resume, so fetch only the
+          # commit with its folder listing, then the files in deploy/, each piece retried.
           cd "$GITHUB_WORKSPACE"
           [ -d .git ] || git init -q
           if git remote get-url origin > /dev/null 2>&1; then
@@ -78,58 +214,37 @@ jobs:
             done
             return 1
           }
-          fetch_files () {
-            git -c fetch.negotiationAlgorithm=noop fetch --quiet --no-tags --no-write-fetch-head \
-              --recurse-submodules=no --filter=blob:none --stdin origin < "$1"
-          }
 
           retry git fetch --quiet --no-tags --depth=1 --filter=blob:none origin "+$GITHUB_SHA:refs/remotes/origin/deploy"
 
-          missing="$RUNNER_TEMP/checkout-missing"
-          git rev-list --objects --missing=print "$GITHUB_SHA" | sed -n 's/^?//p' > "$missing"
-          echo "Files to download: $(wc -l < "$missing")"
-          rm -f "$missing".part.*
-          split -l 500 "$missing" "$missing.part."
-          for part in "$missing".part.*; do
-            [ -e "$part" ] || continue
-            retry fetch_files "$part"
-          done
+          files="$RUNNER_TEMP/deploy-files"
+          git ls-tree -r "$GITHUB_SHA" -- deploy | awk '{print $3}' > "$files"
+          echo "Files in deploy/: $(wc -l < "$files")"
+          retry git -c fetch.negotiationAlgorithm=noop fetch --quiet --no-tags --no-write-fetch-head \
+            --recurse-submodules=no --filter=blob:none --stdin origin < "$files"
 
-          left="$(git rev-list --objects --missing=print "$GITHUB_SHA" | grep -c '^?' || true)"
-          if [ "$left" != 0 ]; then
-            echo "::error::$left files are still missing after the download."
-            exit 1
-          fi
-          git checkout --quiet --force --detach "$GITHUB_SHA"
-          git log -1 --format='Checked out %h %s'
+          rm -rf deploy
+          git checkout --quiet --no-overlay "$GITHUB_SHA" -- deploy
+          git log -1 --format='Deploying %h %s' "$GITHUB_SHA"
 
       - name: Check settings
         env:
-          HARBOR_USERNAME: ${{ secrets.HARBOR_USERNAME }}
-          HARBOR_PASSWORD: ${{ secrets.HARBOR_PASSWORD }}
-          DEPLOY_TAG: ${{ inputs.deploy_tag }}
+          HARBOR_USERNAME: ${{ secrets.HARBOR_PULL_USERNAME || secrets.HARBOR_USERNAME }}
+          HARBOR_PASSWORD: ${{ secrets.HARBOR_PULL_PASSWORD || secrets.HARBOR_PASSWORD }}
         run: |
-          missing=""
-          [ -n "$HARBOR_REGISTRY" ] || missing="$missing HARBOR_REGISTRY"
-          [ -n "$HARBOR_USERNAME" ] || missing="$missing HARBOR_USERNAME"
-          [ -n "$HARBOR_PASSWORD" ] || missing="$missing HARBOR_PASSWORD"
-          if [ -n "$missing" ]; then
-            echo "::error title=Missing secrets::Add the repository secrets$missing (Settings, Secrets and variables, Actions). See deploy/README.md."
+          [ -n "$TAG" ] || { echo "::error::The build job gave no release tag."; exit 1; }
+          if [ -z "$HARBOR_REGISTRY" ] || [ -z "$HARBOR_USERNAME" ] || [ -z "$HARBOR_PASSWORD" ]; then
+            echo "::error title=Missing secrets::Add HARBOR_REGISTRY, HARBOR_USERNAME and HARBOR_PASSWORD. See deploy/README.md."
             exit 1
           fi
-          # Hide the Harbor host in every later log line, with and without the port.
           registry="$(source deploy/scripts/images.sh && harbor_registry)"
           host="${registry%%/*}"
           echo "::add-mask::$host"
           echo "::add-mask::${host%%:*}"
-          if [ -n "$DEPLOY_TAG" ] && ! [[ "$DEPLOY_TAG" =~ ^v[0-9]+$ ]]; then
-            echo "::error title=Bad tag::The tag to deploy must look like v9."
-            exit 1
-          fi
 
       - name: Set up Node
-        # From nodejs.org with a resumable, checked download (actions/setup-node fetches it from
-        # GitHub in one piece). Kept between runs.
+        # deploy/scripts/nomad-deploy.sh reads Nomad's JSON answers with node. From nodejs.org
+        # with a resumable, checked download; kept between runs.
         env:
           NODE_VERSION: v22.24.0
           NODE_SHA256: 041b90ba23e6cdf953295aa9eb437e4eba1e161eb492d52b63c1860ae428a463
@@ -148,78 +263,8 @@ jobs:
           echo "$dir/bin" >> "$GITHUB_PATH"
           "$dir/bin/node" --version
 
-      - name: Install regctl
-        # Uploads to Harbor in 50 MB pieces; Cloudflare refuses requests over 100 MB.
-        env:
-          REGCTL_VERSION: v0.12.0
-          REGCTL_SHA256: 5d29de7d03b04b50e03d7504bf57430d0d0cb434ffa126989b09960f1b0180e4
-        run: |
-          dir="$RUNNER_TOOL_CACHE/regctl/$REGCTL_VERSION"
-          mkdir -p "$dir"
-          bash deploy/scripts/fetch-file.sh "https://github.com/regclient/regclient/releases/download/$REGCTL_VERSION/regctl-linux-amd64" "$dir/regctl" "$REGCTL_SHA256"
-          chmod +x "$dir/regctl"
-          echo "REGCTL=$dir/regctl" >> "$GITHUB_ENV"
-          # Keep the Harbor login in this run's temp folder, which the runner empties.
-          echo "REGCTL_CONFIG=$RUNNER_TEMP/regctl/config.json" >> "$GITHUB_ENV"
-
-      - name: Log in to Harbor
-        env:
-          HARBOR_USERNAME: ${{ secrets.HARBOR_USERNAME }}
-          HARBOR_PASSWORD: ${{ secrets.HARBOR_PASSWORD }}
-        run: bash deploy/scripts/harbor.sh login
-
-      - name: Pick the release tag
-        id: tag
-        env:
-          DEPLOY_TAG: ${{ inputs.deploy_tag }}
-        run: |
-          if [ -n "$DEPLOY_TAG" ]; then
-            bash deploy/scripts/harbor.sh has-tag "$DEPLOY_TAG"
-            tag="$DEPLOY_TAG"
-          else
-            tag="$(bash deploy/scripts/harbor.sh next-tag)"
-          fi
-          echo "Release tag: $tag"
-          echo "tag=$tag" >> "$GITHUB_OUTPUT"
-
-      - name: Check model version
-        if: ${{ !inputs.deploy_tag && github.event_name == 'push' && github.event.before != '0000000000000000000000000000000000000000' }}
-        env:
-          BEFORE: ${{ github.event.before }}
-        run: |
-          # The checkout has only this commit, so fetch the one before it: its folder listing only.
-          if ! git fetch --quiet --depth=1 --no-tags --filter=blob:none origin "$BEFORE"; then
-            echo "Could not fetch the previous commit; skipping the model version check."
-            exit 0
-          fi
-          changed="$(git diff --name-only --no-renames "$BEFORE" "$GITHUB_SHA" || true)"
-          if grep -q '^models/' <<< "$changed" && ! grep -qx 'common/scripts/version.txt' <<< "$changed"; then
-            echo "::warning title=Model changed, version not raised::Files in models/ changed but common/scripts/version.txt did not. Existing workspaces only get model changes when that version goes up; raise it in the next commit, or run upgrade-workspace --force by hand."
-          fi
-
-      - name: Let the front read its release name at start
-        if: ${{ !inputs.deploy_tag }}
-        # release.txt is built into the front when it has a value. Left empty, the front reads
-        # RELEASE when it starts, and the Nomad job sets that to the release tag, so the name
-        # is right even when the front image did not change. The next checkout restores the file.
-        run: ': > common/scripts/release.txt'
-
-      - name: Build images
-        if: ${{ !inputs.deploy_tag }}
-        env:
-          TAG: ${{ steps.tag.outputs.tag }}
-          REBUILD: ${{ inputs.rebuild && 'true' || 'false' }}
-        run: bash deploy/scripts/build-images.sh "$TAG"
-
-      - name: Push images to Harbor
-        if: ${{ !inputs.deploy_tag }}
-        env:
-          TAG: ${{ steps.tag.outputs.tag }}
-        run: bash deploy/scripts/harbor.sh push "$TAG"
-
       - name: Deploy to Nomad
         env:
-          TAG: ${{ steps.tag.outputs.tag }}
           # The login Nomad pulls with. A separate pull-only robot account is optional.
           NOMAD_VAR_harbor_username: ${{ secrets.HARBOR_PULL_USERNAME || secrets.HARBOR_USERNAME }}
           NOMAD_VAR_harbor_password: ${{ secrets.HARBOR_PULL_PASSWORD || secrets.HARBOR_PASSWORD }}
@@ -227,7 +272,6 @@ jobs:
 
       - name: Summary
         env:
-          TAG: ${{ steps.tag.outputs.tag }}
           DEPLOY_TAG: ${{ inputs.deploy_tag }}
         run: |
           {
@@ -240,9 +284,6 @@ jobs:
             fi
           } >> "$GITHUB_STEP_SUMMARY"
 
-      - name: Log out of Harbor and GitHub
+      - name: Log out of GitHub
         if: always()
-        run: |
-          if [ -n "${REGCTL:-}" ]; then bash deploy/scripts/harbor.sh logout || true; fi
-          rm -rf "$RUNNER_TEMP/regctl"
-          git -C "$GITHUB_WORKSPACE" config --unset-all "http.$GITHUB_SERVER_URL/.extraheader" || true
+        run: git -C "$GITHUB_WORKSPACE" config --unset-all "http.$GITHUB_SERVER_URL/.extraheader" || true

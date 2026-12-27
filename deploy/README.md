@@ -1,6 +1,6 @@
 # Deploying Auraplex to Nomad
 
-Every push to `main` runs the Deploy workflow on the Nomad host (auraplex01):
+Every push to `main` runs the Deploy workflow:
 
 1. **Pick the tag.** It reads the tags of the 8 Auraplex images in Harbor, takes the highest
    `vN` and adds 1 (`v9` → `v10`).
@@ -8,9 +8,14 @@ Every push to `main` runs the Deploy workflow on the Nomad host (auraplex01):
 3. **Push** them to Harbor, all under that one tag.
 4. **Deploy** the `huly` Nomad job with that tag and wait until it is healthy.
 
+Steps 1–3 run on GitHub's own Linux machine (`ubuntu-latest`, job "Build and push images"). The
+build needs several GB of memory at once, the web app's webpack build most of all, which the Nomad
+host can't spare next to production. Step 4 runs on the self-hosted runner on auraplex01 (job
+"Deploy to Nomad"), which only needs `deploy/` and the `nomad` CLI.
+
 | File | What it does |
 | --- | --- |
-| `.github/workflows/deploy.yml` | Runs on push to `main` (or by hand) on the self-hosted runner. |
+| `.github/workflows/deploy.yml` | Runs on push to `main` (or by hand): builds on GitHub, deploys on auraplex01. |
 | `deploy/scripts/images.sh` | The 8 images: front, account, server, workspace, fulltext, collaborator, stats, whatsapp. |
 | `deploy/scripts/build-images.sh` | Builds them and tags them locally `auraplex.local/huly/<name>:<tag>`. |
 | `deploy/scripts/harbor.sh` | Logs in to Harbor, picks the next tag, pushes the images. |
@@ -46,16 +51,17 @@ regctl and checks its SHA-256.
 ## A dropping connection
 
 auraplex01's connection to GitHub drops every few minutes, and a normal checkout is one long
-download that can't resume. So the workflow uses no ready-made GitHub actions, and:
+download that can't resume. That is one more reason the build runs on GitHub's machine. The deploy
+job on auraplex01 uses no ready-made GitHub actions, and:
 
-* **checks out the code in small pieces**: first the commit and its folder listing (a few MB),
-  then the files 500 at a time, each piece retried up to 10 times. The first run downloads about
-  50 MB; later runs only download the files that changed.
-* **downloads Node (from nodejs.org) and regctl with `deploy/scripts/fetch-file.sh`**, which
-  resumes after every drop and checks the SHA-256. Both are kept on the server after the first run.
-* **retries npm downloads** 6 times with long timeouts (`common/config/rush/.npmrc`). Downloaded
-  packages stay on the server, so if the first build still fails on the network, re-run it and it
-  continues from there.
+* **checks out only `deploy/`**: the commit and its folder listing, then the few files in
+  `deploy/`, each piece retried up to 10 times.
+* **downloads Node from nodejs.org with `deploy/scripts/fetch-file.sh`** (the deploy script reads
+  Nomad's answers with it), which resumes after every drop and checks the SHA-256. It is kept on
+  the server after the first run.
+
+npm downloads are retried 6 times with long timeouts (`common/config/rush/.npmrc`), which also
+helps local builds.
 
 ## Going back to an older version
 
@@ -67,20 +73,19 @@ deploys it.
 
 1. **Make the GitHub repository private** (Settings → General → Danger Zone → Change visibility).
    The runner below can reach your Nomad host, and on a public repository anyone's pull request
-   could run code on it. Logs of public repositories are public too.
+   could run code on it. Logs of public repositories are public too. On a private repository the
+   build job uses your plan's GitHub Actions minutes and a smaller machine; check GitHub's current
+   limits for your plan.
 
 2. **Install a runner on auraplex01.** In GitHub: Settings → Actions → Runners → New self-hosted
    runner → Linux (x64), and follow the commands it shows. When `config.sh` asks for labels, add
    `auraplex01`. Then install it as a service: `sudo ./svc.sh install <user> && sudo ./svc.sh start`.
 
-   The runner's user needs:
-   * `docker` without sudo (member of the `docker` group);
-   * the `nomad` CLI, `curl`, `sha256sum` and `git` on its PATH;
-   * git 2.35 or newer for incremental builds. Ubuntu 22.04 ships 2.34; the build still works
-     with it, but Rush's build cache is then off and every deploy rebuilds every package. To
-     update: `sudo add-apt-repository ppa:git-core/ppa && sudo apt-get install git`;
-   * about 30 GB free disk and 8 GB free memory while building. The first build takes the
-     longest (it also builds the base images); later ones only rebuild what changed.
+   The runner's user needs the `nomad` CLI, `curl`, `sha256sum` and `git` on its PATH. It builds
+   nothing, so it needs no Docker access and little disk or memory.
+
+   Each build runs on a fresh GitHub machine, so it builds every package (no Rush build cache
+   carries over between runs).
 
 3. **Harbor robot account.** In Harbor: Projects → huly → Robot Accounts → New Robot Account.
    Name it for example `github-ci`, and give it **Repository: Push and Pull** (Pull also lets it
@@ -122,5 +127,7 @@ read -rs -p 'Harbor robot secret: ' NOMAD_VAR_harbor_password; export NOMAD_VAR_
 NOMAD_TOKEN=... bash deploy/scripts/nomad-deploy.sh v9
 ```
 
-If a build ever finds no image for a service, run the Deploy workflow by hand with
-**Rebuild every image** ticked.
+To build the images on another machine, run `deploy/scripts/build-images.sh <tag>` there and then
+`deploy/scripts/harbor.sh push <tag>` (with `HARBOR_REGISTRY`, the Harbor login and regctl set up as
+in the workflow). If a build ever finds no image for a service, run the Deploy workflow by hand
+with **Rebuild every image** ticked.
