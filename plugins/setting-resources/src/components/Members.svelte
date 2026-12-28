@@ -194,10 +194,10 @@
   const departmentLabel = 'departments:string:Departments' as typeof setting.string.Members
 
   const items: DropdownIntlItem[] = [
-    { id: AccountRole.Guest, label: setting.string.Guest },
-    { id: AccountRole.User, label: setting.string.User },
+    { id: AccountRole.Owner, label: setting.string.Owner },
     { id: AccountRole.Maintainer, label: setting.string.Maintainer },
-    { id: AccountRole.Owner, label: setting.string.Owner }
+    { id: AccountRole.User, label: setting.string.User },
+    { id: AccountRole.Guest, label: setting.string.Guest }
   ]
 
   const guestRoles = [AccountRole.ReadOnlyGuest, AccountRole.DocGuest, AccountRole.Guest]
@@ -275,7 +275,15 @@
   }))
   $: permissionEmployee = employees.find((employee) => employee.personUuid === permissionPerson)
   $: resetPaging(search, departmentFilter, roleFilter)
-  $: filteredEmployees = employees.filter((employee) => {
+  // Super administrators first, then administrators, staff and guests; by name within a role.
+  function rolePlace (role: AccountRole | undefined): number {
+    const place = items.findIndex(({ id }) => id === role)
+    return place === -1 ? items.length : place
+  }
+  $: sortedEmployees = [...employees].sort(
+    (a, b) => rolePlace(workspaceMembers[a.personUuid ?? '']) - rolePlace(workspaceMembers[b.personUuid ?? ''])
+  )
+  $: filteredEmployees = sortedEmployees.filter((employee) => {
     const key = employee.personUuid
     if (key == null || workspaceMembers[key] === undefined) return false
     const role = workspaceMembers[key]
@@ -371,6 +379,7 @@
             {@const personUuid = employee.personUuid ?? undefined}
             {@const role = personUuid !== undefined ? workspaceMembers[personUuid] : undefined}
             {#if personUuid !== undefined && role !== undefined}
+              {@const departments = memberships.get(personUuid) ?? []}
               <div class="member-columns p-2 flex-no-shrink" data-id="owners-member-row">
                 <div class="p-1 min-w-80">
                   <EmployeePresenter value={employee} disabled={false} />
@@ -398,20 +407,40 @@
                   />
                 </div>
                 <div class="department-links">
-                  {#each memberships.get(personUuid) ?? [] as department (department.id)}
-                    <button
-                      class="department-link"
-                      on:click={() => {
-                        openDepartment(department.id)
-                      }}
-                    >
-                      {department.name}·{#each department.roles as roleLabel, i}{i > 0 ? ' / ' : ''}<Label
-                          label={departmentRoleLabel(roleLabel)}
-                        />{/each}
-                    </button>
+                  {#if departments.length > 1}
+                    <details class="department-list">
+                      <summary>
+                        {$languageStore === 'zh' ? `${departments.length} 个部门` : `${departments.length} departments`}
+                      </summary>
+                      {#each departments as department (department.id)}
+                        <button
+                          class="department-link"
+                          on:click={() => {
+                            openDepartment(department.id)
+                          }}
+                        >
+                          {department.name}·{#each department.roles as roleLabel, i}{i > 0 ? ' / ' : ''}<Label
+                              label={departmentRoleLabel(roleLabel)}
+                            />{/each}
+                        </button>
+                      {/each}
+                    </details>
                   {:else}
-                    —
-                  {/each}
+                    {#each departments as department (department.id)}
+                      <button
+                        class="department-link"
+                        on:click={() => {
+                          openDepartment(department.id)
+                        }}
+                      >
+                        {department.name}·{#each department.roles as roleLabel, i}{i > 0 ? ' / ' : ''}<Label
+                            label={departmentRoleLabel(roleLabel)}
+                          />{/each}
+                      </button>
+                    {:else}
+                      —
+                    {/each}
+                  {/if}
                   {#if editableDepartments.length > 0}
                     <Button
                       kind="regular"
@@ -605,7 +634,20 @@
   .department-links {
     display: flex;
     flex-wrap: wrap;
+    align-items: center;
     gap: 0.35rem 0.75rem;
+  }
+  .department-list[open] {
+    flex-basis: 100%;
+  }
+  .department-list summary {
+    padding-block: 0.35rem;
+    color: var(--theme-caption-color);
+    cursor: pointer;
+  }
+  .department-list .department-link {
+    display: block;
+    padding-block: 0.25rem;
   }
   .department-link {
     background: transparent;
