@@ -509,6 +509,7 @@ export function start (
         setHeaders (res, path) {
           if (
             path.toLowerCase().includes('index.html') ||
+            path.toLowerCase().includes('.webmanifest') ||
             (brandingUrl !== undefined && path.toLowerCase().includes(brandingUrl.pathname))
           ) {
             res.setHeader('Cache-Control', cacheControlNoCache)
