@@ -508,6 +508,7 @@
   $: inCharge = stage?.assignee === me.uuid
   $: canWork = lead || inCharge || (role !== undefined && role !== 'reader')
   $: active = selected?.state === 'active'
+  $: adjustable = active || selected?.state === 'pending'
   // Department admins and super admins may add a stage to one order mid-way.
   $: canInsert = owner || depts.some((d) => !d.archived && d.administrators.includes(me.uuid))
   $: liveDepts = depts.filter((d) => !d.archived)
@@ -596,6 +597,8 @@
     return: local(departments.string.OrderReturn),
     insert: local(departments.string.OrderInsert),
     reorder: local(departments.string.OrderReorder),
+    stageEdit: L('修改阶段', 'Changed stage'),
+    stageRemove: L('删除阶段', 'Removed stage'),
     approve: local(departments.string.OrderApprove),
     reject: local(departments.string.OrderReject),
     start: L('开始流程', 'Started'),
@@ -768,7 +771,7 @@
     notice = ''
     try {
       const ops = client.apply(selected._id, 'order-action')
-      if (kind === 'paid' || kind === 'unpaid' || kind === 'payNote' || kind.startsWith('step')) {
+      if (kind === 'paid' || kind === 'unpaid' || kind === 'payNote' || /^(step|stage)/.test(kind)) {
         ops.match(departments.class.Order, { _id: selected._id, modifiedOn: selected.modifiedOn })
       }
       await ops.createDoc(departments.class.OrderAction, core.space.Workspace, {
@@ -828,7 +831,39 @@
     await act('reorder', { stageOrder: waiting })
   }
 
-  $: if (!active || !canInsert) adjusting = false
+  // Changing one stage of this order; the template stays the same.
+  let stageDraft: { id: string, name: string, department: string } | undefined
+  $: if (!adjusting || stageDraft?.id !== openStage) stageDraft = undefined
+  $: canChangeStage =
+    inspected !== undefined && (owner || inspectedRole === 'admin' || (inspected.department === undefined && canInsert))
+  $: inspectedIndex = selected?.stages.findIndex((item) => item.id === inspected?.id) ?? -1
+  $: canRemoveStage =
+    canChangeStage &&
+    selected !== undefined &&
+    inspected?.status === 'waiting' &&
+    inspectedIndex > selected.current &&
+    (selected.paidOn !== undefined ||
+      inspectedIndex < selected.stages.length - 1 ||
+      !(inspected.waitForPayment ?? inspectedIndex === 1))
+  async function saveStage (): Promise<void> {
+    if (inspected === undefined || stageDraft === undefined) return
+    const department = stageDraft.department === '' ? inspected.department : (stageDraft.department as Ref<Department>)
+    const done = await act('stageEdit', {
+      stage: inspected.id,
+      target: inspected.name,
+      name: stageDraft.name.trim(),
+      ...(department === undefined ? {} : { department })
+    })
+    if (done) stageDraft = undefined
+  }
+  async function removeStage (): Promise<void> {
+    if (inspected === undefined) return
+    const question = L(`从这张订单删除“${inspected.name}”？`, `Remove "${inspected.name}" from this order?`)
+    if (!window.confirm(question)) return
+    if (await act('stageRemove', { stage: inspected.id, target: inspected.name })) openStage = ''
+  }
+
+  $: if (!adjustable || !canInsert) adjusting = false
   $: focusStage = [selectedId, stage?.id, stage?.status].join('/')
   $: if (focusStage) openStage = ''
   $: inspected = openStage
@@ -1419,7 +1454,7 @@
               {/if}
             </div>
           {/if}
-          {#if active && canInsert}
+          {#if adjustable && canInsert && moduleCanEdit}
             <button
               type="button"
               on:click={() => {
@@ -1463,8 +1498,60 @@
             }}
           />
         {/if}
+        {#if adjusting && inspected === undefined}
+          <p class="hint">
+            {L(
+              '点一个阶段可以改名、换部门或删除。只改这张订单，不影响模板。',
+              'Click a stage to rename it, change its department or remove it. Only this order changes, not the template.'
+            )}
+          </p>
+        {/if}
         {#if inspected !== undefined}
           <div class="card">
+            {#if adjusting && canChangeStage}
+              {#if stageDraft === undefined}
+                <div class="row">
+                  <button
+                    type="button"
+                    disabled={busy}
+                    on:click={() => {
+                      if (inspected === undefined) return
+                      stageDraft = { id: inspected.id, name: inspected.name, department: inspected.department ?? '' }
+                    }}>{L('修改阶段', 'Change stage')}</button
+                  >
+                  {#if canRemoveStage}
+                    <button type="button" disabled={busy} on:click={removeStage}>{L('删除阶段', 'Remove stage')}</button
+                    >
+                  {/if}
+                </div>
+              {:else}
+                <div class="row">
+                  <label
+                    >{L('阶段名称', 'Stage name')}
+                    <input maxlength="50" bind:value={stageDraft.name} />
+                  </label>
+                  {#if inspected.status === 'waiting' || inspected.status === 'active'}
+                    <label
+                      >{L('部门', 'Department')}
+                      <select bind:value={stageDraft.department}>
+                        {#if inspected.department === undefined}<option value="">—</option>{/if}
+                        {#each liveDepts as dept (dept._id)}<option value={dept._id}>{dept.name}</option>{/each}
+                      </select>
+                    </label>
+                  {/if}
+                  <button type="button" disabled={busy || stageDraft.name.trim() === ''} on:click={saveStage}
+                    ><Label label={departments.string.OrderPage15} /></button
+                  >
+                  <button
+                    type="button"
+                    disabled={busy}
+                    on:click={() => {
+                      stageDraft = undefined
+                    }}><Label label={departments.string.OrderPage16} /></button
+                  >
+                </div>
+              {/if}
+            {/if}
             <div>
               <b>{inspected.name}</b>
               {#if inspected.department && deptName(inspected.department) !== inspected.name}
@@ -1693,15 +1780,20 @@
                   ? local(departments.string.OrderPaymentCompletedStage)
                   : a.kind === 'complete' && selected.stages.find((item) => item.id === a.stage)?.approval
                     ? local(departments.string.OrderApprovalSubmitted)
-                    : kindText[a.kind]}{L('（', ' (')}{selected.stages.find((s) => s.id === a.stage)?.name ??
-                  ''}{a.kind === 'return'
-                    ? ` → ${selected.stages.find((s) => s.id === a.target)?.name ?? ''}`
-                    : ''}{a.kind === 'assign' ? ` → ${name(a.assignee)}` : ''}{a.kind === 'insert' ||
+                    : kindText[a.kind]}{L('（', ' (')}{(a.kind.startsWith('stage')
+                      ? a.target
+                      : selected.stages.find((s) => s.id === a.stage)?.name) ?? ''}{a.kind === 'stageEdit' &&
+                a.name !== a.target
+                        ? ` → ${a.name ?? ''}`
+                        : ''}{a.kind === 'stageEdit' && a.department ? ` · ${deptName(a.department)}` : ''}{a.kind ===
+                'return'
+                          ? ` → ${selected.stages.find((s) => s.id === a.target)?.name ?? ''}`
+                          : ''}{a.kind === 'assign' ? ` → ${name(a.assignee)}` : ''}{a.kind === 'insert' ||
                 a.kind.startsWith('step')
-                      ? ` → ${a.name ?? ''}`
-                      : ''}{L('）', ')')}{a.kind === 'takeover'
-                        ? ' · ' + local(departments.string.OrderFormerAssignee, { person: name(a.previousAssignee) })
-                        : ''}{a.reason ? L('：', ': ') + a.reason : ''}
+                            ? ` → ${a.name ?? ''}`
+                            : ''}{L('）', ')')}{a.kind === 'takeover'
+                              ? ' · ' + local(departments.string.OrderFormerAssignee, { person: name(a.previousAssignee) })
+                              : ''}{a.reason ? L('：', ': ') + a.reason : ''}
               </li>
             {:else if entry.photo !== undefined}
               {@const photo = entry.photo}

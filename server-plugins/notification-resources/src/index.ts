@@ -1780,6 +1780,13 @@ async function departmentLeads (control: TriggerControl, department: Ref<Doc> | 
   return [...access.administrators, ...access.supervisors]
 }
 
+async function departmentStaff (control: TriggerControl, department: Ref<Doc>): Promise<Set<AccountUuid>> {
+  const [doc] = await control.findAll(control.ctx, hr.class.Department, { _id: department as Ref<any> }, { limit: 1 })
+  if (doc === undefined || !control.hierarchy.hasMixin(doc, departments.mixin.DepartmentAccess)) return new Set()
+  const access = control.hierarchy.as(doc, departments.mixin.DepartmentAccess)
+  return new Set([...access.administrators, ...access.supervisors, ...access.employees])
+}
+
 async function notifyOrder (
   control: TriggerControl,
   results: Tx[],
@@ -2458,6 +2465,42 @@ async function applyOrderAction (control: TriggerControl, tx: TxCreateDoc<OrderA
         return []
       }
       stages.splice(index + 1, waiting.size, ...(reordered as OrderStage[]))
+      break
+    }
+    case 'stageRemove': {
+      if (index <= order.current || stage.status !== 'waiting') return []
+      const waits = (i: number): boolean => stages[i].waitForPayment ?? i === 1
+      // What had to wait for the payment still has to.
+      if (index + 1 < stages.length) stages[index + 1].waitForPayment = waits(index) || waits(index + 1)
+      stages.splice(index, 1)
+      break
+    }
+    case 'stageEdit': {
+      const name = (action.name ?? '').trim()
+      if (name === '') return []
+      stage.name = name
+      if (action.department !== undefined && action.department !== stage.department) {
+        if (stage.status !== 'waiting' && stage.status !== 'active') return []
+        stage.department = action.department
+        // People who do not work in the new department are no longer in charge.
+        const staff = await departmentStaff(control, action.department)
+        if (stage.assignee !== undefined && !staff.has(stage.assignee)) delete stage.assignee
+        for (const step of stage.steps) {
+          if (!step.done && step.assignee !== undefined && !staff.has(step.assignee)) {
+            delete step.assignee
+            delete step.notified
+          }
+        }
+        await notifyOrder(
+          control,
+          results,
+          tx,
+          order,
+          await departmentLeads(control, action.department),
+          departments.string.OrderHandedOver,
+          `${title}\n${name}: moved to your department${stage.assignee === undefined ? ' (please assign someone)' : ''}`
+        )
+      }
       break
     }
     case 'insert': {

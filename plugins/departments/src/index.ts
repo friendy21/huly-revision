@@ -145,6 +145,8 @@ export type OrderActionKind =
   | 'return'
   | 'insert'
   | 'reorder'
+  | 'stageEdit'
+  | 'stageRemove'
   | 'approve'
   | 'reject'
   | 'start'
@@ -174,7 +176,10 @@ export interface OrderAction extends Doc {
   release?: boolean
   position?: number
   stageOrder?: string[]
-  /** insert: name and department of the stage added right after the current one. */
+  /**
+   * insert: name and department of the stage added right after the current one.
+   * stageEdit: its new name and department; target keeps the name before, for the history.
+   */
   name?: string
   department?: Ref<Department>
   /** Written by the system for an automatic assignment; only kept in the history. */

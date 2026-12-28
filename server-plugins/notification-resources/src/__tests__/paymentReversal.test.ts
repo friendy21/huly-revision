@@ -241,3 +241,21 @@ test('a deposit stores only its share and starts the waiting stage when it is en
     $unset: { paidPercent: true }
   })
 })
+
+test('a stage of one order is renamed, moved to another department and removed; the payment stays needed', async () => {
+  const three = [...fakeStages, { id: 'ship', name: 'Ship', steps: [] }]
+  const doc = { _id: 'order', space: 'workspace', ...(await create({ flow: 'free', customStages: three })) }
+  await apply(doc, { kind: 'stageEdit', stage: 'design', target: 'Design', name: ' Drawing ', department: 'team' })
+  expect(doc.stages[1]).toMatchObject({ name: 'Drawing', department: 'team', steps: [{ assignee: 'designer' }] })
+  // Nobody of the old department stays in charge in the new one.
+  await apply(doc, { kind: 'stageEdit', stage: 'design', target: 'Drawing', name: 'Drawing', department: 'other' })
+  expect(doc.stages[1].department).toBe('other')
+  expect(doc.stages[1].steps[0].assignee).toBeUndefined()
+  expect(doc.stages[1].waitForPayment).toBe(true)
+  await apply(doc, { kind: 'stageRemove', stage: 'design', target: 'Drawing' })
+  expect(doc.stages.map((it: any) => it.id)).toEqual(['sales', 'ship'])
+  expect(doc.stages[1].waitForPayment).toBe(true)
+  // The running stage cannot be removed.
+  await apply(doc, { kind: 'stageRemove', stage: 'sales', target: 'Sales' })
+  expect(doc.stages).toHaveLength(2)
+})

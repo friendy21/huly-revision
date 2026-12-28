@@ -422,3 +422,62 @@ test('part payments keep a share, never an amount, and may release the next stag
   )
   expect(canCreateOrder({ salesOwner: 'wang', paymentReleased: true }, 'wang', false, true)).toBe(false)
 })
+
+describe('changing the stages of one order', () => {
+  const value = (): OrderLike => ({
+    salesOwner: 'wang',
+    current: 1,
+    state: 'active',
+    stages: [
+      { id: 'a', name: 'A', status: 'done', steps: [] },
+      { id: 'b', name: 'B', status: 'active', steps: [] },
+      { id: 'c', name: 'C', department: 'production', status: 'waiting', steps: [] },
+      { id: 'd', name: 'D', status: 'waiting', waitForPayment: true, steps: [] }
+    ]
+  })
+  const roles = (department: string | undefined, person: string): any =>
+    department === 'production' && person === 'ming' ? 'admin' : undefined
+  const extra = { adminSomewhere: true, departments: ['production', 'sales'] }
+  const can = (action: any, actor = 'ming', owner = false, order = value(), scope: any = extra): boolean =>
+    canOrderAction(order, action, actor, owner, roles, scope)
+  const edit = (stage: string, more: any = {}): any => ({
+    kind: 'stageEdit',
+    stage,
+    target: stage.toUpperCase(),
+    name: 'New',
+    ...more
+  })
+
+  test('renaming works for every stage, the department only until it is done', () => {
+    expect(can(edit('a'))).toBe(true)
+    expect(can(edit('a', { department: 'sales' }))).toBe(false)
+    expect(can(edit('b', { department: 'sales' }))).toBe(true)
+    expect(can(edit('b', { department: 'ghost' }))).toBe(false)
+    expect(can(edit('b', { name: ' ' }))).toBe(false)
+    expect(can(edit('b', { name: 'x'.repeat(51) }))).toBe(false)
+    expect(can(edit('b', { target: 'made up' }))).toBe(false)
+    expect(can(edit('c'), 'boss', true)).toBe(false)
+    expect(can(edit('c', { department: 'production' }), 'boss', true)).toBe(true)
+    const approval = value()
+    approval.stages[1].status = 'approval'
+    expect(can(edit('b', { department: 'sales' }), 'boss', true, approval)).toBe(false)
+  })
+
+  test('staff and admins of other departments cannot', () => {
+    expect(can(edit('b'), 'li', false, value(), { departments: ['sales'] })).toBe(false)
+    // An admin of another department only touches stages without a department.
+    expect(can(edit('c', { department: 'sales' }), 'other')).toBe(false)
+    expect(can({ kind: 'stageRemove', stage: 'c', target: 'C' }, 'other')).toBe(false)
+    expect(can(edit('b'), 'other')).toBe(true)
+  })
+
+  test('only stages that have not started are removed, and the payment stays needed', () => {
+    const remove = (stage: string): any => ({ kind: 'stageRemove', stage, target: stage.toUpperCase() })
+    expect(can(remove('a'))).toBe(false)
+    expect(can(remove('b'))).toBe(false)
+    expect(can(remove('c'))).toBe(true)
+    expect(can(remove('d'))).toBe(false)
+    expect(can(remove('d'), 'boss', true, { ...value(), paidOn: 1 })).toBe(true)
+    expect(can(remove('c'), 'boss', true, { ...value(), state: 'done' })).toBe(false)
+  })
+})

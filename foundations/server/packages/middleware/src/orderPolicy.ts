@@ -74,6 +74,7 @@ function validStep (step: StepFields, department: string | undefined, roleOf: Ro
  * - escalate ("raise to supervisors"): anyone working on the current stage, with a reason
  * - return ("send back"): supervisors of the current stage, to an earlier stage, with a reason
  * - insert ("add a stage"): department admins, right after the current stage of this one order
+ * - stageEdit, stageRemove: the admin of the stage's department, or any department admin while it has none
  * Super admins may do everything; a finished order cannot change.
  */
 export function orderPaymentBlocksAction (order: OrderLike, action: OrderActionLike): boolean {
@@ -166,6 +167,23 @@ export function canOrderAction (
       stage.department,
       roleOf
     )
+  }
+  if (action.kind === 'stageEdit' || action.kind === 'stageRemove') {
+    // Only this order changes. Nobody moves the work or the approval of another department to their own.
+    const manages = owner || role === 'admin' || (stage.department === undefined && extra.adminSomewhere === true)
+    if (!manages || (order.state !== 'pending' && order.state !== 'active')) return false
+    // The history shows the name from before.
+    if (action.target !== stage.name) return false
+    if (action.kind === 'stageRemove') {
+      if (index <= order.current || stage.status !== 'waiting') return false
+      // Without a stage after it, nothing would wait for the payment any more.
+      const waits = stage.waitForPayment ?? index === 1
+      return !waits || order.paidOn !== undefined || index < order.stages.length - 1
+    }
+    if (!hasText(action.name) || (action.name as string).trim().length > 50) return false
+    if (action.department === stage.department) return true
+    if (stage.status !== 'waiting' && stage.status !== 'active') return false
+    return action.department !== undefined && (extra.departments ?? []).includes(action.department)
   }
   if (order.state !== 'active') return false
   if (action.kind === 'assign') {
