@@ -58,18 +58,18 @@ describe('24 hour reply window', () => {
 describe('templates', () => {
   it('counts positional variables and rejects named ones', () => {
     expect(templateParameterCount('Hello')).toBe(0)
-    expect(templateParameterCount('您好 {{1}}，产品 {{2}} 到了，{{1}}')).toBe(2)
+    expect(templateParameterCount('Hello {{1}}, product {{2}} has arrived, {{1}}')).toBe(2)
     expect(templateParameterCount('Hi {{ 1 }}')).toBe(1)
     expect(templateParameterCount('Hi {{customer_name}}')).toBe(-1)
   })
 
   it('fills variables and keeps placeholders that are still empty', () => {
-    expect(renderTemplate('您好 {{1}}，产品 {{2}}', ['王先生', 'A1'])).toBe('您好 王先生，产品 A1')
-    expect(renderTemplate('您好 {{1}}，产品 {{2}}', ['王先生'])).toBe('您好 王先生，产品 {{2}}')
+    expect(renderTemplate('Hello {{1}}, product {{2}}', ['Mr Wang', 'A1'])).toBe('Hello Mr Wang, product A1')
+    expect(renderTemplate('Hello {{1}}, product {{2}}', ['Mr Wang'])).toBe('Hello Mr Wang, product {{2}}')
   })
 
   it('applies the Meta rules for variable values', () => {
-    expect(isValidTemplateParameter('王先生')).toBe(true)
+    expect(isValidTemplateParameter('Mr Wang')).toBe(true)
     expect(isValidTemplateParameter('  ')).toBe(false)
     expect(isValidTemplateParameter('a\nb')).toBe(false)
     expect(isValidTemplateParameter('a     b')).toBe(false)

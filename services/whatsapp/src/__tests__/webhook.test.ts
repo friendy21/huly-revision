@@ -36,7 +36,7 @@ function sample (
             field: 'messages',
             value: {
               metadata: { phone_number_id: '100001' },
-              contacts: [{ wa_id: '6588880001', profile: { name: '客户甲' } }],
+              contacts: [{ wa_id: '6588880001', profile: { name: 'Customer A' } }],
               messages
             }
           }
@@ -90,14 +90,14 @@ it('parses names and text safely, preserves unsupported types, and parses multi-
   const result = parseWebhook(value)
   expect(result.messages[0]).toMatchObject({
     phone: '6588880001',
-    name: '客户甲',
+    name: 'Customer A',
     content: '<script>hello</script>',
     timestamp: 1700000000000
   })
   expect(result.messages[1]).toMatchObject({
     phoneNumberId: '100002',
     name: '6012345678',
-    content: '[不支持的消息类型: image]'
+    content: '[Unsupported message type: image]'
   })
   expect(result.statuses[0]).toMatchObject({ wamid: 'out', status: 'read', phoneNumberId: '100002' })
 })

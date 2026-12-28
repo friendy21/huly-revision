@@ -319,6 +319,7 @@ export * from './focus'
 export * from './resize'
 export * from './lazy'
 export * from './stores'
+export * from './afterUpdate'
 
 export function createApp (target: HTMLElement): SvelteComponent {
   // Svelte 5 removed `new Component({ target })`. createClassComponent (from

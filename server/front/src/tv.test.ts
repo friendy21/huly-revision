@@ -191,18 +191,22 @@ describe('routes', () => {
     expect((await poll()).status).toBe(404)
   })
 
-  test('a screen that is on reads the workspace once per refresh, and a replaced key ends it', async () => {
+  test('a screen gets the last board at once, and a replaced key ends it', async () => {
     const screen = { 'x-tv-workspace': ws, 'x-tv-key': key }
     const clock = jest.spyOn(Date, 'now')
     const start = Date.now()
     expect((await board(screen)).status).toBe(200)
+    // The next board takes for ever; the screen still gets an answer.
+    load.mockImplementationOnce(async () => await new Promise(() => {}))
     clock.mockReturnValue(start + 10_000)
     expect((await board(screen)).status).toBe(200)
     expect(load).toHaveBeenCalledTimes(2)
-    expect(loadKey).toHaveBeenCalledTimes(1)
-    load.mockResolvedValue(data({ settings: { key: 'c'.repeat(48) } as any }))
+    const next = 'c'.repeat(48)
+    loadKey.mockResolvedValue(next)
+    load.mockResolvedValue(data({ settings: { key: next } as any }))
     clock.mockReturnValue(start + 20_000)
     expect((await board(screen)).status).toBe(403)
+    expect((await board({ ...screen, 'x-tv-key': next })).status).toBe(200)
     clock.mockRestore()
   })
 
@@ -229,7 +233,10 @@ describe('routes', () => {
       ).status
     }
     const wrong = code === '000000' ? '000001' : '000000'
-    for (let i = 0; i < 10; i++) expect(await claim(wrong, ws, '7.7.7.7')).toBe(404)
+    // All at the same moment: only ten of them are looked at.
+    const answers = await Promise.all(Array.from({ length: 25 }, async () => await claim(wrong, ws, '7.7.7.7')))
+    expect(answers.filter((it) => it === 404)).toHaveLength(10)
+    expect(answers.filter((it) => it === 429)).toHaveLength(15)
     const other = ws.replace('2ce4', '3ce4')
     expect(await claim(code, ws, '6.6.6.6')).toBe(429)
     expect(await claim(code, other, '7.7.7.7')).toBe(429)

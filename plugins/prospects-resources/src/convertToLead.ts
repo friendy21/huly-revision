@@ -117,7 +117,7 @@ async function convert (
       lead.class.Funnel,
       core.space.Space,
       {
-        name: '销售漏斗',
+        name: 'Sales funnel',
         description: '',
         private: false,
         archived: false,
@@ -225,11 +225,11 @@ async function convert (
   const number = (incremented as { object?: { sequence: number } }).object?.sequence
   if (typeof number !== 'number') throw new Error('Lead number could not be allocated')
   const builtinLabels = new Map([
-    ['title', '职位 / Job title'],
-    ['country', '国家 / Country'],
-    ['industry', '行业 / Industry'],
-    ['source', '来源 / Source'],
-    ['notes', '备注 / Notes']
+    ['title', 'Job title'],
+    ['country', 'Country'],
+    ['industry', 'Industry'],
+    ['source', 'Source'],
+    ['notes', 'Notes']
   ])
   const description = jsonToMarkup({
     type: MarkupNodeType.doc,

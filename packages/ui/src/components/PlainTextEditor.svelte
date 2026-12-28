@@ -68,6 +68,7 @@
   bind:this={input}
   {disabled}
   placeholder={phTranslate}
+  on:input={adjustHeight}
   on:keydown
   on:change
   on:keydown

@@ -25,7 +25,7 @@ export const defaultLeadStatuses = [
   {
     id: plugin.taskTypeStatus.Backlog,
     color: PaletteColorIndexes.Coin,
-    name: '新线索',
+    name: 'Backlog',
     legacyName: 'Backlog',
     ofAttribute: plugin.attribute.State,
     category: task.statusCategory.UnStarted
@@ -33,7 +33,7 @@ export const defaultLeadStatuses = [
   {
     id: plugin.taskTypeStatus.Incoming,
     color: PaletteColorIndexes.Coin,
-    name: '初次联系',
+    name: 'Incoming',
     legacyName: 'Incoming',
     ofAttribute: plugin.attribute.State,
     category: task.statusCategory.Active
@@ -41,7 +41,7 @@ export const defaultLeadStatuses = [
   {
     id: plugin.taskTypeStatus.OfferPreparing,
     color: PaletteColorIndexes.Watermelon,
-    name: '报价',
+    name: 'Offer preparing',
     legacyName: 'Offer preparing',
     ofAttribute: plugin.attribute.State,
     category: task.statusCategory.Active
@@ -49,7 +49,7 @@ export const defaultLeadStatuses = [
   {
     id: plugin.taskTypeStatus.Negotiation,
     color: PaletteColorIndexes.Arctic,
-    name: '谈判',
+    name: 'Negotiation',
     legacyName: 'Negotiation',
     ofAttribute: plugin.attribute.State,
     category: task.statusCategory.Active
@@ -57,7 +57,7 @@ export const defaultLeadStatuses = [
   {
     id: plugin.taskTypeStatus.MakeADecision,
     color: PaletteColorIndexes.Orange,
-    name: '等待决定',
+    name: 'Make a decision',
     legacyName: 'Make a decision',
     legacyOnly: true,
     ofAttribute: plugin.attribute.State,
@@ -66,21 +66,21 @@ export const defaultLeadStatuses = [
   {
     id: plugin.taskTypeStatus.ContractConclusion,
     color: PaletteColorIndexes.Ocean,
-    name: '签订合同',
+    name: 'Contract conclusion',
     legacyName: 'Contract conclusion',
     legacyOnly: true,
     ofAttribute: plugin.attribute.State,
     category: task.statusCategory.Active
   },
   {
-    name: '成交',
+    name: 'Won',
     legacyName: 'Won',
     id: plugin.taskTypeStatus.Won,
     ofAttribute: plugin.attribute.State,
     category: task.statusCategory.Won
   },
   {
-    name: '丢单',
+    name: 'Lost',
     legacyName: 'Lost',
     id: plugin.taskTypeStatus.Lost,
     ofAttribute: plugin.attribute.State,

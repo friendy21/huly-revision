@@ -320,15 +320,17 @@
     on:fullsize={(ev) => {
       if (ev.detail === undefined) return
       fullSize = ev.detail
-      fitPopup(modalHTML, element, contentPanel)
+      // A popup can send this while it is created, before modalHTML is bound;
+      // the modalHTML reactive block fits the popup once it is.
+      if (modalHTML !== undefined) fitPopup(modalHTML, element, contentPanel)
     }}
     on:dock={() => {
       pin(popup.id)
     }}
     on:changeContent={(ev) => {
-      fitPopup(modalHTML, element, contentPanel)
+      if (modalHTML !== undefined) fitPopup(modalHTML, element, contentPanel)
       if (ev.detail?.notFit !== undefined) notFit = ev.detail.notFit
-      if (element === 'movable' && showing !== false) checkSize()
+      if (element === 'movable' && showing !== false && modalHTML !== undefined) checkSize()
     }}
   />
 </div>

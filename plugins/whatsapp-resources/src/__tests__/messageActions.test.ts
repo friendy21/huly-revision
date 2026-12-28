@@ -1,5 +1,5 @@
 // Copyright © 2026 Auraplex. Licensed under the Eclipse Public License, Version 2.0.
-import { canEditMessage, newestPin, quotePreview } from '../messageActions'
+import { canEditMessage, isRevokedPlaceholder, newestPin, quotePreview } from '../messageActions'
 
 it('offers editing only for recently sent outgoing messages', () => {
   expect(canEditMessage(true, 1, 900_001)).toBe(true)
@@ -25,4 +25,11 @@ it('chooses the newest unexpired pin and ignores revoked messages', () => {
       100
     )?.pinnedOn
   ).toBe(25)
+})
+
+it('recognises the current and the older revoked placeholder', () => {
+  expect(isRevokedPlaceholder('[Revoked]')).toBe(true)
+  expect(isRevokedPlaceholder('（已撤回 / Revoked）')).toBe(true)
+  expect(isRevokedPlaceholder('Revoked')).toBe(false)
+  expect(isRevokedPlaceholder(undefined)).toBe(false)
 })

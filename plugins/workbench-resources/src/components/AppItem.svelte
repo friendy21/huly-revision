@@ -69,17 +69,30 @@
       pointer-events: none;
     }
 
+    // Every row starts at the same icon column; the global button style would otherwise center icon + name.
     &.withLabel {
       display: flex;
+      justify-content: flex-start;
       align-items: center;
       gap: 0.5rem;
-      width: 9rem !important;
+      width: calc(var(--app-panel-width) - 1.5rem) !important;
       padding: 0 0.5rem;
       .icon-container {
         flex-shrink: 0;
+        margin-right: 0.25rem;
+      }
+      .marker {
+        left: calc(1.45rem - 1px);
+        right: auto;
+      }
+      :global(.count) {
+        position: static;
+        flex-shrink: 0;
+        margin-left: auto;
       }
     }
     .app-label {
+      min-width: 0;
       overflow: hidden;
       white-space: nowrap;
       text-overflow: ellipsis;

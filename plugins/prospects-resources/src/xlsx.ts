@@ -87,7 +87,7 @@ export function uniqueSheetName (raw: string, used: Set<string>): string {
     .join('')
     .replace(/^'+|'+$/g, '')
     .trim()
-  const base = Array.from(clean !== '' ? clean : '表')
+  const base = Array.from(clean !== '' ? clean : 'Sheet')
     .slice(0, 31)
     .join('')
   let candidate = base
@@ -134,7 +134,7 @@ export function createWorkbook (input: Sheet[]): Uint8Array {
   return zipSync(files, { level: 6 })
 }
 
-/** Makes a file name safe for Windows and adds the date, e.g. 物料库存_2026-11-13.xlsx */
+/** Makes a file name safe for Windows and adds the date, e.g. Business cards_2026-11-13.xlsx */
 export function datedFilename (prefix: string, title: string, date: Date): string {
   const cleaned = Array.from(title)
     .map((ch) => ('\\/:*?"<>|'.includes(ch) || (ch.codePointAt(0) ?? 0) < 32 ? '_' : ch))

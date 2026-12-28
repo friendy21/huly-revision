@@ -1216,6 +1216,16 @@ export class TSessionManager implements SessionManager {
     }
   }
 
+  async closeAccountSessions (ctx: MeasureContext, account: AccountUuid): Promise<number> {
+    // Sessions of services keep running: they do not depend on the password of the person.
+    const own = [...this.sessions.values()].filter(
+      ({ session }) => session.getUser() === account && session.token.extra?.service === undefined
+    )
+    for (const { session, socket } of own) await this.close(ctx, socket, session.workspace.uuid)
+    ctx.info('Sessions closed', { account, count: own.length })
+    return own.length
+  }
+
   async doCloseAll (
     workspace: Workspace,
     code: number,

@@ -1,6 +1,6 @@
-# Huly Network Documentation
+# Flow Workspace Network Documentation
 
-Welcome to the Huly Virtual Network documentation! This directory contains comprehensive guides for building distributed systems with Huly Network.
+Welcome to the Flow Workspace Virtual Network documentation! This directory contains comprehensive guides for building distributed systems with Flow Workspace Network.
 
 ## 📚 Documentation Index
 
@@ -72,7 +72,7 @@ Welcome to the Huly Virtual Network documentation! This directory contains compr
 - [Main Repository](https://github.com/hcengineering/huly.net)
 - [Examples Directory](../examples/)
 - [ZeroMQ Documentation](https://zeromq.org/documentation/)
-- [Huly Platform](https://github.com/hcengineering/platform)
+- [Upstream Platform](https://github.com/hcengineering/platform)
 
 ## 🤝 Contributing to Documentation
 

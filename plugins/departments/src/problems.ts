@@ -73,16 +73,16 @@ export function problemLink (workspace: string, id: Ref<Problem>): string {
 export function problemNoticeText (problem: Problem, event: ProblemEvent, reporter: string): string {
   const action =
     event.kind === 'transfer'
-      ? '问题已转交 / Work problem transferred'
+      ? 'Work problem transferred'
       : event.kind === 'resolve'
-        ? '问题已处理 / Work problem resolved'
-        : '上报问题 / Work problem reported'
+        ? 'Work problem resolved'
+        : 'Work problem reported'
   return [
     action + ' · ' + problem.number,
-    '上报人 / Reported by: ' + reporter,
-    '处理部门 / Department: ' + event.departmentName,
-    '关联任务 / Task: ' + (problem.source?.title ?? '—'),
-    '说明 / Description: ' + problem.description,
-    ...(event.kind === 'report' ? [] : ['处理说明 / Update: ' + event.note])
+    'Reported by: ' + reporter,
+    'Department: ' + event.departmentName,
+    'Task: ' + (problem.source?.title ?? '—'),
+    'Description: ' + problem.description,
+    ...(event.kind === 'report' ? [] : ['Update: ' + event.note])
   ].join('\n')
 }

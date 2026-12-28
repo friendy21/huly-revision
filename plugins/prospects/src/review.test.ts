@@ -44,8 +44,8 @@ test('duplicates by email, phone, or same company with a similar name', () => {
 })
 
 test('review reasons', () => {
-  const others = [card('old', { name: '别人', company: '别家', mobile: '91234567' })]
-  const draft = { name: '新人', company: '新公司', mobile: '', phone: '', email: '', normalizedEmail: '' }
+  const others = [card('old', { name: 'Someone Else', company: 'Other Firm', mobile: '91234567' })]
+  const draft = { name: 'New Person', company: 'New Co', mobile: '', phone: '', email: '', normalizedEmail: '' }
   expect(reviewReasons(draft, [], others)).toEqual([])
   expect(reviewReasons(draft, ['title'], others)).toEqual(['field:title'])
   expect(reviewReasons({ ...draft, mobile: '+65 9123 4567' }, [], others)).toEqual(['dup:old'])

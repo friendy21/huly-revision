@@ -80,9 +80,7 @@ export async function dashboardData (options: Options): Promise<Map<DashboardCar
     (async () => {
       if (![...allowed].some((id) => id.startsWith('order'))) return
       const prices = new Map(
-        allowed.has('orderPaid')
-          ? (await find('departments:class:OrderPrice')).map((item) => [item._id, item.paid])
-          : []
+        allowed.has('orderPaid') ? (await find('departments:class:OrderPrice')).map((item) => [item._id, item]) : []
       )
       for (const order of await find('departments:class:Order')) {
         const row = {
@@ -94,10 +92,14 @@ export async function dashboardData (options: Options): Promise<Map<DashboardCar
         const when = order.createdOn ?? order.modifiedOn
         push('orderNew', { ...row, at: when, person: order.salesOwner })
         if (order.workPriority === 'urgent') push('orderUrgent', { ...row, at: when, person: order.salesOwner })
-        if (order.paidOn !== undefined) {
-          const amount = Number(String(prices.get(order._id) ?? order.paidAmount ?? '').replace(/[, ]/g, ''))
+        // A part payment has no date of its own: it counts from when the amount was last saved.
+        const price = prices.get(order._id)
+        const paidAt = order.paidOn ?? (order.paidPercent !== undefined ? price?.modifiedOn : undefined)
+        if (paidAt !== undefined) {
+          const amount = Number(String(price?.paid ?? order.paidAmount ?? '').replace(/[, ]/g, ''))
           if (Number.isFinite(amount)) {
-            push('orderPaid', { ...row, at: order.paidOn, person: order.salesOwner, value: amount })
+            const group = (price?.currency ?? '') !== '' ? price.currency : '-'
+            push('orderPaid', { ...row, at: paidAt, person: order.salesOwner, value: amount, group })
           }
         }
         if (stage === undefined || order.state !== 'active') continue

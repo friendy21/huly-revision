@@ -19,7 +19,7 @@ export interface IssuePlan {
   items: IssueItem[]
 }
 
-/** Prepare a batch without changing any inventory. */
+/** Prepare a batch without changing any inventory. Reasons are English; the pages translate them for Chinese. */
 export function planIssue (rows: ShortageRow[], materials: Material[]): IssuePlan {
   const blocked: ShortageRow[] = []
   const skipped: IssueSkip[] = []
@@ -37,12 +37,19 @@ export function planIssue (rows: ShortageRow[], materials: Material[]): IssuePla
       continue
     }
     if (row.status === 'problem') {
-      skipped.push({ row, reasons: row.issues.length > 0 ? row.issues : ['物料数据有问题'] })
+      skipped.push({ row, reasons: row.issues.length > 0 ? row.issues : ['The material data has a problem'] })
       continue
     }
     const candidates = matches.get(row.code) ?? []
     if (candidates.length !== 1 || (counts.get(row.code) ?? 0) > 1) {
-      skipped.push({ row, reasons: [candidates.length === 0 ? '库存中找不到物料' : '物料编号重复，无法确定出库物料'] })
+      skipped.push({
+        row,
+        reasons: [
+          candidates.length === 0
+            ? 'Material not found in stock'
+            : 'Material code appears more than once; cannot tell which material to issue'
+        ]
+      })
       continue
     }
     const material = candidates[0]
@@ -53,13 +60,15 @@ export function planIssue (rows: ShortageRow[], materials: Material[]): IssuePla
       material.stock < 0 ||
       row.stock !== material.stock
     ) {
-      skipped.push({ row, reasons: ['需要数量或库存无效，请重新计算'] })
+      skipped.push({ row, reasons: ['Required quantity or stock is invalid; calculate again'] })
       continue
     }
     const movement = planMovement(material.stock, 'out', quantity)
     if ('error' in movement) {
       const reasons =
-        movement.error === 'Insufficient' ? ['库存不足，请重新计算'] : ['出库数量无效，须大于 0 且最多 3 位小数']
+        movement.error === 'Insufficient'
+          ? ['Not enough stock; calculate again']
+          : ['Invalid issue quantity; it must be above 0 with at most 3 decimal places']
       skipped.push({ row, reasons })
       continue
     }

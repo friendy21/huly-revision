@@ -361,7 +361,7 @@ export async function createServer (ctx: MeasureContext, config: Config): Promis
   })
 
   app.get('/', (req, res) => {
-    res.send(`Huly&reg; Backup&trade; <a href="https://huly.io">https://huly.io</a>
+    res.send(`Flow Workspace Backup (based on <a href="https://huly.io">Huly</a>)
       &copy; 2024 <a href="https://hulylabs.com">Huly Labs</a>`)
   })
 
@@ -422,7 +422,7 @@ export async function createServer (ctx: MeasureContext, config: Config): Promis
 
   app.get('/', (_req, res) => {
     res.send(`
-      Huly® Datalake™ <a href="https://huly.io">https://huly.io</a>
+      Flow Workspace Datalake (based on <a href="https://huly.io">Huly</a>)
       © 2025 <a href="https://hulylabs.com">Huly Labs</a>
     `)
   })

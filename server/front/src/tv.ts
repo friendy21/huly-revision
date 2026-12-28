@@ -3,8 +3,7 @@
 // The TV screen: a page without sign-in that only shows a few order fields and the cards of the day.
 // The browser never gets a workspace token; this server checks the link key and hands out the finished board.
 import { createHash, randomBytes, timingSafeEqual } from 'crypto'
-import { getClient as getAccountClient } from '@hcengineering/account-client'
-import { concatLink, systemAccountUuid, type WorkspaceUuid } from '@hcengineering/core'
+import { type WorkspaceUuid } from '@hcengineering/core'
 import departments, {
   singaporeClock,
   stepCountdown,
@@ -13,13 +12,13 @@ import departments, {
   type TvCard,
   type TvSettings
 } from '@hcengineering/departments'
-import { createClient } from '@hcengineering/server-client'
-import { decodeToken, generateToken } from '@hcengineering/server-token'
+import { decodeToken } from '@hcengineering/server-token'
 import type { Express, Request, Response } from 'express'
 import QRCode from 'qrcode'
 import { clientAddress, createGuardedCache, createLimiter } from './guardedCache'
 import { tvPage } from './tvPage'
 import { createPairings, pairSeconds, type Pairings } from './tvPairing'
+import { openWorkspace } from './workspaceRead'
 
 export type TvPhoto = Pick<OrderPhoto, '_id' | 'order' | 'stage' | 'createdOn'> & { thumb: string }
 export interface TvData {
@@ -133,68 +132,52 @@ export interface TvSource {
 }
 
 async function loadKey (accountsUrl: string, workspace: WorkspaceUuid): Promise<string | undefined> {
-  const token = generateToken(systemAccountUuid, workspace, { service: 'tv' })
-  const login = await getAccountClient(accountsUrl, token, 5000).selectWorkspace('', 'internal')
-  if (login === undefined) return undefined
-  // One plain request: a guess must not open a connection and load the whole model.
-  const url = concatLink(login.endpoint.replace(/^ws/, 'http'), `/api/v1/find-all/${workspace}`)
-  const response = await fetch(url, {
-    method: 'POST',
-    headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ _class: departments.class.TvSettings, query: { _id: departments.ids.TvSettings } }),
-    signal: AbortSignal.timeout(5000)
-  })
-  if (!response.ok) throw new Error(`tv settings: ${response.status}`)
-  const found = await response.json()
-  const rows: TvSettings[] = Array.isArray(found) ? found : (found?.value ?? [])
-  return rows[0]?.key
+  const reader = await openWorkspace(accountsUrl, workspace, 'tv')
+  return (await reader?.find(departments.class.TvSettings, { _id: departments.ids.TvSettings }))?.[0]?.key
 }
 
 async function loadBoard (accountsUrl: string, workspace: WorkspaceUuid): Promise<TvData> {
-  const token = generateToken(systemAccountUuid, workspace, { service: 'tv' })
-  const login = await getAccountClient(accountsUrl, token, 5000).selectWorkspace('', 'internal')
-  if (login === undefined) throw new Error('workspace not found')
-  const client = await createClient(login.endpoint, token, undefined, 5000)
+  const reader = await openWorkspace(accountsUrl, workspace, 'tv')
+  if (reader === undefined) throw new Error('workspace not found')
   const thumbKey = (id: string): string => `${workspace}/${id}`
-  try {
-    const settings = (await client.findAll(departments.class.TvSettings, { _id: departments.ids.TvSettings }))[0]
-    // A closed screen needs no orders.
-    if (settings?.key === undefined || settings.key === '') {
-      return { url: login.workspaceUrl, settings, cards: [], orders: [] }
-    }
-    const [cards, orders] = await Promise.all([
-      client.findAll(departments.class.TvCard, {}),
-      client.findAll(departments.class.Order, { state: 'active' })
-    ])
-    const list = newestPhotos(
-      orders.length === 0
-        ? []
-        : await client.findAll(
-          departments.class.OrderPhoto,
-          { order: { $in: orders.map((it) => it._id) } },
-          { projection: { _id: 1, order: 1, stage: 1, createdOn: 1, hidden: 1 } }
-        )
-    )
-    const missing = list.filter((it) => !thumbs.has(thumbKey(it._id))).map((it) => it._id)
-    if (missing.length > 0) {
-      if (thumbs.size > 1000) thumbs.clear()
-      const wanted = thumbs.size === 0 ? list.map((it) => it._id) : missing
-      for (const it of await client.findAll(departments.class.OrderPhoto, { _id: { $in: wanted } })) {
-        thumbs.set(thumbKey(it._id), it.thumb)
-      }
-    }
-    const photos = list.flatMap(({ _id, order, stage, createdOn }) => {
-      const thumb = thumbs.get(thumbKey(_id))
-      return thumb === undefined ? [] : [{ _id, order, stage, createdOn, thumb }]
-    })
-    return { url: login.workspaceUrl, settings, cards, orders, photos }
-  } finally {
-    await client.close()
+  const settings = (await reader.find(departments.class.TvSettings, { _id: departments.ids.TvSettings }))[0]
+  // A closed screen needs no orders.
+  if (settings?.key === undefined || settings.key === '') {
+    return { url: reader.url, settings, cards: [], orders: [] }
   }
+  const [cards, orders] = await Promise.all([
+    reader.find(departments.class.TvCard, {}),
+    reader.find(departments.class.Order, { state: 'active' })
+  ])
+  const list = newestPhotos(
+    orders.length === 0
+      ? []
+      : await reader.find(
+        departments.class.OrderPhoto,
+        { order: { $in: orders.map((it) => it._id) } },
+        { projection: { _id: 1, order: 1, stage: 1, createdOn: 1, hidden: 1 } }
+      )
+  )
+  const missing = list.filter((it) => !thumbs.has(thumbKey(it._id))).map((it) => it._id)
+  if (missing.length > 0) {
+    if (thumbs.size > 1000) thumbs.clear()
+    const wanted = thumbs.size === 0 ? list.map((it) => it._id) : missing
+    for (const it of await reader.find(departments.class.OrderPhoto, { _id: { $in: wanted } })) {
+      thumbs.set(thumbKey(it._id), it.thumb)
+    }
+  }
+  const photos = list.flatMap(({ _id, order, stage, createdOn }) => {
+    const thumb = thumbs.get(thumbKey(_id))
+    return thumb === undefined ? [] : [{ _id, order, stage, createdOn, thumb }]
+  })
+  return { url: reader.url, settings, cards, orders, photos }
 }
 
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 const boardTtl = 8000
+// The screen asks every ten seconds; it gets the last board at once while the next one is read.
+const boardStale = 60_000
+const maxClaims = 10
 
 export function registerTv (
   app: Express,
@@ -208,18 +191,18 @@ export function registerTv (
 ): void {
   // Several screens, or someone guessing keys, cause at most one read per workspace every few seconds.
   const keys = createGuardedCache(200, boardTtl, async (ws) => await source.key(ws as WorkspaceUuid))
-  const boards = createGuardedCache(200, boardTtl, async (ws) => await source.board(ws as WorkspaceUuid))
+  const boards = createGuardedCache(200, boardTtl, async (ws) => await source.board(ws as WorkspaceUuid), boardStale)
   // A TV asks for a code once per ten minutes; an office full of them shares one address.
   const pairLimit = createLimiter(30, pairSeconds * 1000)
   // A million codes and ten tries: guessing the code of a waiting TV is hopeless.
-  const claimLimit = createLimiter(10, pairSeconds * 1000)
+  const claimLimit = createLimiter(maxClaims, pairSeconds * 1000)
 
   /** The board, only for the right key; nothing but the key is read for a wrong one. */
   const openBoard = async (workspace: string, given: unknown): Promise<TvData | undefined> => {
-    // A screen that is already on needs one read: the board brings the current key along.
-    if (!keyMatches(boards.last(workspace)?.settings?.key, given)) {
-      if (!keyMatches(await keys.get(workspace), given)) return undefined
-    }
+    // The board may be older, the key may not: a replaced key ends the screen at once.
+    if (!keyMatches(await keys.get(workspace), given)) return undefined
+    const last = boards.last(workspace)
+    if (last !== undefined && !keyMatches(last.settings?.key, given)) boards.forget(workspace)
     const data = await boards.get(workspace)
     if (!keyMatches(data.settings?.key, given)) return undefined
     keys.trust(workspace)
@@ -298,11 +281,10 @@ export function registerTv (
   app.post('/tv-api/pair', (req: Request, res: Response) => {
     void (async () => {
       const caller = clientAddress(req, proxies)
-      if (!pairLimit.allowed(caller)) {
+      if (!pairLimit.take([caller])) {
         res.sendStatus(429)
         return
       }
-      pairLimit.count(caller)
       const pairing = await pairings.create()
       if (pairing === undefined) res.sendStatus(429)
       else res.json(pairing)
@@ -314,7 +296,10 @@ export function registerTv (
   app.get('/tv-api/pair', (req: Request, res: Response) => {
     void (async () => {
       res.setHeader('Cache-Control', 'no-store')
-      const pairing = await pairings.collect(String(req.headers['x-tv-pair'] ?? ''))
+      const pairing = await pairings.collect(
+        String(req.headers['x-tv-pair'] ?? ''),
+        async (ws) => await source.key(ws as WorkspaceUuid)
+      )
       if (pairing === undefined) res.sendStatus(404)
       else res.json(pairing.target ?? {})
     })().catch((err) => {
@@ -337,27 +322,24 @@ export function registerTv (
         res.sendStatus(401)
         return
       }
-      // Counted per workspace and per address, before anything is read or compared.
+      // Counted per workspace and per address, before anything is read or compared: here at once,
+      // so many tries at the same moment do not pass together, and then across all servers.
       const callers = ['workspace ' + workspace, 'address ' + clientAddress(req, proxies)]
-      if (!callers.every((it) => claimLimit.allowed(it))) {
+      if (!claimLimit.take(callers) || !(await pairings.attempt(callers, maxClaims))) {
         res.sendStatus(429)
         return
-      }
-      const refuse = (status: number): void => {
-        for (const it of callers) claimLimit.count(it)
-        res.sendStatus(status)
       }
       const { code, key } = req.body ?? {}
       if (!keyMatches(await keys.get(workspace), key)) {
         // The link may just have been replaced.
         keys.forget(workspace)
         if (!keyMatches(await keys.get(workspace), key)) {
-          refuse(403)
+          res.sendStatus(403)
           return
         }
       }
-      if (typeof code !== 'string' || !(await pairings.claim(code, { workspace, key }))) {
-        refuse(404)
+      if (typeof code !== 'string' || !(await pairings.claim(code, workspace))) {
+        res.sendStatus(404)
         return
       }
       res.json({ ok: true })

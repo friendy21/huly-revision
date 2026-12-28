@@ -50,7 +50,17 @@
 <div>
   <button class="headline" on:click>
     <strong><Label label={s[`Dashboard_${metric}`]} /></strong>
-    <span>{format.format(value.value)}</span>
+    {#if metric === 'orderPaid' && value.breakdown.some((bucket) => bucket.name !== '-')}
+      <!-- Amounts in different currencies are never added together. -->
+      <span
+        >{value.breakdown
+          .filter((bucket) => bucket.value !== 0)
+          .map((bucket) => `${bucket.name === '-' ? '' : bucket.name + ' '}${format.format(bucket.value)}`)
+          .join(' · ')}</span
+      >
+    {:else}
+      <span>{format.format(value.value)}</span>
+    {/if}
     {#if metric === 'customerCalls'}
       <Label
         label={s.CustomerConnectionRate}

@@ -39,6 +39,7 @@ export interface ProspectStats {
   industry: Record<string, number>
   status: Record<string, number>
 }
+/** Counts cards per value; cards with the field left empty are counted under ''. */
 export function prospectStats (records: Prospect[], now: Date): ProspectStats {
   const weekStart = new Date(now.getFullYear(), now.getMonth(), now.getDate())
   weekStart.setDate(weekStart.getDate() - ((weekStart.getDay() + 6) % 7))
@@ -58,8 +59,7 @@ export function prospectStats (records: Prospect[], now: Date): ProspectStats {
     if (created >= monthStart && created <= now.getTime()) result.month++
     for (const field of ['source', 'country', 'industry', 'status'] as const) {
       const cleaned = (p[field] ?? '').trim()
-      const key = cleaned === '' ? '未填写' : cleaned
-      result[field][key] = (result[field][key] ?? 0) + 1
+      result[field][cleaned] = (result[field][cleaned] ?? 0) + 1
     }
   }
   return result
@@ -134,7 +134,7 @@ export function parseRecognition (
   fields: readonly RecognitionFieldSpec[] = recognitionFields.map((key) => ({ key, label: key, type: 'text' }))
 ): TemplateRecognitionResult {
   if (typeof input === 'string') input = JSON.parse(input) as unknown
-  if (input === null || Array.isArray(input) || typeof input !== 'object') throw new Error('返回格式不对')
+  if (input === null || Array.isArray(input) || typeof input !== 'object') throw new Error('Invalid response format')
   const obj = input as Record<string, unknown>
   const values = Object.fromEntries(fields.map(({ key }) => [key, '']))
   const needsReview: string[] = []

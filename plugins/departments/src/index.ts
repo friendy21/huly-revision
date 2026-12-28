@@ -61,7 +61,7 @@ export interface DepartmentAccess extends Department {
 
 export type OrderApproval = { by: 'deptAdmins' } | { by: 'person', person: AccountUuid }
 
-/** One stage of the order flow template, e.g. 设计 handled by the design department. */
+/** One stage of the order flow template, e.g. Design handled by the design department. */
 export interface OrderFlowStage {
   id: string
   name: string
@@ -192,24 +192,32 @@ export const addedFlows = (flows: OrderFlow[]): OrderFlow[] =>
     .filter((it) => !Object.values<string>(orderFlowIds).includes(it._id))
     .sort((a, b) => (a.name ?? '').localeCompare(b.name ?? ''))
 
+/** Names of the preset stages. English is stored; pages translate names nobody changed. */
 const stageNames = {
-  sales: '销售',
-  design: '设计',
-  confirmation: '客户确认',
-  materials: '采购备料',
-  assembly: '组装',
-  testing: '测试',
-  shipping: '发货',
-  training: '安装培训',
-  delivery: '发货安装',
-  purchase: '采购',
-  receipt: '到货检查',
-  assessment: '检查评估',
-  repair: '拆机维修'
+  sales: ['Sales', '销售'],
+  design: ['Design', '设计'],
+  confirmation: ['Customer confirmation', '客户确认'],
+  materials: ['Material sourcing', '采购备料'],
+  assembly: ['Assembly', '组装'],
+  testing: ['Testing', '测试'],
+  shipping: ['Shipping', '发货'],
+  training: ['Installation and training', '安装培训'],
+  delivery: ['Shipping and installation', '发货安装'],
+  purchase: ['Procurement', '采购'],
+  receipt: ['Incoming inspection', '到货检查'],
+  assessment: ['Assessment', '检查评估'],
+  repair: ['Disassembly and repair', '拆机维修']
+}
+
+/** The stage name to show. Orders made before the names were stored in English still hold the Chinese ones. */
+export function presetStageName (stage: { id: string, name: string }, language: string): string {
+  const names = (stageNames as Record<string, string[] | undefined>)[stage.id]
+  if (names === undefined || !names.includes(stage.name)) return stage.name
+  return language === 'zh' ? names[1] : names[0]
 }
 
 function defaults (...ids: Array<keyof typeof stageNames>): OrderFlowStage[] {
-  return ids.map((id, index) => ({ id, name: stageNames[id], waitForPayment: index === 1, steps: [] }))
+  return ids.map((id, index) => ({ id, name: stageNames[id][0], waitForPayment: index === 1, steps: [] }))
 }
 
 export const flowDefaults = {
@@ -701,6 +709,7 @@ export default plugin(departmentsId, {
     OrderPage29: '' as IntlString,
 
     Departments: '' as IntlString,
+    AllDepartments: '' as IntlString,
     CreateDepartment: '' as IntlString,
     DepartmentName: '' as IntlString,
     ChooseAdministrator: '' as IntlString,
@@ -749,6 +758,7 @@ export default plugin(departmentsId, {
     FlowRequired: '' as IntlString,
     FlowArrange: '' as IntlString,
     StepFinished: '' as IntlString,
+    AllOrders: '' as IntlString,
     OrderFlow: '' as IntlString,
     TvScreen: '' as IntlString,
     Order: '' as IntlString,

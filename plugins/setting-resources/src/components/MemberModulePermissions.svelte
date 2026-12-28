@@ -198,9 +198,9 @@
     {#each sources as source}
       <details class="department-source">
         <summary
-          >{source.name}（{#each source.roles as role, index}{index > 0 ? ' / ' : ''}<Label
-              label={role}
-            />{/each}）</summary
+          >{source.name}{$languageStore === 'zh' ? '（' : ' ('}{#each source.roles as role, index}{index > 0
+            ? ' / '
+            : ''}<Label label={role} />{/each}{$languageStore === 'zh' ? '）' : ')'}</summary
         >
         <ul>
           {#each apps.filter(({ alias }) => source.access(alias) !== 'none') as app (app.alias)}

@@ -53,7 +53,7 @@ test('reports malformed model replies and limits the number of photos', async ()
     })
   const invalid = await call(['data:image/jpeg;base64,YQ=='])
   expect(invalid.status).toBe(502)
-  expect((await invalid.json()).error).toBe('返回格式不对')
+  expect((await invalid.json()).error).toBe('Invalid response format')
   const tooMany = await call([
     'data:image/jpeg;base64,YQ==',
     'data:image/jpeg;base64,YQ==',
@@ -71,7 +71,7 @@ test('reports an AI timeout without exposing the error detail', async () => {
     body: JSON.stringify({ images: ['data:image/jpeg;base64,YQ=='] })
   })
   expect(res.status).toBe(502)
-  expect((await res.json()).error).toBe('识别超时')
+  expect((await res.json()).error).toBe('Recognition timed out')
 })
 test('logs only a job id, elapsed time and category', async () => {
   const spy = jest.spyOn(console, 'info').mockImplementation(() => {})
@@ -142,7 +142,10 @@ test.each([
   [{ key: 'name', label: 'X'.repeat(81), type: 'text' }],
   [{ key: 'c_color', label: 'Color', type: 'select', options: [] }],
   [{ key: 'unknown', label: 'Unknown', type: 'text' }],
-  [{ key: 'name', label: 'Name', type: 'text' }, { key: 'name', label: 'Duplicate', type: 'text' }]
+  [
+    { key: 'name', label: 'Name', type: 'text' },
+    { key: 'name', label: 'Duplicate', type: 'text' }
+  ]
 ])('rejects invalid template fields before contacting the model %#', async (...fields) => {
   expect((await recognizeWithFields(fields)).status).toBe(400)
   expect(request).not.toHaveBeenCalled()
@@ -157,14 +160,25 @@ test('requests only the submitted fields and discards unlisted keys and invalid 
     { key: 'c_category', label: 'Category', type: 'select', options: ['Allowed'] }
   ]
   const content = JSON.stringify({
-    name: 'Test Person', c_meeting: '2026-11-27', c_due: '2026-02-29',
-    c_city: 'Example City', c_category: 'Invented', email: 'hidden@example.test', unforeseen: 'not requested'
+    name: 'Test Person',
+    c_meeting: '2026-11-27',
+    c_due: '2026-02-29',
+    c_city: 'Example City',
+    c_category: 'Invented',
+    email: 'hidden@example.test',
+    unforeseen: 'not requested'
   })
   request.mockResolvedValueOnce(new Response(JSON.stringify({ choices: [{ message: { content } }] })))
   const res = await recognizeWithFields(fields)
   expect(res.status).toBe(200)
   const result = await res.json()
-  expect(result.values).toEqual({ name: 'Test Person', c_meeting: '2026-11-27', c_due: '', c_city: 'Example City', c_category: '' })
+  expect(result.values).toEqual({
+    name: 'Test Person',
+    c_meeting: '2026-11-27',
+    c_due: '',
+    c_city: 'Example City',
+    c_category: ''
+  })
   expect(result.needsReview).toEqual(['c_due', 'c_category'])
   const sent = JSON.parse(request.mock.calls[0][1].body)
   const prompt = sent.messages[0].content[0].text

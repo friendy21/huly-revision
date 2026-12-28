@@ -45,7 +45,7 @@ test('local simulator supports templates, errors, signed status callbacks and in
   try {
     const port = await new Promise((resolve, reject) => {
       let output = ''
-      child.stdout.on('data', buffer => { output += buffer.toString(); const match = output.match(/端口 (\d+)/); if (match) resolve(match[1]) })
+      child.stdout.on('data', buffer => { output += buffer.toString(); const match = output.match(/port (\d+)/); if (match) resolve(match[1]) })
       child.on('exit', () => reject(new Error('Mock server exited before startup')))
     })
     const base = 'http://127.0.0.1:' + port
@@ -64,14 +64,14 @@ test('local simulator supports templates, errors, signed status callbacks and in
     const failed = await (await fetch(base + '/mock/100001/messages', { method: 'POST', headers, body: JSON.stringify({ type: 'text' }) })).json()
     assert.equal(failed.error.code, 131047)
     const template = (name, code, parameters) => fetch(base + '/mock/100001/messages', { method: 'POST', headers, body: JSON.stringify({ to: '6588880001', type: 'template', template: { name, language: { code }, components: parameters === undefined ? undefined : [{ type: 'body', parameters: parameters.map(text => ({ type: 'text', text })) }] } }) })
-    assert.equal((await template('product_followup_zh', 'zh_CN', ['王先生', 'A1'])).status, 200)
-    assert.equal((await template('thanks_zh', 'zh_CN')).status, 200)
-    assert.equal((await (await template('product_followup_zh', 'zh_CN', ['王先生'])).json()).error.code, 132000)
-    assert.equal((await (await template('product_followup_zh', 'en_US', ['a', 'b'])).json()).error.code, 132001)
+    assert.equal((await template('product_followup_uk', 'en_GB', ['Mr Wang', 'A1'])).status, 200)
+    assert.equal((await template('thanks_uk', 'en_GB')).status, 200)
+    assert.equal((await (await template('product_followup_uk', 'en_GB', ['Mr Wang'])).json()).error.code, 132000)
+    assert.equal((await (await template('product_followup_uk', 'en_US', ['a', 'b'])).json()).error.code, 132001)
     assert.equal((await (await template('draft_example', 'en_US')).json()).error.code, 132001)
     await fetch(base + '/control/error', { method: 'POST', headers, body: JSON.stringify({ mode: 'token' }) })
     assert.equal((await fetch(base + '/mock/200001/message_templates', { headers })).status, 401)
-    const sender = spawn(process.execPath, [script, 'send', '--webhook', address, '--phone', '+65 (8888) 0001', '--name', '测试客户', '--text', '本地消息', '--id', 'wamid.cli', '--repeat', '2'], { env, stdio: 'ignore' })
+    const sender = spawn(process.execPath, [script, 'send', '--webhook', address, '--phone', '+65 (8888) 0001', '--name', 'Test Customer', '--text', 'Local message', '--id', 'wamid.cli', '--repeat', '2'], { env, stdio: 'ignore' })
     const [code] = await once(sender, 'exit')
     assert.equal(code, 0)
     assert.equal(received.filter(event => event.entry[0].changes[0].value.messages?.[0]?.id === 'wamid.cli').length, 2)

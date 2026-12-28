@@ -1,7 +1,7 @@
 {
   "string": {
     "RelatedIssuesSettingsHint": "Choose the default project for related tasks created from other places, such as customers or documents.",
-    "TrackerApplication": "Zarządzanie zadaniami",
+    "TrackerApplication": "Projekty",
     "Projects": "Twoje projekty",
     "More": "Więcej",
     "Default": "Domyślny",
@@ -151,7 +151,7 @@
     "GotoBacklog": "Przejdź do rejestru zadań",
     "GotoComponents": "Przejdź do komponentów",
     "GotoMyIssues": "Przejdź do moich zadań",
-    "GotoTrackerApplication": "Przełącz do zarządzania zadaniami",
+    "GotoTrackerApplication": "Przejdź do projektów",
 
     "CreatedOne": "Utworzono",
     "MoveIssues": "Przenieś zadania",
@@ -272,7 +272,7 @@
     "CreatedIssue": "Utworzono zadanie",
     "CreatedSubIssue": "Utworzono podzagadnienie",
     "ChangeStatus": "Zmiań status",
-    "ConfigLabel": "Zarządzanie zadaniami",
+    "ConfigLabel": "Projekty",
     "ConfigDescription": "Rozszerzenie do zarządzania zadaniami i wykonaną pracą",
     "NoStatusFound": "Nie znaleziono pasującego statusu",
     "CreateMissingStatus": "Utwórz brakujący status",

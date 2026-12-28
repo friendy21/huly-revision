@@ -28,7 +28,7 @@ const script = (ts) => ({ content, markup, filename, attributes }) => {
     .replace(/<script[\s\S]*?<\/script>/g, '')
   const kept = names.filter(
     (name) =>
-      new RegExp(`(^|[^\\w$.])\\$?${word(name)}(?![\\w$])`).test(html) ||
+      new RegExp(`(^|[^\\w$.]|\\.\\.\\.)\\$?${word(name)}(?![\\w$])`).test(html) ||
       new RegExp(`(^|[^\\w$])\\$${word(name)}(?![\\w$])`).test(markup)
   )
   const result = ts.transpileModule(`${content}\n;${marker}\n[${kept.join(', ')}]`, {

@@ -21,5 +21,5 @@ export function nextWorkdayEnd (now: number): number {
 }
 
 export function followUpTitle (card: Pick<Prospect, 'name' | 'company'>): string {
-  return `跟进客户回复 / Follow up: ${card.name}${(card.company ?? '') !== '' ? `（${card.company}）` : ''}`
+  return `Follow up: ${card.name}${(card.company ?? '') !== '' ? ` (${card.company})` : ''}`
 }

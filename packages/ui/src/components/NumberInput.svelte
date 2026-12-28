@@ -56,18 +56,25 @@
     }
   }
 
+  // Svelte 4 dropped the 'change' of the first run, which happens while the component is created;
+  // Svelte 5 delivers it, and parents treated it as a user edit. Keep the Svelte 4 behaviour.
+  let initialized = false
+
   function setValue (val: number | undefined, maxValue: number | undefined, minValue: number | undefined): void {
     if (typeof val !== 'number' || Number.isNaN(val)) {
-      dispatch('change')
+      if (initialized) dispatch('change')
       return
     }
     if (minValue !== undefined && maxValue !== undefined && maxValue < minValue) return
     if (minValue !== undefined && val < minValue) value = minValue
     if (maxValue !== undefined && val > maxValue) value = maxValue
-    dispatch('change')
+    if (initialized) dispatch('change')
   }
 
-  $: setValue(value, maxValue, minValue)
+  $: {
+    setValue(value, maxValue, minValue)
+    initialized = true
+  }
 
   $: style = `max-width: ${maxWidth || (parentWidth ? `${parentWidth}px` : 'max-content')};`
   $: translateCB(placeholder, placeholderParam ?? {}, $themeStore.language, (res) => {

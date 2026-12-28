@@ -56,7 +56,9 @@ export async function pollInbox (client: ImapFlow, storage: PollStorage): Promis
           messageId: mail.messageId ?? '',
           from,
           subject: (mail.subject ?? '').slice(0, 200),
-          text: large ? '（这封邮件比较大，正文没有读取，请到邮箱里查看。）' : (mail.text ?? '').slice(0, 4000),
+          text: large
+            ? '(This email is too large to read here. Please open it in the mailbox.)'
+            : (mail.text ?? '').slice(0, 4000),
           sentAt: mail.date?.getTime() ?? Date.now(),
           references: refs
         })

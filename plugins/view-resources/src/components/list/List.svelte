@@ -220,7 +220,14 @@
 
   const dispatch = createEventDispatcher()
 
-  $: dispatch('content', docs)
+  // Svelte 4 dropped the event sent while the list is created (docs is still empty then);
+  // Svelte 5 delivers it, and parents would treat it as an empty result.
+  let contentReady = false
+  const sendContent = (value: Doc[]): void => {
+    if (contentReady) dispatch('content', value)
+    contentReady = true
+  }
+  $: sendContent(docs)
 
   function uncheckAll (): void {
     dispatch('check', { docs, value: false })

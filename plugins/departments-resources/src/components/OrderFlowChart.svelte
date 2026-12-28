@@ -202,7 +202,7 @@
       }}
       on:drop={(event) => {
         drop(event, cards.length)
-      }}>＋</span
+      }}>+</span
     >
   {/if}
 </div>

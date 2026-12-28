@@ -1,6 +1,6 @@
 <!-- Copyright © 2026 Auraplex. Licensed under EPL-2.0. -->
 <script lang="ts">
-  import { t } from '../trStore'
+  import { chinese, t } from '../trStore'
   import { Label } from '@hcengineering/ui'
 
   import { generateId } from '@hcengineering/core'
@@ -23,7 +23,8 @@
   const dispatch = createEventDispatcher()
   const client = getClient()
   const plan = planIssue(rows, stock)
-  const purpose = `领料：${products.map((product) => `${product.name} ×${product.count}`).join('，')}`
+  // Stored with the stock movement, so it is written in English whatever the language of the person issuing.
+  const purpose = `Material issue: ${products.map((product) => `${product.name} ×${product.count}`).join(', ')}`
   let busy = false
   let completed = false
   let locked = false
@@ -102,15 +103,18 @@
       <button on:click={close} disabled={busy} aria-label={$t('关闭')}>×</button>
     </div>
     {#if completed}
-      <p role="status">已出库 {plan.items.length} 项</p>
+      <p role="status">{$t('已出库 {count} 项').replace('{count}', String(plan.items.length))}</p>
     {:else}
-      <p>用途：{purpose}</p>
+      <p>{$t('用途')}{$chinese ? '：' : ': '}{purpose}</p>
       {#if plan.blocked.length > 0}
         <div class="error" role="alert">
           <strong><Label label={materials.string.PageCantIssue} /></strong>
           {#each plan.blocked as row}<p>
-              {row.code}：需要 {row.required ?? $t('未知')}，库存 {row.stock ?? $t('未知')}，缺 {row.shortage ??
-                $t('未知')}
+              {$t('{code}：需要 {required}，库存 {stock}，缺 {shortage}')
+                .replace('{code}', () => row.code)
+                .replace('{required}', String(row.required ?? $t('未知')))
+                .replace('{stock}', String(row.stock ?? $t('未知')))
+                .replace('{shortage}', String(row.shortage ?? $t('未知')))}
             </p>{/each}
         </div>
       {/if}
@@ -144,7 +148,9 @@
       {#if plan.skipped.length > 0}<h3><Label label={materials.string.PageSkipped} /></h3>
         <ul>
           {#each plan.skipped as item}<li>
-              {item.row.code !== '' ? item.row.code : $t('无编号')} · {item.row.name}：{item.reasons.join('；')}
+              {item.row.code !== '' ? item.row.code : $t('无编号')} · {item.row.name}{$chinese
+                ? '：'
+                : ': '}{item.reasons.map((reason) => $t(reason)).join($chinese ? '；' : '; ')}
             </li>{/each}
         </ul>{/if}
       {#if error !== ''}<p class="error" role="alert">{error}</p>{/if}

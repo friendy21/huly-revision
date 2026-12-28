@@ -89,7 +89,7 @@
           <StatsCard label={billingPlugin.string.TotalTokens} text={formatNumberCompact(totalTokensCount)} />
         </div>
       </Category>
-      <Category icon={love.icon.Love} label={love.string.Office}>
+      <Category icon={love.icon.Love} label={love.string.MeetingRooms}>
         <div class="row">
           <StatsCard
             label={billingPlugin.string.OfficeSessionsDuration}

@@ -149,7 +149,7 @@ import '@hcengineering/ai-assistant-assets'
 import '@hcengineering/rating-assets'
 
 import analyticsCollector, { analyticsCollectorId } from '@hcengineering/analytics-collector'
-import { coreId } from '@hcengineering/core'
+import { concatLink, coreId } from '@hcengineering/core'
 import love, { loveId } from '@hcengineering/love'
 import presentation, { createFileStorage, presentationId } from '@hcengineering/presentation'
 import print, { printId } from '@hcengineering/print'
@@ -284,9 +284,18 @@ function configureI18n (): void {
   )
   addStringsLoader(loveId, async (lang: string) => await import(`@hcengineering/love-assets/lang/${lang}.json`))
   addStringsLoader(printId, async (lang: string) => await import(`@hcengineering/print-assets/lang/${lang}.json`))
-  addStringsLoader(materialsId, async (lang: string) => await import(`@hcengineering/materials-assets/lang/${lang}.json`))
-  addStringsLoader(prospectsId, async (lang: string) => await import(`@hcengineering/prospects-assets/lang/${lang}.json`))
-  addStringsLoader(departmentsId, async (lang: string) => await import(`@hcengineering/departments-assets/lang/${lang}.json`))
+  addStringsLoader(
+    materialsId,
+    async (lang: string) => await import(`@hcengineering/materials-assets/lang/${lang}.json`)
+  )
+  addStringsLoader(
+    prospectsId,
+    async (lang: string) => await import(`@hcengineering/prospects-assets/lang/${lang}.json`)
+  )
+  addStringsLoader(
+    departmentsId,
+    async (lang: string) => await import(`@hcengineering/departments-assets/lang/${lang}.json`)
+  )
   addStringsLoader(shareId, async (lang: string) => await import(`@hcengineering/share-assets/lang/${lang}.json`))
   addStringsLoader(whatsappId, async (lang: string) => await import(`@hcengineering/whatsapp-assets/lang/${lang}.json`))
   addStringsLoader(exportId, async (lang: string) => await import(`@hcengineering/export-assets/lang/${lang}.json`))
@@ -351,7 +360,7 @@ export async function configurePlatform (onWorkbenchConnect?: () => Promise<void
   console.log('loading configuration', config)
   console.log('loaded branding', myBranding)
 
-  const title = myBranding.title ?? 'Huly Desktop'
+  const title = myBranding.title ?? 'Auraplex'
   ipcMain.setTitle(title)
 
   configureAnalyticsProviders(config)
@@ -376,7 +385,10 @@ export async function configurePlatform (onWorkbenchConnect?: () => Promise<void
   setMetadata(presentation.metadata.HulylakeUrl, config.HULYLAKE_URL ?? '')
   setMetadata(presentation.metadata.PulseUrl, config.PULSE_URL ?? '')
 
-  const disabledFeatures = (config.DISABLED_FEATURES ?? '').split(',').map(it => it.trim()).filter(it => it.length > 0)
+  const disabledFeatures = (config.DISABLED_FEATURES ?? '')
+    .split(',')
+    .map((it) => it.trim())
+    .filter((it) => it.length > 0)
   setMetadata(presentation.metadata.DisabledFeatures, new Set(disabledFeatures))
 
   setMetadata(textEditor.metadata.Collaborator, config.COLLABORATOR ?? '')
@@ -418,7 +430,8 @@ export async function configurePlatform (onWorkbenchConnect?: () => Promise<void
 
   setMetadata(billingPlugin.metadata.BillingURL, config.BILLING_URL ?? '')
   setMetadata(presentation.metadata.PaymentUrl, config.PAYMENT_URL ?? '')
-  setMetadata(presentation.metadata.SignupUrl, config.SIGNUP_URL ?? 'https://huly.io/signup')
+  // Auraplex: sign up on this server unless SIGNUP_URL says otherwise.
+  setMetadata(presentation.metadata.SignupUrl, config.SIGNUP_URL ?? concatLink(config.FRONT_URL, '/login/signup'))
 
   setMetadata(support.metadata.SupportLink, myBranding.support?.supportLink ?? supportLink)
   setMetadata(support.metadata.ReportBugLink, myBranding.support?.reportBugLink ?? reportBugLink)
@@ -507,9 +520,18 @@ export async function configurePlatform (onWorkbenchConnect?: () => Promise<void
   )
   addLocation(loveId, () => import(/* webpackChunkName: "love" */ '@hcengineering/love-resources'))
   addLocation(printId, () => import(/* webpackChunkName: "print" */ '@hcengineering/print-resources'))
-  addLocation(materialsId, async () => await import(/* webpackChunkName: "materials" */ '@hcengineering/materials-resources'))
-  addLocation(prospectsId, async () => await import(/* webpackChunkName: "prospects" */ '@hcengineering/prospects-resources'))
-  addLocation(departmentsId, async () => await import(/* webpackChunkName: "departments" */ '@hcengineering/departments-resources'))
+  addLocation(
+    materialsId,
+    async () => await import(/* webpackChunkName: "materials" */ '@hcengineering/materials-resources')
+  )
+  addLocation(
+    prospectsId,
+    async () => await import(/* webpackChunkName: "prospects" */ '@hcengineering/prospects-resources')
+  )
+  addLocation(
+    departmentsId,
+    async () => await import(/* webpackChunkName: "departments" */ '@hcengineering/departments-resources')
+  )
   addLocation(shareId, () => import(/* webpackChunkName: "share" */ '@hcengineering/share-resources'))
   addLocation(whatsappId, () => import(/* webpackChunkName: "whatsapp" */ '@hcengineering/whatsapp-resources'))
   addLocation(exportId, () => import(/* webpackChunkName: "export" */ '@hcengineering/export-resources'))

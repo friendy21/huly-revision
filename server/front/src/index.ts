@@ -320,6 +320,7 @@ export function start (
     hulylakeUrl?: string
     datalakeUrl?: string
     pictureCacheUrl?: string
+    pairingUrl?: string
     proxyCount?: number
   },
   port: number,
@@ -362,7 +363,7 @@ export function start (
     }
     const target = process.env.PROSPECT_MAIL_SERVICE_URL
     if (target === undefined || target === '') {
-      res.status(503).json({ error: '邮件未配置' })
+      res.status(503).json({ error: 'Mail not set up' })
       return
     }
     const upstream = httpRequest(
@@ -383,7 +384,7 @@ export function start (
       }
     )
     upstream.on('error', () => {
-      if (!res.headersSent) res.status(503).json({ error: '邮件服务连不上' })
+      if (!res.headersSent) res.status(503).json({ error: 'Cannot reach the mail service' })
       else res.end()
     })
     req.pipe(upstream)
@@ -396,7 +397,13 @@ export function start (
     }
     const target = process.env.PROSPECTS_SERVICE_URL
     if (target === undefined || target === '') {
-      res.status(503).json({ error: '识别服务未配置' })
+      // Not set up is a normal answer for /status: the page then says "not configured" instead of
+      // "unreachable", and the browser logs no error. Recognizing still fails with 503.
+      if (req.path === '/status') {
+        res.json({ configured: false })
+        return
+      }
+      res.status(503).json({ error: 'Recognition service not set up' })
       return
     }
     const url = new URL(`/api${req.path}`, target)
@@ -418,7 +425,7 @@ export function start (
       }
     )
     upstream.on('error', () => {
-      if (!res.headersSent) res.status(503).json({ error: '识别服务连不上' })
+      if (!res.headersSent) res.status(503).json({ error: 'Cannot reach the recognition service' })
       else res.end()
     })
     req.pipe(upstream)
@@ -451,6 +458,15 @@ export function start (
   const pictureStore = connectPictureStore(config.pictureCacheUrl, (message) => {
     ctx.info(message)
   })
+  // A connection of its own: pictures must not hold up the TV codes.
+  const pairingStore = connectPictureStore(
+    config.pairingUrl ?? config.pictureCacheUrl,
+    (message) => {
+      ctx.info(message)
+    },
+    'TV codes store',
+    ''
+  )
   registerTv(
     app,
     config.accountsUrlInternal ?? config.accountsUrl,
@@ -458,11 +474,17 @@ export function start (
     (err) => {
       ctx.error('tv-screen', { message: err?.message })
     },
-    { pairings: createPairings(pictureStore), proxies: config.proxyCount }
+    { pairings: createPairings(pairingStore), proxies: config.proxyCount }
   )
-  registerVisitor(app, config.accountsUrlInternal ?? config.accountsUrl, undefined, (err) => {
-    ctx.error('visitor', { message: err?.message })
-  })
+  registerVisitor(
+    app,
+    config.accountsUrlInternal ?? config.accountsUrl,
+    undefined,
+    (err) => {
+      ctx.error('visitor', { message: err?.message })
+    },
+    config.proxyCount
+  )
 
   // eslint-disable-next-line @typescript-eslint/no-misused-promises
   app.get('/config.json', async (req, res) => {
@@ -1050,6 +1072,7 @@ async function getGeneratePreview (
           contentType = 'image/avif'
           break
         case 'heif':
+          // sharp 0.35 requires the HEIF compression; av1 is the encoder its libvips ships with.
           pipeline = pipeline.heif({
             compression: 'av1',
             effort: 0

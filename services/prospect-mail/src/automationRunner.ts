@@ -22,7 +22,7 @@ export async function campaignCompletion (
     teams,
     members.filter((member) => member.role === AccountRole.Owner).map((member) => member.person)
   )
-  const body = `广告《${campaign.title}》已发完 ${count} 封，请准备新的广告。\nCampaign “${campaign.title}” finished. ${count} emails sent. Please prepare the next campaign.`
+  const body = `Campaign "${campaign.title}" finished. ${count} emails sent. Please prepare the next campaign.`
   for (const user of leads) {
     if (await records.claim('campaign-inbox', campaign.id, user)) {
       try {
@@ -35,7 +35,7 @@ export async function campaignCompletion (
     }
     if (send !== undefined && (await records.claim('campaign-mail', campaign.id, user))) {
       try {
-        await send(user, 'Auraplex · 广告已发完 / Campaign finished', body)
+        await send(user, 'Auraplex · Campaign finished', body)
       } catch {
         console.error(JSON.stringify({ event: 'campaign-completion-mail-failed' }))
       }

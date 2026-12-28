@@ -6,7 +6,8 @@
     "defaultApplication": "tracker",
     "defaultSpace": "tracker:project:DefaultProject",
     "lastNameFirst": "true",
-    "defaultSpecial": "issues"
+    "defaultSpecial": "issues",
+    "support": { "supportLink": "", "docsLink": "", "reportBugLink": "", "privacyPolicyLink": "" }
   },
   "huly.local:8087": {
     "title": "Auraplex",
@@ -15,7 +16,8 @@
     "defaultApplication": "tracker",
     "defaultSpace": "tracker:project:DefaultProject",
     "defaultSpecial": "issues",
-    "lastNameFirst": "true"
+    "lastNameFirst": "true",
+    "support": { "supportLink": "", "docsLink": "", "reportBugLink": "", "privacyPolicyLink": "" }
   },
   "huly.local:8081": {
     "title": "TraceX",

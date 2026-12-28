@@ -418,7 +418,7 @@
     staff
       .filter((person) => ids.includes(person.personUuid as AccountUuid))
       .map((person) => formatName(person.name))
-      .join('、')
+      .join($languageStore === 'zh' ? '、' : ', ')
   $: members = (ids: AccountUuid[]): Employee[] =>
     staff.filter((person) => ids.includes(person.personUuid as AccountUuid))
   $: details = (person: Employee): string =>

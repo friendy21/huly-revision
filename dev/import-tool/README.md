@@ -1,11 +1,11 @@
-# Huly Import Tool
+# Flow Workspace Import Tool
 
-Tool for importing data into Huly workspace.
+Tool for importing data into Flow Workspace.
 
 ## Recommended Import Method
 
 ### Unified Format Import
-The recommended way to import data into Huly is using our [Unified Import Format](./docs/huly/README.md). This format provides a straightforward way to migrate data from any system by converting it into an intermediate, human-readable structure.
+The recommended way to import data into Flow Workspace is using our [Unified Import Format](./docs/huly/README.md). This format provides a straightforward way to migrate data from any system by converting it into an intermediate, human-readable structure.
 
 See the [complete guide](./docs/huly/README.md) and [example workspace](./docs/huly/example-workspace) to get started.
 
@@ -34,7 +34,7 @@ Pass `--user` and `--password`. This only works for accounts that have a passwor
 ### API token
 Accounts that sign in with Google, GitHub or another single sign-on provider have no password. They can use an API token instead:
 
-1. Open *Settings* → *API Tokens* in Huly and create a token for the workspace you want to import into.
+1. Open *Settings* → *API Tokens* in Flow Workspace and create a token for the workspace you want to import into.
 2. Pass the token to the import tool in the `HULY_API_TOKEN` environment variable (recommended, command line arguments are visible to other processes on the machine) or with `--token`, and omit `--user` and `--password`.
 
 ```

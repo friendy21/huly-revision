@@ -385,7 +385,8 @@ export class CommentSyncManager implements DocSyncManager {
   }
 
   isHulyLinkComment (message: string): boolean {
-    return message.includes('<p>Connected to') && message.includes('Huly&reg;')
+    // 'Huly&reg;' is the text of comments posted before the rename to Flow Workspace.
+    return message.includes('<p>Connected to') && (message.includes('Flow Workspace:') || message.includes('Huly&reg;'))
   }
 
   private async createComment (

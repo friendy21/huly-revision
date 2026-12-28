@@ -269,7 +269,9 @@
                 {#each item.lines.filter((line) => line.quantityProblem || line.codeProblem || !stock.has(line.code)) as line}
                   <tr
                     ><td></td><td colspan="5"
-                      >第 {line.sourceRow} 行 · {line.code !== '' ? line.code : $t('编号空白')} · {line.description} · 数量
+                      >{$t('第 {row} 行').replace('{row}', String(line.sourceRow))} · {line.code !== ''
+                        ? line.code
+                        : $t('编号空白')} · {line.description} · {$t('数量')}
                       {line.quantityRaw !== '' ? line.quantityRaw : $t('空白')}
                       {line.quantityProblem ? $t('（数量有问题）') : ''}
                       {line.codeProblem

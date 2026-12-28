@@ -238,7 +238,7 @@ test('workspace administrators can create departments with themselves as the onl
   const next = { findAll: jest.fn(async () => []), tx: jest.fn(async () => []) } as unknown as Middleware
   const guard = await DepartmentGuardMiddleware.create(ctx(AccountRole.Maintainer), pipeline, next)
   const target = { objectClass: dept, objectId: id, objectSpace: core.space.Workspace }
-  const create = { ...target, _class: core.class.TxCreateDoc, attributes: { name: '测试部门' } }
+  const create = { ...target, _class: core.class.TxCreateDoc, attributes: { name: 'Test department' } }
   const mixin = (admin: string) => ({
     ...target,
     _class: core.class.TxMixin,

@@ -118,7 +118,7 @@ export function renderShareCard (content: ShareContent, selected: Set<string>): 
 
   const { tag, title } = headingOf(content, selected)
 
-  // tag chip: "任务 · TSK-12"
+  // tag chip: "Task · TSK-12"
   measure.font = font(22, 600)
   const chipW = Math.min(inner, measure.measureText(tag).width + 28)
   const chipTop = y

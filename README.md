@@ -1,81 +1,25 @@
-# Huly Platform
+# Flow Workspace
 
-[![X (formerly Twitter) Follow](https://img.shields.io/twitter/follow/huly_io?style=for-the-badge)](https://x.com/huly_io)
-![GitHub License](https://img.shields.io/github/license/hcengineering/platform?style=for-the-badge)
+Flow Workspace is an all-in-one workspace for teams. It brings chat, projects and tasks, CRM, recruiting, HR, documents, calendar and planning together in one app, along with WhatsApp, Telegram and Gmail conversations.
 
-⭐️ Your star shines on us. Star us on GitHub!
-
-> [!IMPORTANT]
-> **This repository is frozen and is no longer actively maintained.**
-
-> [!IMPORTANT]
-> **Hosted Huly has shut down.**
->
-> The hosted platform is no longer available.
->
-> You can continue using Huly with a self-hosted setup or another hosted option. For backup and restoration instructions, see the [backup & restore guide](docs/guides/backup-restore.en.md).
->
-> Have questions or need help? Join the [Huly community](https://link.huly.io/slack) to discuss migration options and get support.
->
+Flow Workspace is based on the open-source [Huly Platform](https://github.com/hcengineering/platform) by Hardcore Engineering, licensed under the Eclipse Public License 2.0.
 
 ## About
 
-The Huly Platform is a robust framework designed to accelerate the development of business applications, such as CRM systems.
-This repository includes several applications, such as Chat, Project Management, CRM, HRM, and ATS.
-Various teams are building products on top of the Platform, including [Huly](https://huly.io) and [TraceX](https://tracex.co).
-
-![Huly](https://repository-images.githubusercontent.com/392073243/6d27d5cc-38cd-4d88-affe-bb88b393180c)
-
-## Self-Hosting
-
-If you're primarily interested in self-hosting Huly without the intention to modify or contribute to its development, please use [huly-selfhost](https://github.com/hcengineering/huly-selfhost).
-This project offers a convenient method to host Huly using `docker`, designed for ease of use and quick setup. Explore this option to effortlessly enjoy Huly on your own server.
-
-## Activity
-
-![Alt](https://repobeats.axiom.co/api/embed/c42c99e21691fa60ea61b5cdf11c2e0647621534.svg 'Repobeats analytics image')
-
-## API Client
-
-If you want to interact with Huly programmatically, check out our [API Client](https://github.com/hcengineering/huly.core/tree/main/packages/api-client) documentation. The API client provides a typed interface for all Huly operations and can be used to build integrations and custom applications.
-
-You can find API usage examples in the [Huly examples](https://github.com/hcengineering/huly-examples) repository.
-
-## Changelog
-
-For detailed information about changes, improvements, and bug fixes in each version, see our [Changelog](./changelog.md).
-
-## Versions
-
-The Huly Platform uses two types of version tags to distinguish between production-ready and development releases:
-
-- **Production Versions (`v*`)** - Stable releases for end users
-  - Example: `v0.7.310`, `v0.7.307`, `v0.6.501`
-  - These versions are recommended for production deployments
-  - Suitable for self-hosted installations
-  - Published with release notes on [GitHub Releases](https://github.com/hcengineering/platform/releases)
-
-- **Development Versions (`s*`)** - Pre-release builds for developers
-  - Example: `s0.7.313`, `s0.7.292`, `s0.7.288`
-  - Used for development and testing purposes
-  - May contain experimental features or bug fixes
-  - Not recommended for production use
-
-## Architecture
-
-For detailed information about the platform architecture, services, and their interactions, see our [Architecture Overview](./ARCHITECTURE_OVERVIEW.md).
+This repository contains all of Flow Workspace: the web app, the desktop app, the server and the services around it. The applications inside the workspace include Chat, Project Management, CRM, HRM, ATS, Documents, Drive, Calendar, Planner and Office (video meetings), with integrations for WhatsApp, Telegram and Gmail.
 
 ## Table of Contents
 
-- [Huly Platform](#huly-platform)
+- [Flow Workspace](#flow-workspace)
   - [About](#about)
+  - [Table of Contents](#table-of-contents)
   - [Self-Hosting](#self-hosting)
-  - [Activity](#activity)
+  - [Deployment](#deployment)
   - [API Client](#api-client)
   - [Changelog](#changelog)
   - [Versions](#versions)
   - [Architecture](#architecture)
-  - [Table of Contents](#table-of-contents)
+  - [Project structure](#project-structure)
   - [Pre-requisites](#pre-requisites)
   - [Verification](#verification)
   - [Branches \& Contributing](#branches--contributing)
@@ -91,14 +35,60 @@ For detailed information about the platform architecture, services, and their in
     - [Unit tests](#unit-tests)
     - [UI tests](#ui-tests)
   - [Package publishing](#package-publishing)
-  - [Additional testing](#additional-testing)
   - [Native Windows build](#native-windows-build)
   - [WSL build guide](#wsl-build-guide)
+
+## Self-Hosting
+
+Flow Workspace is built and run from this repository with Docker. See [Build and run](#build-and-run) to run it on your own machine and [Deployment](#deployment) for how the production instance is deployed.
+
+## Deployment
+
+Every push to `main` deploys to production. The [Deploy workflow](.github/workflows/deploy.yml) builds the images, pushes them to Harbor under the next `vN` tag (`v9`, `v10`, ...) and rolls out the Nomad job with that tag.
+
+Setup, going back to an older version and deploying by hand are described in [deploy/README.md](deploy/README.md).
+
+## API Client
+
+To work with Flow Workspace programmatically, use the [API Client](https://github.com/hcengineering/huly.core/tree/main/packages/api-client) from the upstream project. It provides a typed interface for the platform's operations and can be used to build integrations and custom applications.
+
+Usage examples are in the upstream [huly-examples](https://github.com/hcengineering/huly-examples) repository.
+
+## Changelog
+
+[changelog.md](./changelog.md) holds the release history of the upstream Huly Platform that Flow Workspace is based on.
+
+## Versions
+
+- **Releases** - each build from `main` gets the next image tag (`v9`, `v10`, ...), shared by all of its images (see [Deployment](#deployment)).
+- **Model version** - `common/scripts/version.txt` (for example `0.7.428`) continues the upstream numbering. Raise its last number whenever something under `models/` changes, so existing workspaces are upgraded after the deploy (see [Model changes](deploy/README.md#model-changes)).
+
+## Architecture
+
+For detailed information about the platform architecture, services, and their interactions, see the [Architecture Overview](./ARCHITECTURE_OVERVIEW.md).
+
+## Project structure
+
+| Folder | Contents |
+| --- | --- |
+| `plugins/` | Client plugins: the UI and resources of each application |
+| `models/` | Data models of the plugins |
+| `packages/` | Shared UI and client libraries |
+| `foundations/` | Core libraries: core, server, networking, accounts, storage |
+| `server/`, `server-plugins/` | Server code and server-side triggers |
+| `services/` | Standalone services and integrations (WhatsApp, Telegram, Gmail, calendar, AI bot, ...) |
+| `pods/` | Docker images of the server services |
+| `desktop/`, `desktop-package/` | Desktop app (Electron) |
+| `dev/` | Local Docker Compose environment, the web app (`dev/prod`) and developer tools |
+| `deploy/` | Production deployment: Nomad job and scripts |
+| `tests/`, `qms-tests/`, `ws-tests/` | UI and integration tests |
+| `common/`, `scripts/`, `templates/` | Rush configuration, build scripts and project templates |
+| `docs/` | Guides, notes and the upstream changelogs |
 
 ## Pre-requisites
 
 - Before proceeding, ensure that your system meets the following requirements:
-  - [Node.js](https://nodejs.org/en/download/) (v20.11.0 is required)
+  - [Node.js](https://nodejs.org/en/download/) (version 20 to 24; `.nvmrc` selects 22)
   - [Docker](https://docs.docker.com/get-docker/)
   - [Docker Compose](https://docs.docker.com/compose/install/)
 
@@ -121,15 +111,8 @@ docker compose version
 
 ## Branches & Contributing
 
-- The `main` branch is the default branch used for production deployments.
-  Changes to this branch are made from the `staging` branch once a version is ready for community use.
-
-- The `staging` branch is used for pre-release testing.
-  It is stable enough for testing but not yet ready for production deployment.
-
-- The `develop` branch is used for development and is the default branch for contributions.
-
-We periodically merge `develop` into `staging` to perform testing builds. Once we are satisfied with the build quality in our pre-release deployment, we merge changes into `main` and release a new version to the community.
+- `main` is the production branch. Every push to it builds and deploys a new version (see [Deployment](#deployment)).
+- Work on a separate branch and merge it into `main` when the change is ready to go live.
 
 ## Setup dev environment
 
@@ -318,10 +301,6 @@ rushx dev-debug -g 'pattern' # To execute tests in debug mode with only the matc
 ```bash
 node ./common/scripts/bump.js -p projectName
 ```
-
-## Additional testing
-
-This project is tested with BrowserStack.
 
 ## Native Windows build
 

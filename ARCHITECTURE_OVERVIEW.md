@@ -1,8 +1,8 @@
-# Huly Platform Architecture Overview
+# Flow Workspace Architecture Overview
 
 ## Service Overview
 
-The Huly platform consists of **30+ microservices** working together in a distributed architecture. Services are organized into functional layers for core business logic, data storage, real-time communication, media processing, and supporting features.
+Flow Workspace consists of **30+ microservices** working together in a distributed architecture. Services are organized into functional layers for core business logic, data storage, real-time communication, media processing, and supporting features.
 
 ### Core Backend Services
 
@@ -67,7 +67,7 @@ The Huly platform consists of **30+ microservices** working together in a distri
 
 | Service | Port | Description |
 |---------|------|-------------|
-| **front** | 8087/8088 | Web application server. Serves the Huly UI, handles static assets and client-side routing. |
+| **front** | 8087/8088 | Web application server. Serves the Flow Workspace UI, handles static assets and client-side routing. |
 
 ### Infrastructure (Databases & Message Queues)
 
@@ -420,7 +420,7 @@ sequenceDiagram
 ### Database Configuration
 - `DB_URL` / `DB_CR_URL`: CockroachDB connection string
 - `FULLTEXT_DB_URL`: `http://huly.local:9200` - Elasticsearch URL
-- `HULY_DB_CONNECTION`: CockroachDB connection for Huly* services
+- `HULY_DB_CONNECTION`: CockroachDB connection for the huly* services (hulylake, hulypulse, hulykvs)
 
 ### Storage Configuration
 - `STORAGE_CONFIG`: MinIO configuration (format: `minio|minio?accessKey=minioadmin&secretKey=minioadmin`)
@@ -457,7 +457,7 @@ sequenceDiagram
 - `DESKTOP_UPDATES_URL`: `https://dist.huly.io`
 
 ### Authentication & Security
-- `HULY_TOKEN_SECRET`: `secret` - Token signing for Huly services
+- `HULY_TOKEN_SECRET`: `secret` - Token signing for the huly* services (hulylake, hulypulse, hulykvs)
 - `SERVER_SECRET`: `secret` - Service-to-service auth
 - `ADMIN_EMAILS`: Admin user emails
 - `LAST_NAME_FIRST`: `true` - Name formatting preference

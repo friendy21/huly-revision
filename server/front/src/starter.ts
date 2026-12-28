@@ -130,6 +130,8 @@ export function startFront (ctx: MeasureContext, extraConfig?: Record<string, st
   const datalakeUrl = process.env.DATALAKE_URL
 
   const pictureCacheUrl = process.env.PICTURE_CACHE_REDIS_URL // Auraplex: optional
+  // Auraplex: optional, for a cache that drops entries when it is full; the same address by default
+  const pairingUrl = process.env.TV_PAIRING_REDIS_URL
   // Auraplex: how many own proxies stand in front of this server, to know the address of a caller.
   const proxyCount = /^\d$/.test(process.env.FRONT_PROXY_COUNT ?? '') ? Number(process.env.FRONT_PROXY_COUNT) : 1
 
@@ -170,8 +172,8 @@ export function startFront (ctx: MeasureContext, extraConfig?: Record<string, st
     datalakeUrl
   }
   console.log('Starting Front service with', config)
-  // Auraplex: this address may hold a password, so it stays out of the line above.
-  const shutdown = start(ctx, { ...config, pictureCacheUrl, proxyCount }, SERVER_PORT, extraConfig)
+  // Auraplex: these addresses may hold a password, so they stay out of the line above.
+  const shutdown = start(ctx, { ...config, pictureCacheUrl, pairingUrl, proxyCount }, SERVER_PORT, extraConfig)
 
   const close = (): void => {
     void storageAdapter.close()

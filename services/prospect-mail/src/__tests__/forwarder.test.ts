@@ -45,6 +45,6 @@ test('refuses without an owner and sends nothing', async () => {
 
 test('refuses when the owner has no email', async () => {
   const { forwarder, transport } = setup({ _id: 'p', owner: 'acc', email: 'c@x.test' }, [])
-  await expect(forwarder.forward('actor' as any, 'p', 'reply', 'r')).rejects.toThrow('负责人没有邮箱')
+  await expect(forwarder.forward('actor' as any, 'p', 'reply', 'r')).rejects.toThrow('The owner has no email address')
   expect(transport.sendMail).not.toHaveBeenCalled()
 })

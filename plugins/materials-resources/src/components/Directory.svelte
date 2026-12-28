@@ -16,7 +16,7 @@
 
 -->
 <script lang="ts">
-  import { chinese, t } from '../trStore'
+  import { t } from '../trStore'
   import attachment, { type Photo } from '@hcengineering/attachment'
   import core, { generateId, isOwnerOrMaintainer, type Ref } from '@hcengineering/core'
   import { type IntlString } from '@hcengineering/platform'
@@ -337,7 +337,7 @@
       ]),
       datedFilename($t('物料库存'), '', new Date())
     )
-    void recordExport($chinese ? `导出物料库存 Excel（${rows.length} 条）` : `Export stock Excel (${rows.length})`)
+    void recordExport(`Export stock Excel (${rows.length})`)
   }
 
   function edit (material?: Material): void {

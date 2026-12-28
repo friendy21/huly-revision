@@ -1,8 +1,8 @@
-# Huly on Network example
+# Flow Workspace on Network example
 
-## Building Huly on top of Huly Network
+## Building Flow Workspace on top of Flow Workspace Network
 
-Huly could be managed by following set of container kinds, `session`, `query`, `transactor`.
+Flow Workspace could be managed by following set of container kinds, `session`, `query`, `transactor`.
 
 - session -> a map/reduce/find executor for queries and transactions from client.
 - query -> a DB query engine, execute `find` requests from session and pass them to DB, allow to search for all data per region. Should have access to tables of account -> workspace mapping for security.
@@ -13,7 +13,7 @@ flowchart
   Endpoint -.->|
   connect
   session/user1
-              |HulyNetwork[Huly Network]
+              |HulyNetwork[Flow Workspace Network]
 
   Endpoint <-->|find,tx| parsonal-ws:user1
 

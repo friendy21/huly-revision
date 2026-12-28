@@ -96,6 +96,8 @@ tests/db_dump
 .format
 tools/apm/apm.js
 deploy
+# Auraplex: keep the top-level deploy/ folder (CI scripts and the Nomad job).
+!/deploy/
 metrics.txt
 services/github/pod-github/src/github.graphql
 .build

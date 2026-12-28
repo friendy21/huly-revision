@@ -25,7 +25,7 @@
   import { dateInput, dayStart, peopleOf, visibleDepartments } from '../trackingScope'
   import { createWorkbook, downloadWorkbook } from '../xlsx'
 
-  /** 操作记录: who did what, when, filtered by person, date, department and kind. */
+  /** Activity log: who did what, when, filtered by person, date, department and kind. */
   const client = getClient()
   const hierarchy = client.getHierarchy()
   const me = getCurrentAccount()
@@ -168,8 +168,27 @@
     return ''
   }
 
+  // Sign-in and alert records are written by the server (older ones in Chinese); show them in the page language.
+  function auditLabel (ev: AuditEvent): string {
+    if (ev.kind === 'login') return trackingText(departments.string.TrackingPageLogin)
+    if (ev.kind !== 'alert') return ev.label
+    const older = /^(\d+) 分钟内打开了 (\d+) 个页面$/.exec(ev.label)
+    const newer = /^Opened (\d+) pages in (\d+) minutes$/.exec(ev.label)
+    const found =
+      older !== null
+        ? { minutes: older[1], pages: older[2] }
+        : newer !== null
+          ? { minutes: newer[2], pages: newer[1] }
+          : undefined
+    if (found === undefined) return ev.label
+    return $languageStore === 'zh'
+      ? `${found.minutes} 分钟内打开了 ${found.pages} 个页面`
+      : `Opened ${found.pages} pages in ${found.minutes} minutes`
+  }
+
   async function load (): Promise<void> {
     await translateTracking(departments.string.TrackingPageActivity, {}, $languageStore)
+    const colon = $languageStore === 'zh' ? '：' : ': '
     loading = true
     error = ''
     try {
@@ -245,16 +264,16 @@
             parts.push(
               key.startsWith('$')
                 ? `${key}: ${short(value)}`
-                : `${await fieldLabel(tx.objectClass, key)}：${short(value)}`
+                : `${await fieldLabel(tx.objectClass, key)}${colon}${short(value)}`
             )
           }
-          detail = parts.join('；')
+          detail = parts.join($languageStore === 'zh' ? '；' : '; ')
         } else if (isComment) {
           const message = ((tx as TxCreateDoc<Doc>).attributes as unknown as { message?: string }).message ?? ''
           detail = short(plainText(message))
         } else if (tx.objectClass === departments.class.OrderAction && tx._class === core.class.TxCreateDoc) {
           const a = (tx as TxCreateDoc<Doc>).attributes as unknown as { kind: string, reason?: string }
-          detail = `${orderKinds[a.kind] === undefined ? a.kind : trackingText(orderKinds[a.kind])}${a.reason !== undefined && a.reason !== '' ? '：' + a.reason : ''}`
+          detail = `${orderKinds[a.kind] === undefined ? a.kind : trackingText(orderKinds[a.kind])}${a.reason !== undefined && a.reason !== '' ? colon + a.reason : ''}`
         }
         next.push({
           at: tx.modifiedOn,
@@ -263,7 +282,7 @@
             tx.objectClass === departments.class.OrderAction
               ? trackingText(departments.string.TrackingPageOrderAction)
               : k,
-          what: `${cls}${titles.get(tx.objectId) !== undefined && titles.get(tx.objectId) !== '' ? '：' + titles.get(tx.objectId) : ''}`,
+          what: `${cls}${titles.get(tx.objectId) !== undefined && titles.get(tx.objectId) !== '' ? colon + titles.get(tx.objectId) : ''}`,
           detail
         })
       }
@@ -272,7 +291,7 @@
           at: ev.lastOn,
           who: ev.actor,
           kind: auditText[ev.kind] === undefined ? ev.kind : trackingText(auditText[ev.kind]),
-          what: ev.label,
+          what: auditLabel(ev),
           detail:
             ev.kind !== 'update' && ev.count > 1
               ? trackingText(departments.string.TrackingPageRepeat, {

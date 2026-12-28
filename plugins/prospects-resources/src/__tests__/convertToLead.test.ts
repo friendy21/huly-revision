@@ -75,7 +75,7 @@ test('creates company, person with channels, and a lead for the assigned employe
   expect(ops.createDoc).toHaveBeenCalledWith(
     lead.class.Funnel,
     core.space.Space,
-    expect.objectContaining({ name: '销售漏斗', archived: false }),
+    expect.objectContaining({ name: 'Sales funnel', archived: false }),
     expect.any(String)
   )
   const funnelId = ops.createDoc.mock.calls.find(([cls]) => cls === lead.class.Funnel)?.[3]

@@ -381,7 +381,7 @@ export async function createServer (
 
   app.get('/', (_req, res) => {
     res.send(`
-      Huly® Datalake™ <a href="https://huly.io">https://huly.io</a>
+      Flow Workspace Datalake (based on <a href="https://huly.io">Huly</a>)
       © 2025 <a href="https://hulylabs.com">Huly Labs</a>
     `)
   })

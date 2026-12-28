@@ -89,7 +89,7 @@ STREAM_SENTRY_DSN                    String           ""                        
 
 **resolution:** if passed, set the resolution for the output, for example, 'resolution: 1920:1080'.
 
-**token:** must be provided to be authorized in the Huly's datalake service.
+**token:** must be provided to be authorized in the Flow Workspace datalake service.
 
 **workspace:** required for uploading content to the datalake storage.
 

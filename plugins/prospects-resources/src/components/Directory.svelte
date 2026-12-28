@@ -160,10 +160,13 @@
     bounced: local(prospects.string.PageBounced),
     converted: local(prospects.string.PageConverted)
   }
+  // Statistics pass '' for cards with the field left empty.
   $: statsValueLabel =
-    statsFilter?.field === 'status'
-      ? (statuses[statsFilter.value as ProspectStatus] ?? statsFilter.value)
-      : statsFilter?.value
+    statsFilter?.value === ''
+      ? local(prospects.string.PageMissing)
+      : statsFilter?.field === 'status'
+        ? (statuses[statsFilter.value as ProspectStatus] ?? statsFilter.value)
+        : statsFilter?.value
   query.query(prospects.class.Prospect, {}, (items) => {
     all = items
   })

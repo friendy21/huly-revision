@@ -19,6 +19,7 @@
   import { InboxNotificationsClientImpl } from '@hcengineering/notification-resources'
   import { IntlString } from '@hcengineering/platform'
   import { createQuery, getClient, LiveQuery } from '@hcengineering/presentation'
+  import { onDestroy } from 'svelte'
   import { Action } from '@hcengineering/ui'
 
   import chunter from '../../../plugin'
@@ -42,6 +43,11 @@
   const contextsStore = inboxClient.contexts
   const contextByDocStore = inboxClient.contextByDoc
   const objectsQueryByClass = new Map<Ref<Class<Doc>>, { query: LiveQuery, limit: number }>()
+  // Queries created in later $: runs register their own onDestroy too late for Svelte 5, so close all
+  // of them here. unsubscribe() is safe to call twice.
+  onDestroy(() => {
+    for (const { query } of objectsQueryByClass.values()) query.unsubscribe()
+  })
 
   let contexts: DocNotifyContext[] = []
   let objectsByClass = new Map<Ref<Class<Doc>>, { docs: Doc[], total: number }>()

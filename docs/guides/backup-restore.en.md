@@ -1,13 +1,13 @@
 # Backup & Restore Guide
 
-Download a workspace backup and restore it into another Huly instance —
+Download a workspace backup and restore it into another Flow Workspace instance —
 whether that's a self-hosted deployment or one of the hosted options. This is
 the recommended way to move your data off a hosted workspace before it
 becomes unavailable.
 
 > [!TIP]
 > Don't want to run your own server? You can also move to one of the
-> existing hosted Huly forks instead of self-hosting. We're glad to help
+> existing hosted forks of the platform instead of self-hosting. We're glad to help
 > with the data migration either way — just keep in mind that none of these
 > hosting options are free, since keeping servers running costs real money.
 > See [Need help?](#need-help) below to get in touch.
@@ -68,9 +68,9 @@ individual files, e.g. to verify access or fetch a single snapshot.
 > above — if you need them on the destination, download each one individually
 > from that list before you migrate.
 
-## Step 2. Restore into a Huly instance
+## Step 2. Restore into a Flow Workspace instance
 
-You'll need a Huly platform you control to restore into — either
+You'll need a Flow Workspace instance you control to restore into — either
 [huly-selfhost](https://github.com/hcengineering/huly-selfhost), a
 self-hosted deployment built from this monorepo, or another hosted instance
 where you have admin access.
@@ -175,7 +175,7 @@ one-time code (OTP) — make sure the destination platform can send mail.
 
 ## Need help?
 
-Our team is happy to help with migration. Join the [Huly community](https://link.huly.io/slack) to ask questions and get updates, or email us directly at [artem@hardcoreeng.com](mailto:artem@hardcoreeng.com).
+Flow Workspace is based on Huly, and the upstream Huly team offers help with migration: join the [Huly community Slack](https://link.huly.io/slack) or email [artem@hardcoreeng.com](mailto:artem@hardcoreeng.com).
 
 ## Troubleshooting
 

@@ -1,7 +1,7 @@
 // Copyright © 2026 Auraplex. Licensed under the Eclipse Public License, Version 2.0.
 import { AccountRole, SocialIdType, type MeasureContext } from '@hcengineering/core'
 import platform, { getMetadata } from '@hcengineering/platform'
-import { decodeTokenVerbose } from '@hcengineering/server-token'
+import { decodeToken, decodeTokenVerbose, generateToken } from '@hcengineering/server-token'
 import { getMethods } from '../operations'
 import { accountPlugin } from '../plugin'
 import * as utils from '../utils'
@@ -76,6 +76,7 @@ beforeEach(() => {
   jest.spyOn(utils, 'createAccount').mockResolvedValue('huly' as any)
   jest.spyOn(utils, 'setPassword').mockResolvedValue()
   jest.spyOn(utils, 'resetFailedLoginAttempts').mockResolvedValue()
+  jest.spyOn(utils, 'endSessions').mockResolvedValue()
   as('owner')
 })
 
@@ -177,4 +178,86 @@ test('a password is reset only for staff accounts of this company', async () => 
   await call('resetStaffPassword', { accountUuid: 'staff', password: 'second-pass' })
   expect(utils.setPassword).toHaveBeenCalledWith(ctx, db, null, 'staff', 'second-pass')
   expect(utils.resetFailedLoginAttempts).toHaveBeenCalledWith(db, 'staff')
+})
+
+describe('sessions after a password reset', () => {
+  const staff = '11111111-1111-4111-8111-111111111111' as any
+  const context = { ...ctx, info: jest.fn() } as any
+  const handler = utils.wrap(async () => 'ok')
+  const send = async (token: string, method = 'getLoginInfoByToken'): Promise<any> =>
+    await handler(context, db, null, { method, params: {} } as any, token)
+  let account: any
+  beforeEach(() => {
+    account = { uuid: staff }
+    db.account.findOne.mockImplementation(async () => account)
+    db.account.update = jest.fn(async (_query: any, ops: any) => {
+      account = { ...account, ...ops }
+    })
+  })
+
+  test('earlier tokens are refused, new ones and services pass', async () => {
+    jest.spyOn(utils, 'endSessions').mockRestore()
+    const old = generateToken(staff, undefined, { authMethod: 'password' })
+    expect((await send(old)).result).toBe('ok')
+    const request = jest.spyOn(global, 'fetch').mockResolvedValue({ ok: true } as any)
+    ;(getMetadata as jest.Mock).mockImplementation((key) =>
+      key === accountPlugin.metadata.Transactors ? 'ws://one:3333;wss://one,ws://two:3333' : undefined
+    )
+    await utils.endSessions(context, db, staff)
+    // Every server closes the open pages of this person.
+    expect(request.mock.calls.map(([url]) => url)).toEqual(
+      ['one', 'two'].map((it) => `http://${it}:3333/api/v1/manage?operation=close-sessions&account=${staff}`)
+    )
+    expect((await send(old)).error.code).toBe(platform.status.Unauthorized)
+    expect((await send(generateToken(staff, undefined, { session: '1' }))).error.code).toBe(
+      platform.status.Unauthorized
+    )
+    // Half way through two-factor sign-in the account stands in another field.
+    const half = generateToken('00000000-0000-0000-0000-000000000000' as any, undefined, { tfaAccount: staff })
+    expect((await send(half)).error.code).toBe(platform.status.Unauthorized)
+    // The browser may still send the old token along when signing in again.
+    expect((await send(old, 'login')).result).toBe('ok')
+    const next = await utils.generateUserToken(db, staff)
+    expect(decodeToken(next).extra).toEqual({ session: String(account.sessionEpoch) })
+    expect((await send(next)).result).toBe('ok')
+    expect((await send(generateToken(staff, undefined, { service: 'front' }))).result).toBe('ok')
+  })
+
+  test('the reset holds when a server cannot be reached', async () => {
+    jest.spyOn(utils, 'endSessions').mockRestore()
+    ;(getMetadata as jest.Mock).mockImplementation((key) =>
+      key === accountPlugin.metadata.Transactors ? 'ws://one:3333' : undefined
+    )
+    jest.spyOn(global, 'fetch').mockRejectedValue(new Error('away'))
+    await utils.endSessions(context, db, staff)
+    expect(account.sessionEpoch).toBeGreaterThan(0)
+  })
+})
+
+describe('invites while new people need an approval', () => {
+  const invite = async (method: 'createInvite' | 'createAccessLink', params: any): Promise<string> => {
+    const response = await methods[method]?.(ctx, db, null, { params } as any, 'session')
+    return String(response?.error?.code ?? 'ok')
+  }
+  const params = { exp: 1000, limit: -1, role: AccountRole.User }
+  beforeEach(() => {
+    db.invite = { insertOne: jest.fn(async () => 'invite') }
+  })
+
+  test('only owners and administrators make them for the company workspace', async () => {
+    as('staff')
+    expect(await invite('createInvite', params)).toBe(platform.status.Forbidden)
+    expect(await invite('createAccessLink', { role: AccountRole.User })).toBe(platform.status.Forbidden)
+    expect(db.invite.insertOne).not.toHaveBeenCalled()
+    for (const who of ['boss', 'owner']) {
+      as(who)
+      expect(await invite('createInvite', params)).toBe('ok')
+    }
+  })
+
+  test('nothing changes while requests are off', async () => {
+    ;(getMetadata as jest.Mock).mockReturnValue(undefined)
+    as('staff')
+    expect(await invite('createInvite', params)).toBe('ok')
+  })
 })

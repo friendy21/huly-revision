@@ -9,6 +9,7 @@ import type {
   ReceiptStatus
 } from '@hcengineering/materials'
 
+// The labels and errors below are keys of en in tr.ts; pages show them through $t.
 export const purchaseLabel: Record<PurchaseStatus, string> = {
   ordered: '已下单',
   shipping: '发货中',

@@ -21,7 +21,7 @@
   import setting, { Integration } from '@hcengineering/setting'
   import { themeStore } from '@hcengineering/theme'
   import { afterUpdate, Button, IconAdd, closePopup, registerFocus, resizeObserver, showPopup } from '@hcengineering/ui'
-  import { createEventDispatcher, onMount } from 'svelte'
+  import { createEventDispatcher, onMount, tick } from 'svelte'
   import calendar from '../plugin'
   import ParticipantsPopup from './ParticipantsPopup.svelte'
 
@@ -189,6 +189,10 @@
       ev.stopPropagation()
       dispatch('enter', value)
       value = ''
+      // Svelte 5 no longer runs afterUpdate for this local write, so resize the cleared input here.
+      void tick().then(() => {
+        computeSize(input)
+      })
     }
   }}
 >

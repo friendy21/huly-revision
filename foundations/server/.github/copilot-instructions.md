@@ -1,8 +1,8 @@
-# Huly Server - Copilot Context
+# Flow Workspace Server - Copilot Context
 
 ## Project Overview
 
-**Monorepo**: Rush-managed backend infrastructure for Huly Platform  
+**Monorepo**: Rush-managed backend infrastructure for the Flow Workspace platform  
 **Stack**: TypeScript, Node.js v20.11.0+, pnpm 10.15.1, Rush 5.158.1, Jest  
 **License**: Eclipse Public License 2.0 (Hardcore Engineering Inc.)
 

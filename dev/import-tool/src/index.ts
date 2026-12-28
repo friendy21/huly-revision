@@ -180,7 +180,7 @@ export function importTool (): void {
   // import /home/anna/xored/huly/platform/dev/import-tool/src/huly/example-workspace --workspace ws1 --user user1 --password 1234
   program
     .command('import <dir>')
-    .description('import issues in Unified Huly Format')
+    .description('import issues in Flow Workspace Unified Format')
     .option('-u, --user <user>', 'user')
     .option('-p, --password <password>', 'password')
     .option('--token <token>', `API token, used instead of user and password (or set ${API_TOKEN_ENV})`)
@@ -197,7 +197,7 @@ export function importTool (): void {
     .command('convert-qms-docx <dir>')
     .requiredOption('-o, --out <dir>', 'out')
     .option('-c, --config <file>', 'configPath')
-    .description('convert QMS document into Unified Huly Format')
+    .description('convert QMS document into Flow Workspace Unified Format')
     .action(async (dir: string, cmd) => {
       const { out, configPath } = cmd
       const configSearchPath = configPath ?? join(dir, 'import.yaml')

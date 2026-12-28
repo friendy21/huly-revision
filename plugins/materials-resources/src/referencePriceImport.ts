@@ -1,5 +1,6 @@
 // Copyright © 2026 Auraplex. Licensed under the Eclipse Public License, Version 2.0.
 import { defaultPriceCurrency, normalizeCode, type Material } from '@hcengineering/materials'
+import { tt } from './tr'
 
 export interface PriceSource {
   file: string
@@ -205,7 +206,7 @@ export function csvPriceRows (input: string): string[][] {
       if (ch === '\r' && text[i + 1] === '\n') i++
     } else cell += ch
   }
-  if (quoted) throw new Error('CSV 文件格式有误')
+  if (quoted) throw new Error(tt('CSV 文件格式有误'))
   if (row.length > 0 || cell !== '') endRow()
   return rows
 }

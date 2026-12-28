@@ -391,7 +391,7 @@ export function createModel (builder: Builder): void {
     core.space.Model,
     {
       label: departments.string.Dashboard,
-      icon: icon('tracker:icon:TimeReport'),
+      icon: icon('task:icon:Dashboard'),
       alias: 'dashboard',
       hidden: false,
       position: 'top',
@@ -453,14 +453,14 @@ export function createModel (builder: Builder): void {
     core.space.Model,
     {
       label: departments.string.Orders,
-      icon: icon('view:icon:TodoList'),
+      icon: icon('task:icon:Kanban'),
       alias: 'orders',
       hidden: false,
       navigatorModel: {
         specials: [
           {
             id: 'orders',
-            label: departments.string.Orders,
+            label: departments.string.AllOrders,
             icon: icon('view:icon:List'),
             component: departments.component.Orders
           },
@@ -521,7 +521,7 @@ export function createModel (builder: Builder): void {
         specials: [
           {
             id: 'directory',
-            label: departments.string.Departments,
+            label: departments.string.AllDepartments,
             icon: hr.icon.Department,
             component: departments.component.Directory
           }

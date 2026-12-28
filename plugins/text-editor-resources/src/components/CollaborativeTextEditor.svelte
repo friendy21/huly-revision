@@ -148,7 +148,8 @@
   let element: HTMLElement
   let editorPopupContainer: HTMLElement
 
-  $: dispatch('editor', editor)
+  // editor is undefined only while the component is created; Svelte 4 never delivered that event.
+  $: if (editor !== undefined) dispatch('editor', editor)
 
   const editorHandler: TextEditorHandler = {
     insertText: (text) => {

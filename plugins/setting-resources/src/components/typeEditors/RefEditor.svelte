@@ -69,7 +69,13 @@
 
   $: selected = classes.find((p) => p.id === refClass)
 
-  $: refClass !== undefined && dispatch('change', { type: TypeRef(refClass) })
+  // Report only real changes of the class: Svelte 4 dropped the first run's event (during creation),
+  // Svelte 5 delivers it and the parent reset the default value and index.
+  let lastRefClass = refClass
+  $: if (refClass !== undefined && refClass !== lastRefClass) {
+    lastRefClass = refClass
+    dispatch('change', { type: TypeRef(refClass) })
+  }
 
   $: editor = refClass !== undefined && hierarchy.classHierarchyMixin(refClass, view.mixin.TypeEditor)?.editor
 </script>

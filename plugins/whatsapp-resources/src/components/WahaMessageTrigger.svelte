@@ -2,7 +2,7 @@
 <script lang="ts">
   import { languageStore, showPopup } from '@hcengineering/ui'
   import { createEventDispatcher, onMount } from 'svelte'
-  import { canEditMessage, revokedPlaceholder, type MessageDraft, type MessageScope } from '../messageActions'
+  import { canEditMessage, isRevokedPlaceholder, type MessageDraft, type MessageScope } from '../messageActions'
   import WahaMessageMenu from './WahaMessageMenu.svelte'
 
   export let scope: MessageScope
@@ -20,7 +20,7 @@
   const dispatch = createEventDispatcher<{ compose: MessageDraft, applied: void }>()
 
   function open (): void {
-    if (trigger === undefined || opened || revoked || content === revokedPlaceholder) return
+    if (trigger === undefined || opened || revoked || isRevokedPlaceholder(content)) return
     opened = true
     const now = Date.now()
     popup = showPopup(
@@ -86,7 +86,7 @@
   })
 </script>
 
-{#if !revoked && content !== revokedPlaceholder}
+{#if !revoked && !isRevokedPlaceholder(content)}
   <button
     bind:this={trigger}
     class="work-surface-button waha-icon trigger"

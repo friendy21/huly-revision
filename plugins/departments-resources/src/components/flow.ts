@@ -1,8 +1,8 @@
 // Copyright © 2026 Auraplex. Licensed under the Eclipse Public License, Version 2.0.
 import departments, {
-  flowDefaults,
   templateStages,
   isPreset,
+  presetStageName,
   type Order,
   type FlowChoice,
   type FlowKey,
@@ -23,33 +23,10 @@ export const flowLabels = {
 export const presetLabel = (flow: FlowChoice): typeof flowLabels.free =>
   flow !== 'free' && isPreset(flow) ? flowLabels[flow as FlowKey] : flowLabels.free
 
-const english: Record<string, string> = {
-  sales: 'Sales',
-  design: 'Design',
-  confirmation: 'Customer confirmation',
-  materials: 'Material sourcing',
-  assembly: 'Assembly',
-  testing: 'Testing',
-  shipping: 'Shipping',
-  training: 'Installation and training',
-  delivery: 'Shipping and installation',
-  purchase: 'Procurement',
-  receipt: 'Incoming inspection',
-  assessment: 'Assessment',
-  repair: 'Disassembly and repair'
-}
 // Translate only unchanged preset names. Never write display names back into the order.
 export function displayOrder (order: Order, language: string): Order {
-  if (language === 'zh' || order.flow === undefined || order.flow === 'free' || !isPreset(order.flow)) return order
-  const defaults = flowDefaults[order.flow]
-  return {
-    ...order,
-    stages: order.stages.map((stage) =>
-      defaults.some((item) => item.id === stage.id && item.name === stage.name)
-        ? { ...stage, name: english[stage.id] ?? stage.name }
-        : stage
-    )
-  }
+  if (order.flow === undefined || order.flow === 'free' || !isPreset(order.flow)) return order
+  return { ...order, stages: order.stages.map((stage) => ({ ...stage, name: presetStageName(stage, language) })) }
 }
 
 export type DraftStage = Omit<OrderFlowStage, 'steps'> & { steps: Array<StepFields<AccountUuid>> }
@@ -59,7 +36,7 @@ export function draftStages (key: FlowKey | Ref<OrderFlow>, docs: OrderFlow[], l
   const saved = docs.some((doc) => doc.stages === stages)
   return stages.map((it, i) => ({
     ...it,
-    name: saved || language === 'zh' ? it.name : (english[it.id] ?? it.name),
+    name: saved ? it.name : presetStageName(it, language),
     waitForPayment: it.waitForPayment ?? i === 1,
     steps: it.steps.map((step) => normalizeOrderStep(step))
   }))

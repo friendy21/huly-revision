@@ -21,7 +21,8 @@ import { SupportClientFactory, SupportConversation, SupportSystem } from './type
 export * from './types'
 export { deleteSupportConversation, updateSupportConversation } from './utils'
 
-// Auraplex: no links to Huly's sites. Empty links hide their buttons; a branding file can still set them.
+// Auraplex: no default help links. Set them in the "support" section of branding.json;
+// a button whose link is empty is hidden.
 export const supportLink = ''
 export const reportBugLink = ''
 export const docsLink = ''

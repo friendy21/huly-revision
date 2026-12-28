@@ -317,7 +317,7 @@ export function fitPopupElement (
       show = true
     } else if (element === 'logo') {
       newProps.top = '2.75rem'
-      newProps.left = '5rem'
+      newProps.left = 'calc(var(--app-panel-width) + .75rem)'
       newProps.maxWidth = '42rem'
       newProps.maxHeight = 'calc(100vh - 5.5rem)'
       show = true
@@ -335,7 +335,7 @@ export function fitPopupElement (
       show = true
     } else if (element === 'account') {
       newProps.bottom = '2.75rem'
-      newProps.left = '5rem'
+      newProps.left = 'calc(var(--app-panel-width) + .75rem)'
       newProps.maxWidth = '42rem'
       newProps.maxHeight = 'calc(100vh - 5.5rem)'
       show = true
@@ -353,7 +353,7 @@ export function fitPopupElement (
       show = true
     } else if (element === 'notify') {
       newProps.top = '2.5rem'
-      newProps.left = '4.75rem'
+      newProps.left = 'calc(var(--app-panel-width) + .5rem)'
       newProps.maxWidth = '42rem'
       newProps.maxHeight = 'calc(100vh - 5rem)'
       show = true

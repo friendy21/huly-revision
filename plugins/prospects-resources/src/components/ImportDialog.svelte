@@ -188,7 +188,7 @@
           <p>{L(`跳过 ${plan.skipped.length} 行：`, `${plan.skipped.length} rows skipped:`)}</p>
           <ul>
             {#each plan.skipped.slice(0, 30) as item}<li>
-                {L(`第 ${item.row} 行`, `Row ${item.row}`)}：{reasonText[item.reason]}
+                {L(`第 ${item.row} 行：`, `Row ${item.row}: `)}{reasonText[item.reason]}
               </li>{/each}
             {#if plan.skipped.length > 30}<li>…</li>{/if}
           </ul>
@@ -198,7 +198,7 @@
             {L(
               '这些列没认出来，不会导入：',
               'These columns were not recognised and are ignored: '
-            )}{plan.unknownHeaders.join('、')}
+            )}{plan.unknownHeaders.join(L('、', ', '))}
           </p>
         {/if}
       </div>

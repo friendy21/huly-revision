@@ -10,7 +10,7 @@
     uploadFile
   } from '@hcengineering/presentation'
   const customerActions = 'departments:component:CustomerActions' as AnyComponent
-  import { t } from '../trStore'
+  import { chinese, t } from '../trStore'
   import { translate, translateCB, type IntlString } from '@hcengineering/platform'
   import { languageStore, Label } from '@hcengineering/ui'
 
@@ -182,7 +182,9 @@
     duplicate = found.email
     warning =
       found.phones.length > 0
-        ? `电话可能重复：${found.phones.map((p) => `${p.name}（${p.company}）`).join('、')}；仍可保存。`
+        ? $chinese
+          ? `电话可能重复：${found.phones.map((p) => `${p.name}（${p.company}）`).join('、')}；仍可保存。`
+          : `Phone may be a duplicate: ${found.phones.map((p) => `${p.name} (${p.company})`).join(', ')}. You can still save.`
         : ''
   }
   async function checkDuplicatesSafe (): Promise<void> {
@@ -202,7 +204,7 @@
         error = $t('邮箱已存在，请查看已有记录。')
         return
       }
-      if (warning !== '' && !window.confirm(`${warning}\n仍要保存吗？`)) return
+      if (warning !== '' && !window.confirm(`${warning}\n${$chinese ? '仍要保存吗？' : 'Save anyway?'}`)) return
       if (front === undefined && !photos.some((photo) => photo.name === 'front.jpg')) {
         error = $t('请上传名片正面。')
         return
@@ -434,14 +436,14 @@
       >
     </div>
     <p>
-      最后发邮件：{value?.lastEmailAt === undefined
-        ? '—'
-        : new Date(value.lastEmailAt).toLocaleString()}；发送次数：{value?.emailCount ?? 0}
+      {$t('最后发邮件：')}{value?.lastEmailAt === undefined ? '—' : new Date(value.lastEmailAt).toLocaleString()}{$t(
+        '；发送次数：'
+      )}{value?.emailCount ?? 0}
     </p>
     <p>
-      识别模型：{model ?? '—'}；识别时间：{recognizedAt === undefined
+      {$t('识别模型：')}{model ?? '—'}{$t('；识别时间：')}{recognizedAt === undefined
         ? '—'
-        : new Date(recognizedAt).toLocaleString()}；人工确认：{recognized
+        : new Date(recognizedAt).toLocaleString()}{$t('；人工确认：')}{recognized
           ? $t('保存后确认')
           : value?.recognitionConfirmed === true
             ? $t('是')
@@ -449,7 +451,7 @@
     </p>
     {#if warning}<p>{warning}</p>{/if}{#if error}<p role="alert">{error}</p>{/if}{#if duplicate}<button
         on:click={() => dispatch('openDuplicate', duplicate)}
-        >查看已有记录：{duplicate.name} · {duplicate.company}</button
+        >{$t('查看已有记录：')}{duplicate.name} · {duplicate.company}</button
       >{/if}
     <footer>
       <button disabled={busy || !moduleCanEdit} on:click={save}>{busy ? $t('处理中…') : $t('确认保存')}</button>

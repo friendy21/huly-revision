@@ -651,6 +651,18 @@ export const calendarOperation: MigrateOperation = {
         state: 'update-calendar-user',
         mode: 'upgrade',
         func: updateCalendarUser
+      },
+      {
+        // Auraplex: the built-in calendar was named after the upstream product.
+        state: 'rename-huly-calendar',
+        mode: 'upgrade',
+        func: async (client) => {
+          await client.update(
+            DOMAIN_CALENDAR,
+            { _class: calendar.class.Calendar, name: 'HULY' },
+            { name: 'Flow Workspace' }
+          )
+        }
       }
     ])
   },
@@ -707,7 +719,7 @@ async function fillCalendarUserAndAccess (client: MigrationClient): Promise<void
         access: getCalendarAccess(_calendar)
       }
       if (_calendar._class === calendar.class.Calendar) {
-        update.name = 'HULY'
+        update.name = 'Flow Workspace'
       }
 
       await client.update(DOMAIN_CALENDAR, { _id: _calendar._id }, update)

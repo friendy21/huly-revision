@@ -253,6 +253,7 @@ export class WhatsappAutomation {
     const { client, message, channel, customer, employee, assigned } = event
     const id = reservedId(rule._id, message._id)
     if ((await client.findOne(runClass, { _id: id })) !== undefined) return
+    // The Chinese placeholder names stay accepted for templates saved with them.
     const text = rule.action.title
       .replace(/\{(客户名|客户|customer|员工名|employee)\}/g, (_, name: string) =>
         ['员工名', 'employee'].includes(name) ? formatName(employee.name) : formatName(customer.name)
@@ -270,7 +271,7 @@ export class WhatsappAutomation {
     }
     if (rule.action.kind === 'waReply') {
       if (text === '' || !/^\d+$/.test(message.phone)) {
-        await this.log(client, id, { ...data, result: 'skipped', reason: '号码或内容无效 / Invalid recipient or text' })
+        await this.log(client, id, { ...data, result: 'skipped', reason: 'Invalid recipient or text' })
         return
       }
       // Delay before taking capacity so concurrent rules cannot bunch reserved sends.
@@ -285,7 +286,7 @@ export class WhatsappAutomation {
       const run = await client.findOne(runClass, { _id: id })
       const outcome: Pick<Run, 'result' | 'reason'> = sent
         ? { result: 'done', reason: '' }
-        : { result: 'failed', reason: '发送未确认 / Send could not be confirmed' }
+        : { result: 'failed', reason: 'Send could not be confirmed' }
       if (run === undefined) await this.log(client, id, { ...data, ...outcome })
       else if (run.result !== 'skipped') await client.update(run, outcome)
       return
@@ -310,7 +311,7 @@ export class WhatsappAutomation {
       const space = (await client.findOne(contact.class.PersonSpace, { person: assigned._id })) as
         PersonSpace | undefined
       if (space === undefined || !space.private || !space.members.includes(assigned.personUuid)) {
-        await this.log(client, id, { ...data, result: 'skipped', reason: '找不到通知收件人 / Recipient unavailable' })
+        await this.log(client, id, { ...data, result: 'skipped', reason: 'Recipient unavailable' })
         return
       }
       const existing = await client.findOne(notification.class.DocNotifyContext, {
@@ -390,10 +391,7 @@ export class WhatsappAutomation {
         await this.log(client, id, {
           ...data,
           result: 'skipped',
-          reason:
-            result.block === 'cooldown'
-              ? '超过上限：12 小时内已回复 / Limit: already replied within 12 hours'
-              : '超过上限：每小时最多 30 条 / Limit: 30 replies per hour'
+          reason: result.block === 'cooldown' ? 'Limit: already replied within 12 hours' : 'Limit: 30 replies per hour'
         })
         return false
       }
@@ -410,7 +408,7 @@ export class WhatsappAutomation {
       await ops.createDoc(
         runClass,
         core.space.Workspace,
-        { ...data, result: 'failed', reason: '发送未确认 / Send could not be confirmed' },
+        { ...data, result: 'failed', reason: 'Send could not be confirmed' },
         id
       )
       if ((await ops.commit()).result) return true

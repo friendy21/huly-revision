@@ -360,7 +360,7 @@ export function registerWahaWorkspace (
             const result = await send(
               '/api/sendSticker',
               { ...args, file: { mimetype: 'image/webp', data: bytes.toString('base64') } },
-              '[贴纸 / Sticker]',
+              '[Sticker]',
               { sticker: true },
               true
             )
@@ -486,7 +486,7 @@ export function registerWahaWorkspace (
               return denied()
             }
             paces.reserve(session + ':outgoing', 1000)
-            const text = op === 'edit' ? field(input.text, 4096) : '（已撤回 / Revoked）'
+            const text = op === 'edit' ? field(input.text, 4096) : '[Revoked]'
             await api.feature(
               messagePath(chatPath, item.id),
               op === 'edit' ? 'PUT' : 'DELETE',

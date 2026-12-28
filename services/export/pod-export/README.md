@@ -1,13 +1,13 @@
-# Huly Export Service
+# Flow Workspace Export Service
 
-The Export Service provides asynchronous data export functionality for Huly workspaces. It allows workspace owners and administrators to export documents and their associated data in multiple formats (JSON, CSV, Unified).
+The Export Service provides asynchronous data export functionality for workspaces in Flow Workspace. It allows workspace owners and administrators to export documents and their associated data in multiple formats (JSON, CSV, Unified).
 
 ## Overview
 
 The Export Service is a standalone microservice that:
 - Exports workspace data asynchronously via REST API
 - Exports documents from one workspace to another workspace
-- Converts Huly documents to standardized formats
+- Converts Flow Workspace documents to standardized formats
 - Handles complex document relationships (references, collections, attachments)
 - Packages exports as ZIP archives and saves them to the workspace Drive
 - Sends notifications upon completion or failure
@@ -199,7 +199,7 @@ Exports documents from the current workspace to another workspace. This endpoint
 
 ## Document Conversion
 
-The converter transforms Huly documents into a unified format that:
+The converter transforms Flow Workspace documents into a unified format that:
 
 ### Handles Special Types
 - **References** (`RefTo`): Resolved to readable format (e.g., person names)
@@ -383,4 +383,4 @@ Eclipse Public License 2.0
 
 ## Support
 
-For issues and questions, see the main Huly Platform repository.
+For issues and questions, see the main Flow Workspace platform repository.

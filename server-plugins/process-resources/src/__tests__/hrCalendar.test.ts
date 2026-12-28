@@ -17,7 +17,7 @@ function fixture (status = ExecutionStatus.Done, approved = true) {
     title: 'Synthetic leave',
     start: Date.UTC(2026, 10, 27),
     end: Date.UTC(2026, 10, 30),
-    kind: '年假'
+    kind: '年假' // forms made in the Chinese UI store the Chinese option
   }
   const records = new Map<string, unknown[]>([
     [process.class.Execution, [execution]],

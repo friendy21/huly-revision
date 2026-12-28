@@ -14,7 +14,22 @@
 //
 
 import { config as dotenvConfig } from 'dotenv'
-import { globalShortcut, Event, BrowserWindow, CookiesSetDetails, Notification, app, desktopCapturer, dialog, ipcMain, nativeImage, session, shell, systemPreferences, nativeTheme } from 'electron'
+import {
+  globalShortcut,
+  Event,
+  BrowserWindow,
+  CookiesSetDetails,
+  Notification,
+  app,
+  desktopCapturer,
+  dialog,
+  ipcMain,
+  nativeImage,
+  session,
+  shell,
+  systemPreferences,
+  nativeTheme
+} from 'electron'
 import contextMenu from 'electron-context-menu'
 import log from 'electron-log'
 import Store from 'electron-store'
@@ -102,7 +117,7 @@ function runTheApp (): void {
     quitApplication()
   }
 
-  console.log('Running Huly', process.env.MODEL_VERSION, process.env.VERSION, isMac, isDev, process.env.NODE_ENV)
+  console.log('Running Auraplex', process.env.MODEL_VERSION, process.env.VERSION, isMac, isDev, process.env.NODE_ENV)
 
   // Fix screen-sharing thumbnails being missing sometimes
   // See https://github.com/electron/electron/issues/44504
@@ -180,16 +195,16 @@ function runTheApp (): void {
 
   function setupCookieHandler (config: Config): void {
     const normalizedAccountsUrl = config.ACCOUNTS_URL.endsWith('/') ? config.ACCOUNTS_URL : config.ACCOUNTS_URL + '/'
-    const urls = [
-      normalizedAccountsUrl,
-      normalizedAccountsUrl + '*'
-    ]
+    const urls = [normalizedAccountsUrl, normalizedAccountsUrl + '*']
 
     session.defaultSession.webRequest.onHeadersReceived({ urls }, handleSetCookie)
     session.fromPartition(sessionPartition).webRequest.onHeadersReceived({ urls }, handleSetCookie)
   }
 
-  function handleSetCookie (details: Electron.OnHeadersReceivedListenerDetails, callback: (headersReceivedResponse: Electron.HeadersReceivedResponse) => void): void {
+  function handleSetCookie (
+    details: Electron.OnHeadersReceivedListenerDetails,
+    callback: (headersReceivedResponse: Electron.HeadersReceivedResponse) => void
+  ): void {
     if (details.responseHeaders !== undefined) {
       for (const header in details.responseHeaders) {
         if (header.toLowerCase() === 'set-cookie') {
@@ -434,9 +449,21 @@ function runTheApp (): void {
 
     setupCookieHandler(config)
 
-    const updatesUrl = process.env.DESKTOP_UPDATES_URL ?? config.DESKTOP_UPDATES_URL ?? 'https://dist.huly.io'
+    // Auraplex: only update from a server you configure (DESKTOP_UPDATES_URL); never fall back to Huly's download server.
+    const updatesUrl = (process.env.DESKTOP_UPDATES_URL ?? config.DESKTOP_UPDATES_URL ?? '').trim()
+    if (updatesUrl === '') {
+      log.info('Automatic updates are off: DESKTOP_UPDATES_URL is not set')
+      return
+    }
     // NOTE: env format is: default_value;key1:value1;key2:value2...
-    const updatesChannels = (process.env.DESKTOP_UPDATES_CHANNEL ?? config.DESKTOP_UPDATES_CHANNELS ?? config.DESKTOP_UPDATES_CHANNEL ?? 'huly').split(';').map(c => c.trim().split(':'))
+    const updatesChannels = (
+      process.env.DESKTOP_UPDATES_CHANNEL ??
+      config.DESKTOP_UPDATES_CHANNELS ??
+      config.DESKTOP_UPDATES_CHANNEL ??
+      'latest'
+    )
+      .split(';')
+      .map((c) => c.trim().split(':'))
     const updateChannelsMap: Record<string, string> = {}
     for (const channelInfo of updatesChannels) {
       if (channelInfo.length === 1) {
@@ -448,7 +475,7 @@ function runTheApp (): void {
     }
 
     const updatesChannelKey = packedConfig?.updatesChannelKey ?? 'default'
-    const updatesChannel = updateChannelsMap[updatesChannelKey] ?? updateChannelsMap.default ?? 'huly'
+    const updatesChannel = updateChannelsMap[updatesChannelKey] ?? updateChannelsMap.default ?? 'latest'
 
     log.info('updates channels', updatesChannels)
     log.info('updates channel', updatesChannelKey, updatesChannel)
@@ -525,15 +552,17 @@ function runTheApp (): void {
 
   ipcMain.handle(IpcMessage.GetScreenAccess, () => systemPreferences.getMediaAccessStatus('screen') === 'granted')
   ipcMain.handle(IpcMessage.GetScreenSources, () => {
-    return desktopCapturer.getSources({ types: ['window', 'screen'], fetchWindowIcons: true, thumbnailSize: { width: 225, height: 135 } }).then(async sources => {
-      return sources.map((source: any) => {
-        return {
-          ...source,
-          appIconURL: source.appIcon?.toDataURL(),
-          thumbnailURL: source.thumbnail.toDataURL()
-        }
+    return desktopCapturer
+      .getSources({ types: ['window', 'screen'], fetchWindowIcons: true, thumbnailSize: { width: 225, height: 135 } })
+      .then(async (sources) => {
+        return sources.map((source: any) => {
+          return {
+            ...source,
+            appIconURL: source.appIcon?.toDataURL(),
+            thumbnailURL: source.thumbnail.toDataURL()
+          }
+        })
       })
-    })
   })
 
   ipcMain.handle('get-minimize-to-tray-enabled', () => {

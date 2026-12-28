@@ -23,7 +23,7 @@
   import { peopleOf, visibleDepartments } from '../trackingScope'
 
   export let compact = false
-  /** 今天动态: a small button showing what happened today in the current module. */
+  /** Today's activity: a small button showing what happened today in the current module. */
   export let app: string | undefined = undefined
   export let panelDoc: { _id: Ref<Doc>, _class: Ref<Class<Doc>> } | undefined = undefined
 
@@ -214,7 +214,7 @@
             ? title !== ''
               ? title
               : trackingText(departments.string.Orders)
-            : `${await classLabel(tx.objectClass)}${title !== '' ? '：' + title : ''}`,
+            : `${await classLabel(tx.objectClass)}${title !== '' ? ($languageStore === 'zh' ? '：' : ': ') + title : ''}`,
           objectId: target
         })
       }

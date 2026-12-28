@@ -21,10 +21,8 @@ export function readProspectFilter (query?: Record<string, string | null>): Pros
 export function matchesProspectFilter (prospect: Prospect, filter: ProspectFilter | undefined, now: Date): boolean {
   if (filter === undefined) return true
   const { field, value } = filter
-  if (field !== 'period') {
-    const text = (prospect[field] ?? '').trim()
-    return (text !== '' ? text : '未填写') === value
-  }
+  // '' stands for an empty field (see prospectStats).
+  if (field !== 'period') return (prospect[field] ?? '').trim() === value
   if (value !== 'week' && value !== 'month') return true
   const start = new Date(now.getFullYear(), now.getMonth(), value === 'month' ? 1 : now.getDate())
   if (value === 'week') start.setDate(start.getDate() - ((start.getDay() + 6) % 7))

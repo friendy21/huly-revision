@@ -1,6 +1,7 @@
 // Copyright © 2026 Auraplex. Licensed under the Eclipse Public License, Version 2.0.
 import { csvPriceRows, pdfPriceLines, type PriceSource } from './referencePriceImport'
 import { readWorkbookRows } from './stockWorkbook'
+import { tt } from './tr'
 
 function worksheetText (cells: Record<string, { text: string, type: string }>): string {
   return Object.keys(cells)
@@ -15,6 +16,7 @@ async function pdfRows (file: File): Promise<PriceSource[]> {
   const task = getDocument({
     data: new Uint8Array(await file.arrayBuffer()),
     disableFontFace: true,
+    // pdfjs-dist 4.x has no WebAssembly option; if it is upgraded to 5.x, add useWasm: false here.
     isOffscreenCanvasSupported: false,
     useWorkerFetch: false
   })
@@ -64,6 +66,6 @@ export async function readPriceFile (file: File): Promise<PriceSource[]> {
         text: cells.join('\t')
       }))
     default:
-      throw new Error('请选择 PDF、Excel 或 CSV 文件')
+      throw new Error(tt('请选择 PDF、Excel 或 CSV 文件'))
   }
 }

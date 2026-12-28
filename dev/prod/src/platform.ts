@@ -287,7 +287,7 @@ const PASSWORD_REQUIREMENTS: Record<NonNullable<Config['PASSWORD_STRICTNESS']>, 
   }
 }
 
-function configureI18n(): void {
+function configureI18n (): void {
   // Add localization
   addStringsLoader(
     platformId,
@@ -392,9 +392,18 @@ function configureI18n(): void {
   )
   addStringsLoader(loveId, async (lang: string) => await import(`@hcengineering/love-assets/lang/${lang}.json`))
   addStringsLoader(printId, async (lang: string) => await import(`@hcengineering/print-assets/lang/${lang}.json`))
-  addStringsLoader(materialsId, async (lang: string) => await import(`@hcengineering/materials-assets/lang/${lang}.json`))
-  addStringsLoader(prospectsId, async (lang: string) => await import(`@hcengineering/prospects-assets/lang/${lang}.json`))
-  addStringsLoader(departmentsId, async (lang: string) => await import(`@hcengineering/departments-assets/lang/${lang}.json`))
+  addStringsLoader(
+    materialsId,
+    async (lang: string) => await import(`@hcengineering/materials-assets/lang/${lang}.json`)
+  )
+  addStringsLoader(
+    prospectsId,
+    async (lang: string) => await import(`@hcengineering/prospects-assets/lang/${lang}.json`)
+  )
+  addStringsLoader(
+    departmentsId,
+    async (lang: string) => await import(`@hcengineering/departments-assets/lang/${lang}.json`)
+  )
   addStringsLoader(shareId, async (lang: string) => await import(`@hcengineering/share-assets/lang/${lang}.json`))
   addStringsLoader(whatsappId, async (lang: string) => await import(`@hcengineering/whatsapp-assets/lang/${lang}.json`))
   addStringsLoader(exportId, async (lang: string) => await import(`@hcengineering/export-assets/lang/${lang}.json`))
@@ -433,7 +442,7 @@ function configureI18n(): void {
   addStringsLoader(ratingId, async (lang: string) => await import(`@hcengineering/rating-assets/lang/${lang}.json`))
 }
 
-export async function configurePlatform() {
+export async function configurePlatform () {
   setMetadata(platform.metadata.LoadHelper, async (loader) => {
     for (let i = 0; i < 5; i++) {
       try {
@@ -449,7 +458,7 @@ export async function configurePlatform() {
   })
   configureI18n()
   // Inbox notifications may arrive before the WhatsApp application is opened.
-  await Promise.all(['zh', 'en'].map((language) => translate(whatsapp.string.NewMessage, {}, language, true)))
+  await Promise.all(['zh', 'en'].map(async (language) => await translate(whatsapp.string.NewMessage, {}, language, true)))
 
   const config: Config = await loadServerConfig(configs[clientType ?? ''] ?? '/config.json')
   const branding: BrandingMap =
@@ -465,9 +474,7 @@ export async function configurePlatform() {
   window.document.title = title
 
   // Keep the installation metadata from index.ejs on every host.
-  const links = (myBranding.links ?? []).filter(({ rel }) =>
-    rel !== 'manifest' && rel !== 'apple-touch-icon'
-  )
+  const links = (myBranding.links ?? []).filter(({ rel }) => rel !== 'manifest' && rel !== 'apple-touch-icon')
   if (links.length > 0) {
     // remove the default favicon
     // it's only needed for Safari which cannot use dynamically added links for favicons
@@ -517,9 +524,13 @@ export async function configurePlatform() {
   setMetadata(presentation.metadata.StatsUrl, config.STATS_URL)
   setMetadata(presentation.metadata.LinkPreviewUrl, config.LINK_PREVIEW_URL)
   setMetadata(presentation.metadata.MailUrl, config.MAIL_URL)
-  setMetadata(presentation.metadata.SignupUrl, config.SIGNUP_URL ?? '')
+  // Auraplex: sign up on this server unless SIGNUP_URL says otherwise.
+  setMetadata(presentation.metadata.SignupUrl, config.SIGNUP_URL ?? `${window.location.origin}/login/signup`)
 
-  const disabledFeatures = (config.DISABLED_FEATURES ??'').split(',').map(it => it.trim()).filter(it => it.length > 0)
+  const disabledFeatures = (config.DISABLED_FEATURES ?? '')
+    .split(',')
+    .map((it) => it.trim())
+    .filter((it) => it.length > 0)
   setMetadata(presentation.metadata.DisabledFeatures, new Set(disabledFeatures))
 
   setMetadata(recorder.metadata.StreamUrl, config.STREAM_URL)
@@ -604,7 +615,10 @@ export async function configurePlatform() {
     async () => await import(/* webpackChunkName: "workbench" */ '@hcengineering/workbench-resources')
   )
   addLocation(viewId, async () => await import(/* webpackChunkName: "view" */ '@hcengineering/view-resources'))
-  addLocation(converterId, async () => await import(/* webpackChunkName: "converter" */ '@hcengineering/converter-resources'))
+  addLocation(
+    converterId,
+    async () => await import(/* webpackChunkName: "converter" */ '@hcengineering/converter-resources')
+  )
   addLocation(taskId, async () => await import(/* webpackChunkName: "task" */ '@hcengineering/task-resources'))
   addLocation(contactId, async () => await import(/* webpackChunkName: "contact" */ '@hcengineering/contact-resources'))
   addLocation(chunterId, async () => await import(/* webpackChunkName: "chunter" */ '@hcengineering/chunter-resources'))
@@ -694,11 +708,23 @@ export async function configurePlatform() {
   )
   addLocation(loveId, async () => await import(/* webpackChunkName: "love" */ '@hcengineering/love-resources'))
   addLocation(printId, async () => await import(/* webpackChunkName: "print" */ '@hcengineering/print-resources'))
-  addLocation(materialsId, async () => await import(/* webpackChunkName: "materials" */ '@hcengineering/materials-resources'))
-  addLocation(prospectsId, async () => await import(/* webpackChunkName: "prospects" */ '@hcengineering/prospects-resources'))
-  addLocation(departmentsId, async () => await import(/* webpackChunkName: "departments" */ '@hcengineering/departments-resources'))
+  addLocation(
+    materialsId,
+    async () => await import(/* webpackChunkName: "materials" */ '@hcengineering/materials-resources')
+  )
+  addLocation(
+    prospectsId,
+    async () => await import(/* webpackChunkName: "prospects" */ '@hcengineering/prospects-resources')
+  )
+  addLocation(
+    departmentsId,
+    async () => await import(/* webpackChunkName: "departments" */ '@hcengineering/departments-resources')
+  )
   addLocation(shareId, async () => await import(/* webpackChunkName: "share" */ '@hcengineering/share-resources'))
-  addLocation(whatsappId, async () => await import(/* webpackChunkName: "whatsapp" */ '@hcengineering/whatsapp-resources'))
+  addLocation(
+    whatsappId,
+    async () => await import(/* webpackChunkName: "whatsapp" */ '@hcengineering/whatsapp-resources')
+  )
   addLocation(exportId, async () => await import(/* webpackChunkName: "export" */ '@hcengineering/export-resources'))
   addLocation(
     textEditorId,

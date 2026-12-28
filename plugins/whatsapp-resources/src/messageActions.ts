@@ -20,7 +20,13 @@ export function newestPin<T extends { pinnedUntil?: number, pinnedOn?: number, r
   )
 }
 
-export const revokedPlaceholder = '（已撤回 / Revoked）'
+export const revokedPlaceholder = '[Revoked]'
+// Older versions stored this bilingual placeholder for revoked messages; keep recognising it.
+const legacyRevokedPlaceholder = '（已撤回 / Revoked）'
+
+export function isRevokedPlaceholder (text: string | undefined): boolean {
+  return text === revokedPlaceholder || text === legacyRevokedPlaceholder
+}
 
 export function canEditMessage (outgoing: boolean, sentOn: number, now: number): boolean {
   const age = now - sentOn

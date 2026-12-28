@@ -41,7 +41,7 @@ export class Sender {
       throw new Error('Prior request is still pending or its result is uncertain')
     }
     const prospect = await this.client.findOne(prospects.class.Prospect, { _id: prospectId as Ref<Prospect> })
-    if (prospect === undefined) throw new MailUserError('找不到这个客户')
+    if (prospect === undefined) throw new MailUserError('Customer not found')
     const refusal = canSendMail(prospect, Date.now())
     if (refusal !== undefined) throw new MailUserError(refusal)
     const now = Date.now()
@@ -88,7 +88,9 @@ export class Sender {
       id
     )
     if (!(await ops.commit()).result) {
-      throw new MailUserError('这个客户还有一封邮件结果没确认，或 1 分钟内刚发过，请先看发送记录。')
+      throw new MailUserError(
+        'An earlier email to this customer is unconfirmed, or one was sent less than a minute ago. Check the mail history first.'
+      )
     }
     // Once SMTP has been called, a connection error can mean the server accepted the message.
     // Never retry automatically: retain the reservation and ask the user to check the mailbox.

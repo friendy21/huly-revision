@@ -120,6 +120,9 @@ import {
   verifyAllowedServices,
   verifyPassword,
   wrap,
+  endSessions,
+  generateUserToken,
+  sessionExtra,
   updateAllowReadOnlyGuests,
   updateAllowGuestSignUp,
   getWorkspaceByDataId,
@@ -302,7 +305,10 @@ export async function login (
         ? generateToken(
           existingAccount.tfaSecret != null ? NIL_UUID : existingAccount.uuid,
           undefined,
-          existingAccount.tfaSecret != null ? { ...extraToken, tfaAccount: existingAccount.uuid } : extraToken
+          sessionExtra(
+            existingAccount,
+            existingAccount.tfaSecret != null ? { ...extraToken, tfaAccount: existingAccount.uuid } : extraToken
+          )
         )
         : undefined,
       name: getPersonName(person),
@@ -379,7 +385,8 @@ export async function signUp (
 
   const mailURL = getMetadata(accountPlugin.metadata.MAIL_URL)
   const forceConfirmation = mailURL !== undefined && mailURL !== ''
-  if (forceConfirmation && !isMailbox(email)) {
+  // Names without an @ are given out by super admins only, also on a server without mail.
+  if (!isMailbox(email)) {
     throw new PlatformError(new Status(Severity.ERROR, platform.status.BadRequest, {}))
   }
 
@@ -604,7 +611,10 @@ export async function validateOtp (
       ? generateToken(
         targetAccount?.tfaSecret != null ? NIL_UUID : emailSocialId.personUuid,
         undefined,
-        targetAccount?.tfaSecret != null ? { ...extraToken, tfaAccount: emailSocialId.personUuid } : extraToken
+        sessionExtra(
+          targetAccount,
+          targetAccount?.tfaSecret != null ? { ...extraToken, tfaAccount: emailSocialId.personUuid } : extraToken
+        )
       )
       : undefined
 
@@ -648,7 +658,7 @@ function joinSession (ctx: MeasureContext, token: string): Token {
     sub != null ||
     (exp !== undefined && exp * 1000 <= Date.now()) ||
     (nbf !== undefined && nbf * 1000 > Date.now()) ||
-    Object.keys(extra ?? {}).some((key) => key !== 'authMethod' && key !== 'admin')
+    Object.keys(extra ?? {}).some((key) => !['authMethod', 'admin', 'session'].includes(key))
   ) {
     denyJoin()
   }
@@ -789,7 +799,11 @@ export async function listJoinRequests (
     }
     const person = names.get(accountUuid)
     const email = verifiedEmail(emails.filter((it) => it.personUuid === accountUuid))
-    if (!mayApply(accounts.get(accountUuid)) || person === undefined || email === undefined) continue
+    if (!mayApply(accounts.get(accountUuid)) || person === undefined || email === undefined) {
+      // Nobody could approve it, and left waiting it would take the place of a newer one.
+      await db.decideJoinRequest(accountUuid, workspace, account, 'rejected')
+      continue
+    }
     result.push({ accountUuid, createdOn, name: getPersonName(person), email: email.value, verified })
   }
   return result
@@ -913,6 +927,8 @@ export async function resetStaffPassword (
   if (ids.length === 0 || ids.some((it) => it.type !== SocialIdType.EMAIL || it.value.includes('@'))) denyJoin()
   await setPassword(ctx, db, branding, accountUuid, password)
   await resetFailedLoginAttempts(db, accountUuid)
+  // A lost device or a password that others know: whoever is signed in must sign in again.
+  await endSessions(ctx, db, accountUuid)
   ctx.info('Staff password reset', { account: accountUuid, owner })
 }
 
@@ -1042,6 +1058,7 @@ export async function createInvite (
 
   const callerRole = await db.getWorkspaceRole(account, workspace.uuid)
   verifyAllowedRole(callerRole, role, extra)
+  verifyInviter(workspace.uuid, callerRole, extra)
 
   if (autoJoin === true) {
     verifyAllowedServices(['schedule'], extra)
@@ -1058,6 +1075,15 @@ export async function createInvite (
     role,
     autoJoin
   })
+}
+
+/**
+ * Whoever joins with an invite never asks a super admin. While requests are on, only
+ * owners and administrators may therefore invite; services and server admins are not limited.
+ */
+function verifyInviter (workspace: WorkspaceUuid, callerRole: AccountRole | null, extra: any): void {
+  if (workspace !== getMetadata(accountPlugin.metadata.JoinRequestWorkspace) || extra?.service !== undefined) return
+  verifyAllowedRole(callerRole, AccountRole.Maintainer, extra)
 }
 
 // TODO: Temporary solution to prevent spam using sendInvite
@@ -1082,7 +1108,7 @@ export async function sendInvite (
 ): Promise<void> {
   const { email, role, expHours } = params
 
-  if (email == null || email === '' || role == null || !assignableRoles.includes(role)) {
+  if (email == null || !isMailbox(email) || role == null || !assignableRoles.includes(role)) {
     throw new PlatformError(new Status(Severity.ERROR, platform.status.BadRequest, {}))
   }
 
@@ -1100,6 +1126,7 @@ export async function sendInvite (
 
   const callerRole = await db.getWorkspaceRole(account, workspace.uuid)
   verifyAllowedRole(callerRole, role, extra)
+  verifyInviter(workspace.uuid, callerRole, extra)
 
   const inviteLink = await createInviteLink(ctx, db, branding, token, params)
   const inviteEmail = await getInviteEmail(branding, email, inviteLink, workspace, expHours ?? 48, false)
@@ -1175,6 +1202,8 @@ export async function createAccessLink (
   const callerRole = await db.getWorkspaceRole(account, workspace.uuid)
   verifyAllowedRole(callerRole, AccountRole.User, extra)
   verifyAllowedRole(callerRole, role, extra)
+  // Guest links to one meeting or card do not make anyone a member.
+  if (getRolePower(role) >= getRolePower(AccountRole.User)) verifyInviter(workspace.uuid, callerRole, extra)
 
   const newUuid = personalized ? await db.generatePersonUuid() : undefined
 
@@ -1245,6 +1274,7 @@ export async function createInviteLink (
 
   const callerRole = await db.getWorkspaceRole(account, workspace.uuid)
   verifyAllowedRole(callerRole, role, extra)
+  verifyInviter(workspace.uuid, callerRole, extra)
 
   if (autoJoin === true) {
     verifyAllowedServices(['schedule'], extra)
@@ -1324,7 +1354,7 @@ export async function resendInvite (
 ): Promise<void> {
   const { email, role } = params
 
-  if (email == null || email === '' || role == null || !assignableRoles.includes(role)) {
+  if (email == null || !isMailbox(email) || role == null || !assignableRoles.includes(role)) {
     throw new PlatformError(new Status(Severity.ERROR, platform.status.BadRequest, {}))
   }
 
@@ -1344,6 +1374,7 @@ export async function resendInvite (
 
   const callerRole = await db.getWorkspaceRole(account, workspace.uuid)
   verifyAllowedRole(callerRole, role, extra)
+  verifyInviter(workspace.uuid, callerRole, extra)
 
   const expHours = 48
   const newExp = Date.now() + expHours * 60 * 60 * 1000
@@ -1623,7 +1654,7 @@ export async function checkAutoJoin (
       }
 
       if (token === undefined || token === null) {
-        token = generateToken(targetAccount.uuid)
+        token = await generateUserToken(db, targetAccount.uuid)
       }
       return await selectWorkspace(ctx, db, branding, token, { workspaceUrl: workspace.url, kind: 'external' })
     }
@@ -1647,7 +1678,15 @@ export async function checkAutoJoin (
     true
   )
 
-  return await doJoinByInvite(ctx, db, branding, generateToken(account, workspaceUuid), account, workspace, invite)
+  return await doJoinByInvite(
+    ctx,
+    db,
+    branding,
+    await generateUserToken(db, account, workspaceUuid),
+    account,
+    workspace,
+    invite
+  )
 }
 
 /**
@@ -1687,7 +1726,8 @@ export async function signUpJoin (
   // Auto-confirm only when no mail service is configured (dev setups).
   const mailURL = getMetadata(accountPlugin.metadata.MAIL_URL)
   const forceConfirmation = mailURL !== undefined && mailURL !== ''
-  if (forceConfirmation && !isMailbox(email)) {
+  // Names without an @ are given out by super admins only, also on a server without mail.
+  if (!isMailbox(email)) {
     throw new PlatformError(new Status(Severity.ERROR, platform.status.BadRequest, {}))
   }
 
@@ -1732,7 +1772,7 @@ export async function signUpJoin (
     ctx,
     db,
     branding,
-    generateToken(account, workspaceJoinInfo.workspace?.uuid),
+    await generateUserToken(db, account, workspaceJoinInfo.workspace?.uuid),
     account,
     workspaceJoinInfo.workspace,
     workspaceJoinInfo.invite
@@ -1766,7 +1806,7 @@ export async function confirm (
     account,
     name: getPersonName(person),
     socialId,
-    token: generateToken(account)
+    token: await generateUserToken(db, account)
   }
 
   // If invite info was carried through the confirmation token (signUpJoin flow),
@@ -1780,7 +1820,7 @@ export async function confirm (
         ctx,
         db,
         branding,
-        generateToken(account, joinInfo.workspace?.uuid),
+        await generateUserToken(db, account, joinInfo.workspace?.uuid),
         account,
         joinInfo.workspace,
         joinInfo.invite
@@ -1897,9 +1937,13 @@ export async function requestPasswordReset (
   const { mailURL, mailAuth } = getMailUrl()
   const front = getFrontUrl(branding)
 
-  const token = generateToken(account.uuid, undefined, {
-    restoreEmail: normalizedEmail
-  })
+  const token = generateToken(
+    account.uuid,
+    undefined,
+    sessionExtra(account, {
+      restoreEmail: normalizedEmail
+    })
+  )
 
   const link = concatLink(front, `/login/recovery?id=${token}`)
   const lang = branding?.language
@@ -1970,7 +2014,7 @@ export async function requestPasswordSetup (
 
   const { mailURL, mailAuth } = getMailUrl()
   const front = getFrontUrl(branding)
-  const resetToken = generateToken(accountUuid, undefined, { restoreEmail: emailSocialId.value })
+  const resetToken = await generateUserToken(db, accountUuid, undefined, { restoreEmail: emailSocialId.value })
   const link = concatLink(front, `/login/recovery?id=${resetToken}`)
   const lang = branding?.language
   const text = await translate(accountPlugin.string.PasswordSetupText, { link }, lang)
@@ -2208,7 +2252,7 @@ export async function generate2faSecret (
   }
 
   const secret = generateTotpSecret()
-  const app = branding?.title ?? getMetadata(accountPlugin.metadata.ProductName) ?? 'Auraplex'
+  const app = branding?.title ?? getMetadata(accountPlugin.metadata.ProductName) ?? 'Flow Workspace'
   const url = getTotpUrl(emailSocialId.value, app, secret)
 
   return { secret, url }
@@ -3127,7 +3171,7 @@ async function createApiToken (
   const expSec = Math.floor(expiresOn / 1000)
 
   const id = randomUUID()
-  const apiToken = generateToken(account, workspaceUuid, { apiTokenId: id }, undefined, { exp: expSec })
+  const apiToken = await generateUserToken(db, account, workspaceUuid, { apiTokenId: id }, { exp: expSec })
 
   await db.apiToken.insertOne({
     id,
@@ -3328,7 +3372,7 @@ export async function refreshHulyAssistantToken (
     key
   }
 
-  const secret = generateToken(account, undefined, { userAiAssistant: 'true' })
+  const secret = await generateUserToken(db, account, undefined, { userAiAssistant: 'true' })
 
   const existingToken = await db.integrationSecret.findOne(integrationSecretKey)
 

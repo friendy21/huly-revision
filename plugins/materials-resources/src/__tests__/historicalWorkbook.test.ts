@@ -68,7 +68,7 @@ test('reads generated Excel dates, text dates and real quantities while ignoring
 
 test('checks the specified part number and header and filters temporary/non-Excel files', () => {
   expect(() => readHistoricalWorkbook(workbook())).toThrow('C3')
-  expect(() => readHistoricalWorkbook(workbook('FAKE', ['Not the header']))).toThrow('第 9 行')
+  expect(() => readHistoricalWorkbook(workbook('FAKE', ['Not the header']))).toThrow('row 9')
   const fake = (name: string, path: string) => ({ name, webkitRelativePath: path }) as File
   expect(
     historicalFiles([

@@ -89,21 +89,26 @@
     disabled?: boolean
   }
 
-  const docsLink = getMetadata(support.metadata.DocsLink) ?? ''
-  const privacyLink = getMetadata(support.metadata.PrivacyPolicyLink) ?? ''
-  const bugLink = getMetadata(support.metadata.ReportBugLink) ?? ''
-  const contactLink = getMetadata(support.metadata.SupportLink) ?? ''
+  // Auraplex: help links come from the branding "support" section; a link left empty is not shown.
+  const docsHref = getMetadata(support.metadata.DocsLink) ?? ''
+  const privacyHref = getMetadata(support.metadata.PrivacyPolicyLink) ?? ''
+  const bugHref = getMetadata(support.metadata.ReportBugLink) ?? ''
+  const contactHref = getMetadata(support.metadata.SupportLink) ?? ''
 
-  const allCards: HelpCard[] = [
-    {
-      icon: DocumentationIcon,
-      title: workbench.string.Documentation,
-      description: workbench.string.OpenPlatformGuide,
-      onClick: () => {
-        window.open(getMetadata(support.metadata.DocsLink), '_blank')
-        Analytics.handleEvent(WorkbenchEvents.DocumentationOpened)
-      }
-    },
+  const cards: HelpCard[] = [
+    ...(docsHref !== ''
+      ? [
+          {
+            icon: DocumentationIcon,
+            title: workbench.string.Documentation,
+            description: workbench.string.OpenPlatformGuide,
+            onClick: () => {
+              window.open(docsHref, '_blank')
+              Analytics.handleEvent(WorkbenchEvents.DocumentationOpened)
+            }
+          }
+        ]
+      : []),
     {
       icon: view.icon.Setting,
       title: setting.string.Settings,
@@ -120,7 +125,6 @@
       }
     }
   ]
-  const cards = allCards.filter((card) => card.icon !== DocumentationIcon || docsLink !== '')
 </script>
 
 <div class="helpAndSupportPopup">
@@ -209,18 +213,18 @@
     </Scroller>
   {/if}
   <div class="footer">
-    {#if privacyLink !== ''}
-      <a href={privacyLink} target="_blank">
+    {#if privacyHref !== ''}
+      <a href={privacyHref} target="_blank">
         <Button id="privacy-policy" kind={'ghost'} label={support.string.PrivacyPolicy} stopPropagation={false} />
       </a>
     {/if}
-    {#if bugLink !== ''}
-      <a href={bugLink} target="_blank">
+    {#if bugHref !== ''}
+      <a href={bugHref} target="_blank">
         <Button id="report-a-bug" kind={'primary'} label={support.string.ReportBug} stopPropagation={false} />
       </a>
     {/if}
-    {#if contactLink !== ''}
-      <a href={contactLink} target="_blank">
+    {#if contactHref !== ''}
+      <a href={contactHref} target="_blank">
         <Button
           id="contact-us"
           icon={support.icon.Support}

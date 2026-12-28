@@ -41,7 +41,7 @@ test('shows changed fields and preserves a missing minimum column', () => {
   }
   const changes = importFieldChanges(imported, existing)
   expect(changes).toEqual([
-    { label: '名称', before: 'Old', after: 'New' },
-    { label: '型号', before: 'Old model', after: 'New model' }
+    { label: 'Name', before: 'Old', after: 'New' },
+    { label: 'Model', before: 'Old model', after: 'New model' }
   ])
 })

@@ -63,9 +63,16 @@
   let loading = false
   let error: any
   let counter = 0
+  let boundaryKey = 0
 
   function updateComponent(_is: AnyComponent | AnySvelteComponent): void {
     const current = ++counter
+    // A new component starts without the previous one's error. A boundary that caught an error stays
+    // empty, so it is rebuilt, even when the new id resolves to the same component.
+    if (error != null) {
+      error = undefined
+      boundaryKey++
+    }
     if (_is == null) {
       Ctor = undefined
       error = new Error('is not defined')
@@ -113,54 +120,57 @@
       {/if}
     {/if}
   {:else if Ctor != null}
-    <svelte:boundary
-      onerror={(err) => {
-        console.error(err)
-        error = err
-      }}
-    >
-      {#if $$slots.default !== undefined}
-        <svelte:component
-          this={Ctor}
-          bind:this={innerRef}
-          {..._props}
-          {inline}
-          {disabled}
-          on:change
-          on:close
-          on:open
-          on:click
-          on:delete
-          on:action
-          on:valid
-          on:validate
-          on:submit
-          on:select
-          on:loaded
-        >
-          <slot />
-        </svelte:component>
-      {:else}
-        <svelte:component
-          this={Ctor}
-          bind:this={innerRef}
-          {..._props}
-          {inline}
-          {disabled}
-          on:change
-          on:close
-          on:open
-          on:click
-          on:delete
-          on:action
-          on:valid
-          on:validate
-          on:submit
-          on:select
-          on:loaded
-        />
-      {/if}
-    </svelte:boundary>
+    <!-- Rebuilt after an error (see updateComponent): a boundary that caught one stays empty. -->
+    {#key boundaryKey}
+      <svelte:boundary
+        onerror={(err) => {
+          console.error(err)
+          error = err
+        }}
+      >
+        {#if $$slots.default !== undefined}
+          <svelte:component
+            this={Ctor}
+            bind:this={innerRef}
+            {..._props}
+            {inline}
+            {disabled}
+            on:change
+            on:close
+            on:open
+            on:click
+            on:delete
+            on:action
+            on:valid
+            on:validate
+            on:submit
+            on:select
+            on:loaded
+          >
+            <slot />
+          </svelte:component>
+        {:else}
+          <svelte:component
+            this={Ctor}
+            bind:this={innerRef}
+            {..._props}
+            {inline}
+            {disabled}
+            on:change
+            on:close
+            on:open
+            on:click
+            on:delete
+            on:action
+            on:valid
+            on:validate
+            on:submit
+            on:select
+            on:loaded
+          />
+        {/if}
+      </svelte:boundary>
+    {/key}
   {/if}
 {/if}
 {#if error != null}

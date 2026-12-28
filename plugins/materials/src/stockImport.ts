@@ -70,24 +70,28 @@ export function previewStockRows (
   })
 }
 
-/** Shows only fields that the importer will actually change. */
+/** Shows only fields that the importer will actually change. Labels are English; the import page translates them. */
 export function importFieldChanges (
   row: StockImportRow,
   existing: Material | undefined
 ): Array<{ label: string, before: string, after: string }> {
   if (existing === undefined) return []
   const pairs: Array<[string, string | number | undefined | null, string | number | undefined | null]> = [
-    ['编号', existing.code, row.code.trim()],
-    ['名称', existing.name, row.name.trim()],
-    ['型号', existing.model, row.model ?? ''],
-    ['品牌', existing.brand, row.brand ?? ''],
-    ['类别', existing.category, row.category ?? ''],
-    ['组别', existing.group, row.group ?? ''],
-    ['货架', existing.rack, row.rack ?? ''],
-    ['层', existing.level, row.level ?? '']
+    ['Code', existing.code, row.code.trim()],
+    ['Name', existing.name, row.name.trim()],
+    ['Model', existing.model, row.model ?? ''],
+    ['Brand', existing.brand, row.brand ?? ''],
+    ['Category', existing.category, row.category ?? ''],
+    ['Group', existing.group, row.group ?? ''],
+    ['Rack', existing.rack, row.rack ?? ''],
+    ['Level', existing.level, row.level ?? '']
   ]
   if (row.minimumPresent !== false) {
-    pairs.push(['最低库存', existing.minimumStock, row.minimum.trim() === '' ? undefined : parseQuantity(row.minimum)])
+    pairs.push([
+      'Minimum stock',
+      existing.minimumStock,
+      row.minimum.trim() === '' ? undefined : parseQuantity(row.minimum)
+    ])
   }
   return pairs
     .filter(([, oldValue, newValue]) => (oldValue ?? '') !== (newValue ?? ''))

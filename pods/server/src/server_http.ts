@@ -23,6 +23,7 @@ import {
   generateId,
   platformNow,
   systemAccountUuid,
+  type AccountUuid,
   type MeasureContext,
   type Tx,
   type WorkspaceIds,
@@ -298,6 +299,22 @@ export function startHttpServer (
           })
           res.writeHead(200)
           res.end()
+          return
+        }
+        case 'close-sessions': {
+          const account = req.query.account
+          if (typeof account !== 'string' || account === '') break
+          sessions.closeAccountSessions(ctx, account as AccountUuid).then(
+            () => {
+              res.writeHead(200)
+              res.end()
+            },
+            (err) => {
+              ctx.error('error', { err })
+              res.writeHead(500)
+              res.end()
+            }
+          )
           return
         }
         case 'reboot': {

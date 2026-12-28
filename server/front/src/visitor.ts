@@ -3,15 +3,13 @@
 // The visitor page: whoever scans the visitor QR code of an order sees the progress of that one order.
 // There is no sign-in and no workspace token in the browser; this server checks the key and picks the fields.
 import { randomBytes } from 'crypto'
-import { getClient as getAccountClient } from '@hcengineering/account-client'
-import { SortingOrder, systemAccountUuid, type Ref, type WorkspaceUuid } from '@hcengineering/core'
+import { SortingOrder, type Ref, type WorkspaceUuid } from '@hcengineering/core'
 import departments, { orderExpectedEnd, type Order, type OrderPhoto, type OrderShare } from '@hcengineering/departments'
-import { createClient } from '@hcengineering/server-client'
-import { generateToken } from '@hcengineering/server-token'
 import type { Express, Request, Response } from 'express'
-import { createGuardedCache } from './guardedCache'
+import { clientAddress, createGuardedCache, createLimiter } from './guardedCache'
 import { keyMatches } from './tv'
 import { visitorPage } from './visitorPage'
+import { openWorkspace } from './workspaceRead'
 
 export type VisitPhoto = Pick<OrderPhoto, '_id' | 'stage' | 'createdOn' | 'thumb'>
 export interface VisitData {
@@ -52,65 +50,67 @@ export function buildVisit ({ order, photos }: VisitData, now: number): Record<s
 
 const maxPhotos = 24
 function database (accountsUrl: string): VisitSource {
-  const read = async <T>(
-    workspace: WorkspaceUuid,
-    use: (client: Awaited<ReturnType<typeof createClient>>) => Promise<T>
-  ): Promise<T> => {
-    const token = generateToken(systemAccountUuid, workspace, { service: 'visitor' })
-    const login = await getAccountClient(accountsUrl, token, 5000).selectWorkspace('', 'internal')
-    if (login === undefined) throw new Error('workspace not found')
-    const client = await createClient(login.endpoint, token, undefined, 5000)
-    try {
-      return await use(client)
-    } finally {
-      await client.close()
-    }
-  }
   return {
-    shares: async (workspace) =>
-      await read(workspace, async (client) =>
-        (await client.findAll(departments.class.OrderShare, {})).filter((it) => it.key !== '')
-      ),
-    order: async (workspace, id) =>
-      await read(workspace, async (client) => {
-        const order = (await client.findAll(departments.class.Order, { _id: id }))[0]
-        if (order === undefined) return undefined
-        const photos = await client.findAll(
-          departments.class.OrderPhoto,
-          { order: id, hidden: { $ne: true } },
-          { sort: { createdOn: SortingOrder.Descending }, limit: maxPhotos }
-        )
-        return { order, photos }
-      })
+    shares: async (workspace) => {
+      const reader = await openWorkspace(accountsUrl, workspace, 'visitor')
+      const found = (await reader?.find(departments.class.OrderShare, {})) ?? []
+      return found.filter((it) => it.key !== '')
+    },
+    order: async (workspace, id) => {
+      const reader = await openWorkspace(accountsUrl, workspace, 'visitor')
+      const order = (await reader?.find(departments.class.Order, { _id: id }))?.[0]
+      if (reader === undefined || order === undefined) return undefined
+      const photos = await reader.find(
+        departments.class.OrderPhoto,
+        { order: id, hidden: { $ne: true } },
+        { sort: { createdOn: SortingOrder.Descending }, limit: maxPhotos }
+      )
+      return { order, photos }
+    }
   }
 }
 
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 const keyPattern = /^[0-9a-f]{48}$/
 const ttl = 10_000
+const orderStale = 60_000
 
 export function registerVisitor (
   app: Express,
   accountsUrl: string,
   source: VisitSource = database(accountsUrl),
-  onError: (err: any) => void = () => {}
+  onError: (err: any) => void = () => {},
+  proxies = 1
 ): void {
   // Many visitors, or someone guessing, cause at most one read every few seconds.
   const shares = createGuardedCache(200, ttl, async (ws) => await source.shares(ws as WorkspaceUuid))
-  const orders = createGuardedCache(50, ttl, async (id) => {
-    const [workspace, order] = id.split('/')
-    return await source.order(workspace as WorkspaceUuid, order as Ref<Order>)
-  })
+  const orders = createGuardedCache(
+    50,
+    ttl,
+    async (id) => {
+      const [workspace, order] = id.split('/')
+      return await source.order(workspace as WorkspaceUuid, order as Ref<Order>)
+    },
+    orderStale
+  )
+  // Wrong keys only. A working link that was used a moment ago passes in any case.
+  const refusals = createLimiter(60, 10 * 60 * 1000)
   /** The order this key opens, or undefined; every kind of refusal looks the same from outside. */
-  const visit = async (req: Request): Promise<VisitData | undefined> => {
+  const visit = async (req: Request): Promise<VisitData | 'busy' | undefined> => {
     const workspace = req.headers['x-visit-workspace']
     const key = req.headers['x-visit-key']
     if (typeof workspace !== 'string' || !uuid.test(workspace) || typeof key !== 'string' || !keyPattern.test(key)) {
       return undefined
     }
     // Only the keys of the links are read here; the order follows once one of them fits.
-    const share = (await shares.get(workspace)).find((it) => keyMatches(it.key, key))
-    if (share === undefined) return undefined
+    const fits = (it: Pick<OrderShare, 'key'>): boolean => keyMatches(it.key, key)
+    const caller = clientAddress(req, proxies)
+    if (!refusals.allowed(caller) && shares.last(workspace)?.some(fits) !== true) return 'busy'
+    const share = (await shares.get(workspace)).find(fits)
+    if (share === undefined) {
+      refusals.count(caller)
+      return undefined
+    }
     shares.trust(workspace)
     const data = await orders.get(workspace + '/' + share.order)
     return data === undefined || data.order.state === 'cancelled' ? undefined : data
@@ -135,6 +135,7 @@ export function registerVisitor (
         res.setHeader('Cache-Control', 'no-store')
         const data = await visit(req)
         if (data === undefined) res.sendStatus(403)
+        else if (data === 'busy') res.sendStatus(429)
         else reply(data, req, res)
       })().catch((err) => {
         onError(err)

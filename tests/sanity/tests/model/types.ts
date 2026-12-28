@@ -12,7 +12,7 @@ export type SpaceTypes =
   | 'Products'
   | 'Recruiting'
   | 'Leads'
-  | 'Tracker'
+  | 'Projects'
   | 'Boards'
   | 'Github'
 

@@ -86,7 +86,7 @@
   }
   $: void updateLanguage($languageStore)
 
-  /** Orders: one per customer order, moving 销售 → 设计 → 生产 → 工程 → 培训. The server checks every button. */
+  /** Orders: one per customer order, moving Sales → Design → Production → Engineering → Training. The server checks every button. */
   const client = getClient()
   const hierarchy = client.getHierarchy()
   const dashboardList = dashboardListFilter('orders', 'orders')
@@ -556,7 +556,7 @@
       clearInterval(timer)
     }
   })
-  // Countdown for a stage with a time limit: 还剩 N 天 / 不到 1 天 / 超时 N 天.
+  // Countdown for a stage with a time limit: N days left / under 1 day / N days overdue.
   $: countdown = (
     s: { status: string, startedOn?: number, limitDays?: number } | undefined
   ): { text: string, late: boolean } | undefined => {
@@ -1652,7 +1652,7 @@
           {#each contacts(selected) as c (c.stage.id)}
             {@const wa = whatsapp(c.who)}
             <li>
-              <span>{c.stage.name}：{name(c.who)}</span>
+              <span>{c.stage.name}{L('：', ': ')}{name(c.who)}</span>
               {#if c.who !== me.uuid}<Button
                   kind="regular"
                   label={departments.string.OrderPage28}
@@ -1686,20 +1686,22 @@
               {@const a = entry.action}
               <li>
                 <span class="hint">{time(a.createdOn ?? a.modifiedOn)}</span>
-                {a.auto === true && a.kind !== 'takeover'
-                  ? local(departments.string.OrderAutomatic)
-                  : name(a.actor)}：{a.kind === 'complete' && a.auto === true
-                    ? local(departments.string.OrderPaymentCompletedStage)
-                    : a.kind === 'complete' && selected.stages.find((item) => item.id === a.stage)?.approval
-                      ? local(departments.string.OrderApprovalSubmitted)
-                      : kindText[a.kind]}（{selected.stages.find((s) => s.id === a.stage)?.name ?? ''}{a.kind === 'return'
-                        ? ` → ${selected.stages.find((s) => s.id === a.target)?.name ?? ''}`
-                        : ''}{a.kind === 'assign' ? ` → ${name(a.assignee)}` : ''}{a.kind === 'insert' ||
+                {a.auto === true && a.kind !== 'takeover' ? local(departments.string.OrderAutomatic) : name(a.actor)}{L(
+                  '：',
+                  ': '
+                )}{a.kind === 'complete' && a.auto === true
+                  ? local(departments.string.OrderPaymentCompletedStage)
+                  : a.kind === 'complete' && selected.stages.find((item) => item.id === a.stage)?.approval
+                    ? local(departments.string.OrderApprovalSubmitted)
+                    : kindText[a.kind]}{L('（', ' (')}{selected.stages.find((s) => s.id === a.stage)?.name ??
+                  ''}{a.kind === 'return'
+                    ? ` → ${selected.stages.find((s) => s.id === a.target)?.name ?? ''}`
+                    : ''}{a.kind === 'assign' ? ` → ${name(a.assignee)}` : ''}{a.kind === 'insert' ||
                 a.kind.startsWith('step')
-                          ? ` → ${a.name ?? ''}`
-                          : ''}）{a.kind === 'takeover'
-                            ? ' · ' + local(departments.string.OrderFormerAssignee, { person: name(a.previousAssignee) })
-                            : ''}{a.reason ? `：${a.reason}` : ''}
+                      ? ` → ${a.name ?? ''}`
+                      : ''}{L('）', ')')}{a.kind === 'takeover'
+                        ? ' · ' + local(departments.string.OrderFormerAssignee, { person: name(a.previousAssignee) })
+                        : ''}{a.reason ? L('：', ': ') + a.reason : ''}
               </li>
             {:else if entry.photo !== undefined}
               {@const photo = entry.photo}

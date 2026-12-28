@@ -11,7 +11,7 @@
         "MemberCount": "{count, plural, =0 {직원 없음} =1 {직원 1명} other {직원 #명}}",
         "AssignLead": "팀 리더 지정",
         "TeamLeadTooltip": "{value}",
-        "HRApplication": "인사 관리 (베타)",
+        "HRApplication": "인사 관리",
         "MoveStaff": "직원 이동",
         "MoveStaffDescr": "{current}에서 {department}(으)로 직원을 이동하시겠습니까?",
         "Departments": "부서",

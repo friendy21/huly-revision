@@ -8,6 +8,7 @@ export function readWahaDisplay (message: Record<string, unknown>): WhatsappMess
   const poll =
     ['poll', 'poll_creation'].includes(type) ||
     Object.keys(data?.message ?? {}).some((key) => /^pollCreationMessage(V[0-9]+)?$/.test(key))
+  // Older versions wrote the bilingual placeholder; it stays recognised for messages stored then.
   const revoked =
     ['revoked', 'revoke'].includes(type) || message.body === '[Revoked]' || message.body === '（已撤回 / Revoked）'
   const sticker = type === 'sticker' || data?.message?.stickerMessage != null

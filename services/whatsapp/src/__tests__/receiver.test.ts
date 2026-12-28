@@ -145,7 +145,7 @@ const incoming: IncomingMessage = {
   wamid: 'wamid.unique',
   phone: '6588880001',
   name: 'Remote name',
-  content: '<script>你好</script>',
+  content: '<script>Hello</script>',
   timestamp: 1700000000000
 }
 
@@ -244,7 +244,7 @@ it('keeps a failure when an older sent callback arrives afterwards', async () =>
         wamid: 'wamid.failed',
         status: 'failed',
         errorCode: '131026',
-        errorMessage: '消息发送失败，请检查账号配置或稍后重试。'
+        errorMessage: 'The message could not be sent. Check the account configuration or try again later.'
       }
     ]
   })

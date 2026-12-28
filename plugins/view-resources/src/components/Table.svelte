@@ -56,6 +56,14 @@
   import { getResource } from '@hcengineering/platform'
   import { canChangeAttribute } from '../permissions'
 
+  // Svelte 5 calls an action's update() only when its argument reads changed state, and a new closure
+  // reads nothing. Listing the values the closure uses keeps Svelte 4's behaviour: lazyObserver re-arms
+  // when a row moves (sorting, live reorder).
+  const withDeps = <T,>(cb: T, ...deps: unknown[]): T => {
+    void deps
+    return cb
+  }
+
   export let _class: Ref<Class<Doc>>
   export let query: DocumentQuery<Doc>
   export let enableChecking: boolean = false
@@ -190,7 +198,14 @@
     resultOptions = p
   })
 
-  $: dispatch('content', objects)
+  // Svelte 4 dropped the event sent while the table is created (objects is still empty then);
+  // Svelte 5 delivers it, and Attachments would switch to its empty drop zone and destroy this table.
+  let contentReady = false
+  const sendContent = (value: Doc[]): void => {
+    if (contentReady) dispatch('content', value)
+    contentReady = true
+  }
+  $: sendContent(objects)
 
   const qSlow = createQuery()
   $: qSlow.query(
@@ -469,11 +484,15 @@
             on:focus={() => {}}
             bind:this={refs[row]}
             on:contextmenu={contextHandler(object, row)}
-            use:lazyObserver={(val) => {
-              if (val && row >= rowLimit) {
-                rowLimit = row + 10
-              }
-            }}
+            use:lazyObserver={withDeps(
+              (val) => {
+                if (val && row >= rowLimit) {
+                  rowLimit = row + 10
+                }
+              },
+              row,
+              rowLimit
+            )}
           >
             {#if enableChecking || showNotification}
               <td class="relative">

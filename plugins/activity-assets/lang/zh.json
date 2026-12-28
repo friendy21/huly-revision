@@ -44,7 +44,7 @@
     "AddReaction": "添加回应",
     "SaveForLater": "稍后保存",
     "RemoveFromLater": "从保存中移除",
-    "ReactionNotificationTitle": "反應於 {title}",
+    "ReactionNotificationTitle": "回应了 {title}",
     "ReactionNotificationBody": "{senderName}: {reaction}",
     "NewObject": "新 {object}",
     "RemovedObject": "移除 {object}",

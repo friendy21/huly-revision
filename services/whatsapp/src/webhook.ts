@@ -102,7 +102,7 @@ export function parseWebhook (payload: unknown): WebhookBatch {
           phone,
           name,
           timestamp,
-          content: type === 'text' ? message.text.body : '[不支持的消息类型: ' + type + ']'
+          content: type === 'text' ? message.text.body : '[Unsupported message type: ' + type + ']'
         })
       }
       if (value.statuses !== undefined && !Array.isArray(value.statuses)) throw new Error('Invalid statuses')
@@ -115,7 +115,10 @@ export function parseWebhook (payload: unknown): WebhookBatch {
           wamid: status.id,
           status: status.status,
           errorCode: status.errors?.[0]?.code !== undefined ? String(status.errors[0].code) : undefined,
-          errorMessage: status.status === 'failed' ? '消息发送失败，请检查账号配置或稍后重试。' : undefined
+          errorMessage:
+            status.status === 'failed'
+              ? 'The message could not be sent. Check the account configuration or try again later.'
+              : undefined
         })
       }
     }

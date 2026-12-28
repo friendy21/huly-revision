@@ -6,12 +6,12 @@
   import WahaControls from './WahaControls.svelte'
   import whatsapp, { type WhatsappMessageDisplay } from '@hcengineering/whatsapp'
   import { onMount, tick } from 'svelte'
-  import { IconAttachment, Label, WorkSurface, languageStore } from '@hcengineering/ui'
+  import { IconAttachment, Label, Spinner, WorkSurface, languageStore } from '@hcengineering/ui'
   import WahaInvite from './WahaInvite.svelte'
   import WahaGroupManagement from './WahaGroupManagement.svelte'
   import WahaMessageDetails from './WahaMessageDetails.svelte'
   import WahaMessageTrigger from './WahaMessageTrigger.svelte'
-  import { newestPin, quotePreview, revokedPlaceholder, type MessageDraft } from '../messageActions'
+  import { isRevokedPlaceholder, newestPin, quotePreview, type MessageDraft } from '../messageActions'
   import WahaSendMenu from './WahaSendMenu.svelte'
   import WahaAttachment from './WahaAttachment.svelte'
   import VoiceInput from './VoiceInput.svelte'
@@ -53,6 +53,8 @@
   })
   let busy = false
   let error = false
+  // Name of the file being sent to the group, shown while the upload runs ('' when it has none).
+  let sendingFile: string | undefined
   let messageVersion = 0
   let text = ''
   let linkEnabled = false
@@ -167,8 +169,10 @@
         }
         return
       }
-      if (file !== undefined) await sendWahaAttachment(target, file, text)
-      else {
+      if (file !== undefined) {
+        sendingFile = file.name
+        await sendWahaAttachment(target, file, text)
+      } else {
         if (text.trim() === '') return
         await request('groups', 'POST', { group: target, text })
       }
@@ -180,6 +184,7 @@
       error = true
     } finally {
       busy = false
+      sendingFile = undefined
     }
   }
   $: pinned = newestPin(messages, now)
@@ -239,6 +244,16 @@
           />{/if}
         <button class="work-surface-button" on:click={loadMessages}><Label label={s.AuraplexRefreshGroup} /></button>
         {#if error}<p role="alert"><Label label={s.Failed} /></p>{/if}
+        {#if sendingFile !== undefined}
+          <p class="sending" role="status">
+            <Spinner size="small" />
+            <span
+              >{$languageStore === 'zh' ? '正在发送文件' : 'Sending file'}{sendingFile !== ''
+                ? ' ' + sendingFile
+                : ''}…</span
+            >
+          </p>
+        {/if}
         {#if pinned}
           <div class="pinned">
             <strong>{$languageStore === 'zh' ? '置顶消息' : 'Pinned message'}</strong>
@@ -252,7 +267,7 @@
                 message.timestamp * 1000
               ).toLocaleString()}<WahaMessageDetails {message} show="quote" />
               <p>
-                {message.revoked || message.body === revokedPlaceholder
+                {message.revoked || isRevokedPlaceholder(message.body)
                   ? $languageStore === 'zh'
                     ? '消息已撤回'
                     : 'Message revoked'
@@ -406,6 +421,13 @@
     color: var(--theme-text);
   }
   .compose-context span {
+    overflow-wrap: anywhere;
+  }
+  .sending {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    color: var(--theme-dark-color);
     overflow-wrap: anywhere;
   }
   .pinned {

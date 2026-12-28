@@ -46,18 +46,18 @@ export class Forwarder {
       attachedTo: prospectId as Ref<Prospect>,
       direction: 'incoming'
     })
-    if (prospect === undefined || reply === undefined) throw new MailUserError('找不到这封回复')
+    if (prospect === undefined || reply === undefined) throw new MailUserError('Reply not found')
     const recipient = automaticRecipient ?? prospect.owner
-    if (recipient === undefined) throw new MailUserError('请先选择负责人')
+    if (recipient === undefined) throw new MailUserError('Please choose an owner first')
     const to = await this.ownerEmail(recipient, automaticRecipient !== undefined)
-    if (to === undefined || !/^[^\s@,<>]+@[^\s@,<>]+\.[^\s@,<>]+$/.test(to)) throw new MailUserError('负责人没有邮箱')
+    if (to === undefined || !/^[^\s@,<>]+@[^\s@,<>]+\.[^\s@,<>]+$/.test(to)) { throw new MailUserError('The owner has no email address') }
     const subject = `Fwd: ${reply.subject}`.slice(0, 200)
     const body = [
-      `客户 ${prospect.name}（${prospect.company}，${prospect.email}）回复了邮件，由 Auraplex 转给你。`,
+      `Customer ${prospect.name} (${prospect.company}, ${prospect.email}) replied by email. Auraplex forwarded it to you.`,
       '',
-      `发件人：${reply.sender}`,
-      `时间：${new Date(reply.sentAt).toLocaleString('zh-CN', { timeZone: 'Asia/Singapore' })}`,
-      `主题：${reply.subject}`,
+      `From: ${reply.sender}`,
+      `Date: ${new Date(reply.sentAt).toLocaleString('en-GB', { timeZone: 'Asia/Singapore' })}`,
+      `Subject: ${reply.subject}`,
       '',
       reply.body
     ].join('\n')

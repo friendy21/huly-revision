@@ -175,9 +175,9 @@ export class ApplyTxMiddleware extends BaseMiddleware implements Middleware {
       const label = [
         material.code,
         material.name,
-        '库存 / Stock: ' + material.stock,
-        '出入库记录 / Stock activity: ' + realCount,
-        '全部库存记录 / All stock records: ' + movements.length
+        'Stock: ' + material.stock,
+        'Stock activity: ' + realCount,
+        'All stock records: ' + movements.length
       ].join(' · ')
       result.push(recordDelete(material, account.uuid, Date.now(), factory, label), removal)
     }

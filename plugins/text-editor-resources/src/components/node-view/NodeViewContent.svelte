@@ -22,6 +22,6 @@
   const { onContentElement } = getNodeViewContext()
 </script>
 
-<svelte:element this={as} use:onContentElement {...$$restProps}>
+<svelte:element this={as} data-node-view-content="" use:onContentElement {...$$restProps}>
   <slot />
 </svelte:element>

@@ -1,6 +1,6 @@
 <div align="center">
 
-# 🌐 Huly Virtual Network
+# 🌐 Flow Workspace Virtual Network
 
 [![License: EPL 2.0](https://img.shields.io/badge/License-EPL%202.0-blue.svg)](https://opensource.org/licenses/EPL-2.0)
 [![npm version](https://img.shields.io/npm/v/@hcengineering/network-core.svg)](https://www.npmjs.com/package/@hcengineering/network-core)
@@ -13,7 +13,7 @@
 
 Build enterprise-grade distributed systems with automatic service discovery, high availability, and zero-configuration deployment.
 
-[Features](#-why-build-your-product-on-huly-network) • [Quick Start](#-getting-started) • [Documentation](#-documentation) • [Examples](#-examples) • [API Reference](#-api-reference) • [Contributing](#-contributing)
+[Features](#-why-build-your-product-on-flow-workspace-network) • [Quick Start](#-getting-started) • [Documentation](#-documentation) • [Examples](#-examples) • [API Reference](#-api-reference) • [Contributing](#-contributing)
 
 ```mermaid
 flowchart TD
@@ -48,7 +48,7 @@ flowchart TD
 
 ## 📋 Table of Contents
 
-- [Why Huly Network?](#-why-build-your-product-on-huly-network)
+- [Why Flow Workspace Network?](#-why-build-your-product-on-flow-workspace-network)
 - [Overview](#-overview)
 - [Architecture](#-architecture)
 - [Packages](#-packages)
@@ -60,7 +60,7 @@ flowchart TD
 - [Contributing](#-contributing)
 - [License](#-license)
 
-## 🌟 Why Build Your Product on Huly Network?
+## 🌟 Why Build Your Product on Flow Workspace Network?
 
 ### Core Benefits
 
@@ -127,7 +127,7 @@ flowchart TD
 
 ## 🚀 Overview
 
-The Huly Virtual Network is a sophisticated distributed system designed to handle enterprise-scale workloads with the following key capabilities:
+The Flow Workspace Virtual Network is a sophisticated distributed system designed to handle enterprise-scale workloads with the following key capabilities:
 
 - **Distributed Load Balancing**: Intelligent routing and round-robin distribution across multiple physical nodes
 - **Multi-Tenant Architecture**: Secure isolation of containers for user sessions, query engines, and transaction processors
@@ -173,7 +173,7 @@ Agents and containers will automatically reconnect when the network service rest
 
 ### Core Concepts
 
-The Huly Virtual Network operates on three main concepts:
+The Flow Workspace Virtual Network operates on three main concepts:
 
 1. **Network**: Central coordinator that manages agents and routes container requests
 2. **Agents**: Worker nodes that host and manage containers of specific kinds
@@ -206,7 +206,7 @@ The network maintains references to containers. Referenced containers stay activ
 
 ```mermaid
 flowchart TB
-  subgraph Network["Huly Network"]
+  subgraph Network["Flow Workspace Network"]
     NetworkCore["Network Core"]
     Router["Message Router"]
     Registry["Container Registry"]
@@ -1153,7 +1153,7 @@ process.on('SIGINT', async () => {
 
 ### NetworkClient Interface
 
-The `NetworkClient` interface is the main entry point for interacting with the Huly Virtual Network:
+The `NetworkClient` interface is the main entry point for interacting with the Flow Workspace Virtual Network:
 
 - `register(agent)`: Register a NetworkAgent to be processed by the network
 - `agents()`: Get all registered agents with their information
@@ -1476,7 +1476,7 @@ node common/scripts/install-run-rush.js build:watch
 
 ## 🤝 Contributing
 
-We love contributions! Huly Virtual Network is open source and we welcome contributions of all kinds:
+We love contributions! Flow Workspace Virtual Network is open source and we welcome contributions of all kinds:
 
 - 🐛 **Bug Reports**: Found a bug? [Open an issue](https://github.com/hcengineering/huly.net/issues/new?template=bug_report.md)
 - ✨ **Feature Requests**: Have an idea? [Request a feature](https://github.com/hcengineering/huly.net/issues/new?template=feature_request.md)
@@ -1534,7 +1534,7 @@ Learn more about [EPL-2.0](https://www.eclipse.org/legal/epl-2.0/).
 
 ## 🔒 Security
 
-**Important Security Notice**: Huly Network is currently suited for **private cloud installations** within trusted network environments.
+**Important Security Notice**: Flow Workspace Network is currently suited for **private cloud installations** within trusted network environments.
 
 ### Current Security Model
 
@@ -1550,7 +1550,7 @@ For production deployments, we strongly recommend:
 1. **Network Isolation**: Deploy within a private network or VPC
 2. **Firewall Rules**: Restrict access to network ports (default: 3737) using firewall rules
 3. **VPN/Private Network**: Use VPN or private network infrastructure for remote access
-4. **Network Segmentation**: Isolate the Huly Network from public-facing services
+4. **Network Segmentation**: Isolate the Flow Workspace Network from public-facing services
 
 ### Future Security Enhancements
 
@@ -1567,7 +1567,7 @@ If you have specific security requirements or concerns, please [open an issue](h
 
 - Built with [ZeroMQ](https://zeromq.org/) for high-performance messaging
 - Managed with [Rush.js](https://rushjs.io/) for monorepo orchestration
-- Part of the [Huly Platform](https://github.com/hcengineering/platform) ecosystem
+- Part of the [upstream platform](https://github.com/hcengineering/platform) ecosystem
 
 ## 📬 Contact & Support
 
@@ -1577,7 +1577,7 @@ If you have specific security requirements or concerns, please [open an issue](h
 
 ## 📊 Project Status
 
-This project is actively maintained and used in production by the Huly Platform. We welcome contributions and feedback!
+This project is actively maintained and used in production by the Flow Workspace platform. We welcome contributions and feedback!
 
 ## ⭐ Star History
 
@@ -1587,7 +1587,7 @@ If you find this project useful, please consider giving it a star! It helps othe
 
 ## 🔗 Related Projects
 
-- **[Huly Platform](https://github.com/hcengineering/platform)** - The main Huly platform that uses this network
+- **[Upstream Platform](https://github.com/hcengineering/platform)** - The main upstream platform that uses this network
 - **[ZeroMQ](https://zeromq.org/)** - High-performance asynchronous messaging library
 - **[Rush.js](https://rushjs.io/)** - Scalable monorepo build orchestrator
 
@@ -1595,8 +1595,8 @@ If you find this project useful, please consider giving it a star! It helps othe
 
 <div align="center">
 
-**Built with ❤️ by the Huly Platform team**
+**Built with ❤️ by the upstream platform team**
 
-[⬆ back to top](#-huly-virtual-network)
+[⬆ back to top](#-flow-workspace-virtual-network)
 
 </div>

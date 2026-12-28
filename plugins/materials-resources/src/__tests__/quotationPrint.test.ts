@@ -6,19 +6,19 @@ import { quotationPrintHtml } from '../quotationPrint'
 test('puts images on priced rows, escapes text, and keeps company header separate from the final summary', () => {
   const quote = {
     number: 'ARQ2031-0001',
-    customer: '测试客户 <external>',
-    customerAddress: '第一行\n第二行',
-    contact: '假联系人',
+    customer: 'Test customer <external>',
+    customerAddress: 'Line one\nLine two',
+    contact: 'Fake contact',
     quoteDate: '2031-01-03',
     currency: 'MYR',
     validDays: 30,
-    notes: '<script>测试</script>',
+    notes: '<script>test</script>',
     lines: [
       {
         id: 'a',
         kind: 'material',
         code: 'F&1',
-        name: '测试物料',
+        name: 'Test material',
         quantity: 2,
         unitPrice: 0,
         uom: 'PCS',
@@ -36,7 +36,7 @@ test('puts images on priced rows, escapes text, and keeps company header separat
     ]
   } as Quotation
   const company: QuotationCompany = {
-    name: '测试公司 <销售部>',
+    name: 'Test company <Sales>',
     registration: 'F-123',
     address: '',
     phone: '',
@@ -61,17 +61,17 @@ test('puts images on priced rows, escapes text, and keeps company header separat
     '<title>fixture-export</title>',
     'QUOTATION',
     'No. :',
-    '测试公司 &lt;销售部&gt;',
-    '测试客户 &lt;external&gt;',
-    '第一行\n第二行',
+    'Test company &lt;Sales&gt;',
+    'Test customer &lt;external&gt;',
+    'Line one\nLine two',
     'F&amp;1',
-    '<strong class="line-name">测试物料</strong>',
+    '<strong class="line-name">Test material</strong>',
     'FOC',
     '>PCS<',
     'a) FAKE-C',
     'https://example.test/a.jpg',
     'https://example.test/c.jpg',
-    '&lt;script&gt;测试&lt;/script&gt;'
+    '&lt;script&gt;test&lt;/script&gt;'
   ]) {
     expect(doc).toContain(expected)
   }

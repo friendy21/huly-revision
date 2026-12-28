@@ -67,6 +67,7 @@ export interface Account {
   maxWorkspaces?: number
   failedLoginAttempts?: number // Number of consecutive failed login attempts
   lastFailedLoginOn?: Timestamp // Auraplex: when the last of them was
+  sessionEpoch?: Timestamp // Auraplex: tokens without this value were given out before a password reset
   tfaSecret?: string
 }
 

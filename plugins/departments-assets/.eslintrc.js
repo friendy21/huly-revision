@@ -13,6 +13,7 @@
 // limitations under the License.
 //
 
+<<<<<<<< HEAD:plugins/departments-assets/.eslintrc.js
 module.exports = {
   extends: ['./node_modules/@hcengineering/platform-rig/profiles/assets/eslint.config.json'],
   parserOptions: {
@@ -20,3 +21,6 @@ module.exports = {
     project: './tsconfig.json'
   }
 }
+========
+module.exports = require('@hcengineering/platform-rig/profiles/ui/svelte.config.js')
+>>>>>>>> revision/main:plugins/departments-resources/svelte.config.js

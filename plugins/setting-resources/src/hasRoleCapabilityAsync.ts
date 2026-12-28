@@ -13,11 +13,12 @@
 //
 
 import type { InviteSettings, RoleCapabilityId, RoleCapabilitySettings } from '@hcengineering/setting'
-import { getCurrentAccount } from '@hcengineering/core'
+import { AccountRole, getCurrentAccount, hasAccountRole } from '@hcengineering/core'
 import { getClient } from '@hcengineering/presentation'
 import setting, { RoleCapability } from '@hcengineering/setting'
 import { hasRoleCapability } from './roleCapability'
 import { resolveInviteSettings } from './inviteSettingsUtils'
+import { getAccountClient } from './utils'
 
 /**
  * Returns whether the current account has the given role capability.
@@ -38,5 +39,12 @@ export async function hasRoleCapabilityAsync (capabilityId: RoleCapabilityId | s
       : undefined
   const roleByCapability = firstRoleCap?.roleByCapability
   const account = getCurrentAccount()
+  // Auraplex: while new people need an approval, the server lets only owners and administrators invite.
+  if (capabilityId === RoleCapability.GenerateInviteLink && !hasAccountRole(account, AccountRole.Maintainer)) {
+    const approval = await getAccountClient()
+      .getJoinRequestStatus()
+      .catch(() => ({ enabled: false }))
+    if (approval.enabled) return false
+  }
   return hasRoleCapability(account, capabilityId, roleByCapability, inviteLinkGeneratorRoles)
 }

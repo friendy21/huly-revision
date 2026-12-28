@@ -99,9 +99,9 @@ export async function importHistoricalPurchases (
           supplier: item.supplier.trim(),
           orderDate: item.date,
           notes: [
-            ['用途 / Purpose', item.purpose],
-            ['经办人 / PIC', item.pic],
-            ['备注 / Remark', item.remark]
+            ['Purpose', item.purpose],
+            ['PIC', item.pic],
+            ['Remark', item.remark]
           ]
             .filter(([, value]) => value.trim() !== '')
             .map(([label, value]) => label + ': ' + value.trim())

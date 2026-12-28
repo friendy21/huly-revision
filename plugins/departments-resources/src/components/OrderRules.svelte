@@ -127,8 +127,8 @@
     stageStart: L('订单某段开始', 'An order stage starts'),
     paid: L('订单已付款', 'An order is paid'),
     stageOverdue: L('订单某段过期', 'An order stage is overdue'),
-    appApproved: L('申请审批通过', 'An application is approved'),
-    appRejected: L('申请被拒绝', 'An application is rejected'),
+    appApproved: L('申请审批通过', 'A request is approved'),
+    appRejected: L('申请被拒绝', 'A request is rejected'),
     waMessage: L('收到 WhatsApp 单聊消息', 'Incoming direct WhatsApp message')
   } satisfies Record<RuleTriggerKind, string>
   $: targetNames = {
@@ -193,7 +193,10 @@
       action.kind === 'todo'
         ? L(`，${action.dueDays ?? 1} 个工作日内`, `, within ${action.dueDays ?? 1} working day(s)`)
         : ''
-    return `${when}${ifs ? L('，并且', ', if ') + ifs : ''} → ${L('给', 'for ')}${who}${actionNames[action.kind]}「${action.title}」${due}`
+    const what = zh
+      ? `给${who}${actionNames[action.kind]}「${action.title}」`
+      : `${actionNames[action.kind]} "${action.title}" for ${who}`
+    return `${when}${ifs ? L('，并且', ', if ') + ifs : ''} → ${what}${due}`
   }
 
   // ---------- Editing ----------
@@ -214,7 +217,12 @@
       enabled: true,
       trigger: { kind: 'stageDone', stage: '' },
       condition: owner ? {} : { department: mine },
-      action: { kind: 'todo', target: 'deptLeads', title: '{订单号} {订单名}：{阶段}', dueDays: 1 }
+      action: {
+        kind: 'todo',
+        target: 'deptLeads',
+        title: L('{订单号} {订单名}：{阶段}', '{orderNumber} {orderName}: {stage}'),
+        dueDays: 1
+      }
     }
   }
   function edit (rule?: OrderRule): void {
@@ -337,7 +345,7 @@
           kind: 'todo',
           target: 'deptLeads',
           ...(engineering?.department !== undefined ? { department: engineering.department } : {}),
-          title: '交接：{订单号} {订单名}',
+          title: L('交接：{订单号} {订单名}', 'Hand-over: {orderNumber} {orderName}'),
           dueDays: 2
         }
       },
@@ -346,7 +354,11 @@
         enabled: false,
         trigger: { kind: 'stageOverdue' },
         condition: {},
-        action: { kind: 'mail', target: 'salesOwner', title: '订单 {订单号} {订单名} 的「{阶段}」已过期' }
+        action: {
+          kind: 'mail',
+          target: 'salesOwner',
+          title: L('订单 {订单号} {订单名} 的「{阶段}」已过期', 'Order {orderNumber} {orderName}: "{stage}" is overdue')
+        }
       }
     ] as Array<Omit<OrderRule, keyof import('@hcengineering/core').Doc>>
     for (const sample of samples) await client.createDoc(departments.class.OrderRule, core.space.Workspace, sample)
@@ -366,7 +378,7 @@
     if (isApp(rule.trigger.kind)) {
       const found = cards.find((it) => it._id === dryTarget)
       if (found === undefined) {
-        dryResult = [L('请选一个申请。', 'Pick an application.')]
+        dryResult = [L('请选一个申请。', 'Pick a request.')]
         return
       }
       const identity =
@@ -400,7 +412,7 @@
     }
     const check = ruleApplies(rule, event)
     if (!check.ok) {
-      dryResult = [L(`不会执行：${check.reason}`, `Would not run: ${check.reason}`)]
+      dryResult = [L(`不会执行：${reasonText(check.reason)}`, `Would not run: ${check.reason}`)]
       return
     }
     const people = ruleRecipients(rule.action, event, leadsOf)
@@ -436,6 +448,25 @@
     )
   } else runs = []
   $: resultNames = { done: L('成功', 'Done'), skipped: L('跳过', 'Skipped'), failed: L('失败', 'Failed') }
+  // Reasons are written in English; older run records have them in Chinese.
+  const reasonPairs: Array<[string, string]> = [
+    ['触发不同', 'Different trigger'],
+    ['不是规则选的阶段', 'Not the stage the rule picked'],
+    ['不是规则选的申请类型', 'Not the request type the rule picked'],
+    ['部门不符合条件', 'The department does not match'],
+    ['客户名不含条件里的文字', 'The customer name does not contain the text'],
+    ['名称不含条件里的文字', 'The name does not contain the text'],
+    ['找不到要通知的人', 'Nobody to notify'],
+    ['这些人没有员工账号', 'These people have no employee account'],
+    ['执行出错', 'Error while running'],
+    ['公司邮箱没配置', 'Company mailbox not set up']
+  ]
+  $: reasonText = (reason: string): string => {
+    const pair = reasonPairs.find((it) => it.includes(reason))
+    if (pair !== undefined) return pair[zh ? 0 : 1]
+    const unsent = /^(\d+) (?:封没发出|emails not sent)$/.exec(reason)
+    return unsent === null ? reason : L(`${unsent[1]} 封没发出`, `${unsent[1]} emails not sent`)
+  }
   const when = (at: number): string => new Date(at).toLocaleString()
 </script>
 
@@ -572,7 +603,7 @@
             ? L('可用：{客户名} {员工名}', 'Use: {customer} {employee}')
             : L(
               '可用：{订单号} {订单名} {客户} {阶段} {申请标题}',
-              'You can use: {订单号} {订单名} {客户} {阶段} {申请标题}'
+              'You can use: {orderNumber} {orderName} {customer} {stage} {appTitle}'
             )}</span
         >
         {#if draft.action.kind === 'todo'}
@@ -634,7 +665,7 @@
         <div class="panel">
           {#if isApp(rule.trigger.kind)}
             <select bind:value={dryTarget}>
-              <option value="">{L('选一个申请…', 'Pick an application…')}</option>
+              <option value="">{L('选一个申请…', 'Pick a request…')}</option>
               {#each cards as item}<option value={item._id}>{appTypeNames.get(item._class) ?? ''} {item.title}</option
                 >{/each}
             </select>
@@ -653,7 +684,7 @@
           {#each runs as run (run._id)}
             <p class={run.result}>
               {when(run.at)} · {run.label} · {resultNames[run.result]}{run.reason
-                ? ' · ' + run.reason
+                ? ' · ' + reasonText(run.reason)
                 : ''}{run.mailState === 'pending'
                   ? L(' · 邮件待发', ' · mail pending')
                   : run.mailState === 'failed'

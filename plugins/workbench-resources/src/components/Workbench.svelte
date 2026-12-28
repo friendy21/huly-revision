@@ -15,7 +15,7 @@
 <script lang="ts">
   import { recordView } from '../auraplexAudit'
   import { Analytics } from '@hcengineering/analytics'
-  import contact from '@hcengineering/contact'
+  import contact, { formatName } from '@hcengineering/contact'
   import { myEmployeeStore } from '@hcengineering/contact-resources'
   import core, {
     AccountRole,
@@ -846,6 +846,10 @@
     $deviceInfo.isMobile &&
     (($deviceInfo.isPortrait && $deviceInfo.docWidth <= 480) ||
       (!$deviceInfo.isPortrait && $deviceInfo.docHeight <= 480))
+  $: wideApps = $appBarLabels && $deviceInfo.navigator.direction === 'vertical' && !appsMini
+  $: document.documentElement.classList.toggle('wide-app-bar', wideApps)
+  onDestroy(() => { document.documentElement.classList.remove('wide-app-bar') })
+  $: workspaceTitle = windowWorkspaceName || $resolvedLocationStore.path[1]
   let popupPosition: PopupPosAlignment
   $: popupPosition =
     $deviceInfo.navigator.direction === 'horizontal'
@@ -1007,7 +1011,7 @@
   <div class="workbench-container apps-{$deviceInfo.navigator.direction}">
     <div
       class="antiPanel-application {$deviceInfo.navigator.direction} no-print"
-      class:wideApps={$appBarLabels && $deviceInfo.navigator.direction === 'vertical'}
+      class:wideApps
       class:lastDivider={!$deviceInfo.navigator.visible}
     >
       <div
@@ -1025,7 +1029,8 @@
               showPopup(SelectWorkspaceMenu, {}, popupSpacePosition)
             }}
           >
-            <Logo mini={appsMini} workspace={windowWorkspaceName ?? $resolvedLocationStore.path[1]} />
+            <Logo mini={appsMini} workspace={workspaceTitle} />
+            {#if wideApps}<span class="bar-name workspace-name">{workspaceTitle}</span>{/if}
           </div>
           <div class="topmenu-container clear-mins flex-no-shrink" class:mini={appsMini}>
             {#if phone && currentAppAlias === 'chunter' && $location.path[3] && !$deviceInfo.navigator.visible}
@@ -1035,7 +1040,8 @@
                 icon={TopMenu}
                 label={$deviceInfo.navigator.visible ? workbench.string.HideMenu : workbench.string.ShowMenu}
                 selected={!$deviceInfo.navigator.visible}
-                size={appsMini ? 'small' : 'medium'}
+                size={appsMini ? 'small' : wideApps ? 'large' : 'medium'}
+                showLabel={wideApps}
                 on:click={toggleNav}
               />
             {/if}
@@ -1044,11 +1050,9 @@
               <AppItem
                 icon={$appBarLabels ? IconChevronLeft : IconChevronRight}
                 label={$appBarLabels ? workbench.string.HideAppNames : workbench.string.ShowAppNames}
-                size="medium"
-                showLabel={$appBarLabels}
-                on:click={() => {
-                  appBarLabels.update((value) => !value)
-                }}
+                size={wideApps ? 'large' : 'medium'}
+                showLabel={wideApps}
+                on:click={() => { appBarLabels.update((value) => !value) }}
               />
             {/if}
           </div>
@@ -1067,6 +1071,7 @@
                 <AppItem
                   icon={notification.icon.Notifications}
                   label={notification.string.Inbox}
+                  showLabel={wideApps}
                   {...inboxProps}
                   on:click={inboxProps.onClick}
                 />
@@ -1080,6 +1085,7 @@
                 <AppItem
                   icon={inbox.icon.Inbox}
                   label={inbox.string.Inbox}
+                  showLabel={wideApps}
                   {...inboxProps}
                   on:click={inboxProps.onClick}
                 />
@@ -1093,6 +1099,7 @@
           active={currentApplication?._id}
           direction={$deviceInfo.navigator.direction}
           {customAppProps}
+          wide={wideApps}
           on:toggleNav={toggleNav}
         >
           {#if moduleReady && available('tracking') !== 'none'}
@@ -1104,9 +1111,11 @@
             label={setting.string.Customize}
             on:click={() => showPopup(AppSwitcher, { apps }, popupPosition)}
           />
-          {#if contactLink !== ''}<a href={contactLink} target="_blank" rel="noopener noreferrer"
+          {#if contactLink !== ''}
+            <a href={contactLink} target="_blank" rel="noopener noreferrer"
               ><AppItem icon={support.icon.Support} label={support.string.ContactUs} /></a
-            >{/if}
+            >
+          {/if}
           {#if account.role === AccountRole.Owner}<Component is={joinBadge} />{/if}
           <button class="mobile-account" on:click={() => showPopup(AccountPopup, {}, popupPosition)}>
             <Component
@@ -1129,6 +1138,7 @@
             label={setting.string.Customize}
             dataId="workbench-app-customize"
             size={appsMini ? 'small' : 'large'}
+            showLabel={wideApps}
             on:click={() => showPopup(AppSwitcher, { apps }, popupPosition)}
           />
           {#if contactLink !== ''}
@@ -1137,6 +1147,7 @@
                 icon={support.icon.Support}
                 label={support.string.ContactUs}
                 size={appsMini ? 'small' : 'large'}
+                showLabel={wideApps}
                 notify={supportStatus?.hasUnreadMessages}
                 selected={supportStatus?.visible}
                 loading={supportWidgetLoading}
@@ -1159,8 +1170,8 @@
           {/if}
         {/await} -->
           <div
-            class="flex-center"
-            class:mt-3={$deviceInfo.navigator.direction === 'vertical'}
+            class="flex-center profile-row"
+            class:mt-3={$deviceInfo.navigator.direction === 'vertical' && !wideApps}
             class:ml-2={$deviceInfo.navigator.direction === 'horizontal'}
           >
             <!-- svelte-ignore a11y-click-events-have-key-events -->
@@ -1174,6 +1185,9 @@
                 is={contact.component.Avatar}
                 props={{ person: $myEmployeeStore, name: $myEmployeeStore?.name, size: 'small', showStatus: true }}
               />
+              {#if wideApps && $myEmployeeStore?.name}
+                <span class="bar-name">{formatName($myEmployeeStore.name)}</span>
+              {/if}
             </div>
           </div>
         </div>
@@ -1393,10 +1407,40 @@
     }
   }
 
-  /* Auraplex: the left bar widens when app names are shown. */
-  .antiPanel-application.wideApps,
-  .antiPanel-application.wideApps :global(*) {
-    --app-panel-width: 10.5rem;
+  /* Auraplex: logo and profile rows match the app rows so icons and names share one column each.
+     Every row is 2.25rem high with 0.25rem between rows; a line with 0.5rem above and below splits the groups. */
+  .antiPanel-application.wideApps {
+    .logo-container,
+    #profile-button {
+      display: flex;
+      align-items: center;
+      gap: 0.375rem;
+      width: calc(var(--app-panel-width) - 1.5rem);
+      height: 2.25rem;
+      padding-left: calc(0.125rem + 1px);
+    }
+    .hamburger-container.landscape .topmenu-container {
+      margin-bottom: 0.5rem;
+      padding-bottom: 0.5rem;
+      border-bottom: 1px solid var(--theme-navpanel-icons-divider);
+    }
+    .info-box.vertical {
+      gap: 0.25rem;
+      padding-top: 0.5rem;
+    }
+  }
+  .bar-name {
+    flex: 1 1 0;
+    min-width: 0;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    font-size: 0.8125rem;
+    color: var(--theme-content-color);
+  }
+  .workspace-name {
+    font-weight: 600;
+    color: var(--theme-caption-color);
   }
 
   .hamburger-container {

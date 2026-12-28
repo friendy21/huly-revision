@@ -21,7 +21,16 @@
   import { ConnectionError as FeatureConnectionError, request } from '../api'
   import WahaQuota from './WahaQuota.svelte'
   import WahaControls from './WahaControls.svelte'
-  import { WorkSurface, Button, Dialog, IconAttachment, Label, Scroller, languageStore } from '@hcengineering/ui'
+  import {
+    WorkSurface,
+    Button,
+    Dialog,
+    IconAttachment,
+    Label,
+    Scroller,
+    Spinner,
+    languageStore
+  } from '@hcengineering/ui'
   import contact, { type Channel } from '@hcengineering/contact'
   import { SortingOrder, generateId, getCurrentAccount } from '@hcengineering/core'
   import { createQuery, getClient } from '@hcengineering/presentation'
@@ -39,7 +48,7 @@
 
   import WahaMessageDetails from './WahaMessageDetails.svelte'
   import WahaMessageTrigger from './WahaMessageTrigger.svelte'
-  import { newestPin, quotePreview, revokedPlaceholder, type MessageDraft } from '../messageActions'
+  import { isRevokedPlaceholder, newestPin, quotePreview, type MessageDraft } from '../messageActions'
   import WahaSendMenu from './WahaSendMenu.svelte'
   import EmbeddedThread from './EmbeddedThread.svelte'
   import VoiceInput from './VoiceInput.svelte'
@@ -125,6 +134,8 @@
   let busy = false
   let attachmentError = false
   let attachmentTooLarge = false
+  // Name of the file being sent to WhatsApp, shown while the upload runs ('' when it has none).
+  let sendingFile: string | undefined
   let fileInput: HTMLInputElement
   let connection: ConnectionState | undefined
   let error: IntlString | undefined
@@ -213,6 +224,7 @@
     attachmentTooLarge = file.size > (connection.mediaLimitMb ?? 20) * 1024 * 1024
     if (attachmentTooLarge) return
     busy = true
+    sendingFile = file.name
     try {
       await sendWahaAttachment(channel._id, file, draft)
       draft = ''
@@ -220,6 +232,7 @@
       attachmentError = true
     } finally {
       busy = false
+      sendingFile = undefined
       if (fileInput !== undefined) fileInput.value = ''
     }
   }
@@ -367,7 +380,7 @@
                 {#if message.automatic}<span class="tag"><Label label={whatsapp.string.Automatic} /></span>{/if}
                 <WahaMessageDetails {message} show="quote" />
                 <p>
-                  {message.revoked || message.content === revokedPlaceholder
+                  {message.revoked || isRevokedPlaceholder(message.content)
                     ? $languageStore === 'zh'
                       ? '消息已撤回'
                       : 'Message revoked'
@@ -418,6 +431,16 @@
         </Scroller>
       </div>
       {#if attachmentError}<p class="error" role="alert"><Label label={whatsapp.string.Failed} /></p>{/if}
+      {#if sendingFile !== undefined}
+        <p class="sending" role="status">
+          <Spinner size="small" />
+          <span
+            >{$languageStore === 'zh' ? '正在发送文件' : 'Sending file'}{sendingFile !== ''
+              ? ' ' + sendingFile
+              : ''}…</span
+          >
+        </p>
+      {/if}
       <div
         class="composer"
         class:embedded
@@ -606,6 +629,13 @@
   .error {
     color: var(--theme-error-color);
     white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+  .sending {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    color: var(--theme-dark-color);
     overflow-wrap: anywhere;
   }
   input.invalid {

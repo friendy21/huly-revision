@@ -6,7 +6,13 @@ const rule: RuleLike = {
   enabled: true,
   trigger: { kind: 'stageDone', stage: 'production' },
   condition: { department: 'fake-production' },
-  action: { kind: 'todo', target: 'deptLeads', department: 'fake-engineering', title: '交接：{订单号}', dueDays: 2 }
+  action: {
+    kind: 'todo',
+    target: 'deptLeads',
+    department: 'fake-engineering',
+    title: 'Hand-over: {orderNumber}',
+    dueDays: 2
+  }
 }
 
 test('rule shape', () => {

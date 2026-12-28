@@ -133,7 +133,7 @@ export async function createServer (ctx: MeasureContext, config: Config): Promis
 
   app.get('/', (_req, res) => {
     res.send(`
-      Huly&reg; Link Preview Service&trade; <a href="https://huly.io">https://huly.io</a>
+      Flow Workspace Link Preview Service (based on <a href="https://huly.io">Huly</a>)
       &copy; 2026 <a href="https://hulylabs.com">Huly Labs</a>
     `)
   })

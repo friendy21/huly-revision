@@ -47,6 +47,7 @@ import serverToken, {
   decodeToken,
   decodeTokenVerbose,
   generateToken,
+  type Token,
   type PermissionsGrant,
   TokenError
 } from '@hcengineering/server-token'
@@ -251,6 +252,74 @@ export function reportInvalidToken (ctx: MeasureContext, token: string, err: unk
   ctx.error('Invalid token', { token: fingerprint, error: name, reason: 'unexpected' })
 }
 
+// These do not look at the session of the caller, and a browser may still send an ended one along.
+const signInMethods = new Set([
+  'login',
+  'loginOtp',
+  'join',
+  'signUp',
+  'signUpOtp',
+  'signUpJoin',
+  'requestPasswordReset',
+  'getInviteInfo',
+  'getProviders'
+])
+
+/**
+ * Auraplex: true for a token that was given out before an owner reset the password of the account.
+ * Services act for people with tokens of their own, which never reach a browser.
+ */
+export async function isSessionEnded (db: AccountDB, token: Token): Promise<boolean> {
+  const { account, extra } = token
+  if (extra?.service !== undefined) return false
+  const uuid = (extra?.tfaAccount as AccountUuid | undefined) ?? account
+  if (uuid === undefined || uuid === systemAccountUuid || uuid === GUEST_ACCOUNT) return false
+  const epoch = (await db.account.findOne({ uuid }))?.sessionEpoch
+  return epoch != null && extra?.session !== String(epoch)
+}
+
+/** What a new token of this account must carry to be accepted after a password reset. */
+export function sessionExtra (
+  account: Pick<Account, 'sessionEpoch'> | null | undefined,
+  extra?: Record<string, string>
+): Record<string, string> | undefined {
+  return account?.sessionEpoch != null ? { ...extra, session: String(account.sessionEpoch) } : extra
+}
+
+/** A new token for a person. Tokens made from an earlier one keep its extra fields instead. */
+export async function generateUserToken (
+  db: AccountDB,
+  uuid: AccountUuid,
+  workspace?: WorkspaceUuid,
+  extra?: Record<string, string>,
+  options?: { exp?: number }
+): Promise<string> {
+  const account = await db.account.findOne({ uuid })
+  return generateToken(uuid, workspace, sessionExtra(account, extra), undefined, options)
+}
+
+/** Ends every session of the account: new requests are refused and open connections are closed. */
+export async function endSessions (ctx: MeasureContext, db: AccountDB, account: AccountUuid): Promise<void> {
+  await db.account.update({ uuid: account }, { sessionEpoch: Date.now() })
+  try {
+    const token = generateToken(systemAccountUuid, undefined, { service: 'account' })
+    const servers = new Set(getAllTransactors(EndpointKind.Internal).map((it) => it.replace(/^ws/, 'http')))
+    await Promise.all(
+      [...servers].map(async (it) => {
+        const response = await fetch(concatLink(it, `/api/v1/manage?operation=close-sessions&account=${account}`), {
+          method: 'PUT',
+          headers: { Authorization: 'Bearer ' + token },
+          signal: AbortSignal.timeout(5000)
+        })
+        if (!response.ok) throw new Error(`transactor: ${response.status}`)
+      })
+    )
+  } catch (err: any) {
+    // The tokens are refused anyway; only a page that is open right now stays until it connects again.
+    ctx.error('Open connections not closed', { account, message: err?.message })
+  }
+}
+
 export function wrap (
   accountMethod: (ctx: MeasureContext, db: AccountDB, branding: Branding | null, ...args: any[]) => Promise<any>
 ): AccountMethodHandler {
@@ -279,6 +348,9 @@ export function wrap (
         if (apiToken == null || apiToken.revoked || apiToken.expiresOn <= Date.now()) {
           return { error: new Status(Severity.ERROR, platform.status.Unauthorized, {}) }
         }
+      }
+      if (decoded !== undefined && !signInMethods.has(request.method) && (await isSessionEnded(db, decoded))) {
+        return { error: new Status(Severity.ERROR, platform.status.Unauthorized, {}) }
       }
     }
 
@@ -520,21 +592,8 @@ export function isSignInNameLockOver (account: Account, now = Date.now()): boole
  * @param accountUuid Account UUID
  */
 export async function recordFailedLoginAttempt (db: AccountDB, accountUuid: AccountUuid): Promise<void> {
-  const account = await db.account.findOne({ uuid: accountUuid })
-  if (account == null) {
-    return
-  }
-
-  const currentAttempts = account.failedLoginAttempts ?? 0
-  const newAttempts = currentAttempts + 1
-
-  await db.account.update(
-    { uuid: accountUuid },
-    {
-      failedLoginAttempts: newAttempts,
-      lastFailedLoginOn: Date.now()
-    }
-  )
+  // Counted by the database, so tries at the same moment cannot share one number.
+  await db.account.update({ uuid: accountUuid }, { $inc: { failedLoginAttempts: 1 }, lastFailedLoginOn: Date.now() })
 }
 
 /**
@@ -1748,7 +1807,7 @@ export async function loginOrSignUpWithProvider (
       account: personUuid as AccountUuid,
       socialId: socialIdId,
       name: getPersonName(person),
-      token: generateToken(personUuid, undefined, extraToken)
+      token: await generateUserToken(db, personUuid as AccountUuid, undefined, extraToken)
     }
   } catch (err: any) {
     Analytics.handleError(err)
@@ -1800,7 +1859,7 @@ export async function joinWithProvider (
     ctx,
     db,
     branding,
-    generateToken(loginInfo.account, workspaceUuid),
+    await generateUserToken(db, loginInfo.account, workspaceUuid),
     loginInfo.account,
     workspace,
     invite

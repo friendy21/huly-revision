@@ -19,6 +19,8 @@ export interface PictureStore {
   add: (key: string, value: Buffer, seconds: number) => Promise<boolean>
   /** Reads and removes in one step. */
   take: (key: string) => Promise<Buffer | null>
+  /** Adds one and tells the new number; the count ends after the given time. */
+  count: (key: string, seconds: number) => Promise<number>
 }
 
 export interface PictureCache {
@@ -81,7 +83,12 @@ export function createPictureCache (store: Pick<PictureStore, 'get' | 'set'> | u
 }
 
 /** The address may hold a password: it is never logged. */
-export function connectPictureStore (url: string | undefined, log: (message: string) => void): PictureStore | undefined {
+export function connectPictureStore (
+  url: string | undefined,
+  log: (message: string) => void,
+  name = 'picture cache',
+  fallback = ', pictures come from the storage'
+): PictureStore | undefined {
   if (url === undefined || url === '') return undefined
   try {
     const client = createClient({
@@ -93,11 +100,11 @@ export function connectPictureStore (url: string | undefined, log: (message: str
     let away = false
     client.on('ready', () => {
       away = false
-      log('picture cache connected')
+      log(name + ' connected')
     })
     client.on('error', (err: any) => {
       if (!away) {
-        log('picture cache unavailable, pictures come from the storage: ' + String(err?.code ?? err?.name ?? 'error'))
+        log(`${name} unavailable${fallback}: ${String(err?.code ?? err?.name ?? 'error')}`)
       }
       away = true
     })
@@ -110,10 +117,18 @@ export function connectPictureStore (url: string | undefined, log: (message: str
       },
       add: async (key, value, seconds) =>
         (await client.set(key, value, { condition: 'NX', expiration: { type: 'EX', value: seconds } })) !== null,
-      take: async (key) => (await buffers.getDel(key)) as unknown as Buffer | null
+      take: async (key) => (await buffers.getDel(key)) as unknown as Buffer | null,
+      count: async (key, seconds) => {
+        const [, count] = await client
+          .multi()
+          .set(key, '0', { condition: 'NX', expiration: { type: 'EX', value: seconds } })
+          .incr(key)
+          .exec()
+        return Number(count)
+      }
     }
   } catch {
-    log('picture cache address is not valid')
+    log(name + ' address is not valid')
     return undefined
   }
 }

@@ -106,7 +106,8 @@
       ]),
       datedFilename(title, '', new Date())
     )
-    void recordExport(title + ' · ' + $t('导出 Excel') + ' · ' + filtered.length)
+    // The tracking record is stored, so its label is English whatever the language of the person exporting.
+    void recordExport('Purchase orders · Export Excel · ' + filtered.length)
   }
 </script>
 

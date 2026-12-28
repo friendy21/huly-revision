@@ -19,7 +19,7 @@ function row (code: string, required: number, status: ShortageRow['status'] = 'e
     stock: 10,
     shortage: 0,
     status,
-    issues: status === 'problem' ? ['数量无效'] : [],
+    issues: status === 'problem' ? ['Invalid quantity'] : [],
     assumedZero: false,
     rack: 'A',
     level: '1',
@@ -43,7 +43,7 @@ test('blocks shortages and lists problems separately', () => {
     [material('A', 10), material('B', 10), material('C', 10)]
   )
   expect(plan.blocked).toHaveLength(1)
-  expect(plan.skipped[0].reasons).toEqual(['数量无效'])
+  expect(plan.skipped[0].reasons).toEqual(['Invalid quantity'])
   expect(plan.items).toHaveLength(1)
 })
 test('skips duplicate material codes and duplicated result rows', () => {
@@ -53,7 +53,7 @@ test('skips duplicate material codes and duplicated result rows', () => {
 test('skips quantities exceeding three decimal places', () => {
   const plan = planIssue([row('A', 0.0001)], [material('A', 10)])
   expect(plan.items).toHaveLength(0)
-  expect(plan.skipped[0].reasons[0]).toContain('3 位小数')
+  expect(plan.skipped[0].reasons[0]).toContain('3 decimal places')
 })
 test('uses the combined requirement from multiple products and sections', () => {
   const line = (quantity: number, section: string): CalculationProduct['lines'][number] => ({

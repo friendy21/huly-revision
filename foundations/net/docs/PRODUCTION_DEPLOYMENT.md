@@ -1,6 +1,6 @@
 # Production Deployment Guide
 
-Complete guide for deploying Huly Virtual Network to production environments.
+Complete guide for deploying Flow Workspace Virtual Network to production environments.
 
 ## ⚠️ Critical Limitation: Network Service
 
