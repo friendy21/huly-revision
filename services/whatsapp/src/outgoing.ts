@@ -23,6 +23,7 @@ import type { WorkspaceReceiver } from './workspaceClient'
 import { normalizePhone } from './webhook'
 import { MetaProvider, SendError } from './graph'
 import { runtimeConfig } from './serviceSettings'
+import { failureCause } from './wahaAdmin'
 import { FeatureError } from './wahaFeatures'
 import { withinNewChatQuota } from './wahaQuota'
 import { WahaClient, sessionName } from './waha'
@@ -75,8 +76,10 @@ export class OutgoingService {
   private scheduleRecovery (): void {
     if (this.stopped || this.scanning !== undefined) return
     this.scanning = this.recover()
-      .catch(() => {
-        if (!this.recoveryErrorReported) console.error('WhatsApp pending message recovery is temporarily unavailable')
+      .catch((err) => {
+        if (!this.recoveryErrorReported) {
+          console.error('WhatsApp pending message recovery is temporarily unavailable: ' + failureCause(err))
+        }
         this.recoveryErrorReported = true
       })
       .finally(() => {
@@ -202,6 +205,17 @@ export class OutgoingService {
               err.code === 'NewChatLocked' ? 'New conversations are locked' : 'New conversation quota exhausted'
             )
             : new SendError('SERVICE_UNAVAILABLE', 'The sending service is temporarily unavailable. Send again later.')
+      // The stored message shows only a generic text, so the cause goes to the task log (no text, number or keys).
+      if (failure.code === 'SERVICE_UNAVAILABLE') {
+        console.error(
+          'whatsapp send of message ' +
+            String(message._id) +
+            ' in workspace ' +
+            String(workspace) +
+            ' failed: ' +
+            (err instanceof FeatureError ? 'FeatureError: ' + err.code : failureCause(err))
+        )
+      }
     }
     // Keep a failed persistence write in 'sending'. Recovery marks it uncertain instead of sending again.
     const finish = client.apply('whatsapp-send-result')

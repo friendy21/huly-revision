@@ -5,6 +5,7 @@
   import { ConnectionError as FeatureConnectionError, request, sendWahaAttachment } from '../api'
   import WahaControls from './WahaControls.svelte'
   import whatsapp, { type WhatsappMessageDisplay } from '@hcengineering/whatsapp'
+  import type { IntlString } from '@hcengineering/platform'
   import { onMount, tick } from 'svelte'
   import { IconAttachment, Label, Spinner, WorkSurface, languageStore } from '@hcengineering/ui'
   import WahaInvite from './WahaInvite.svelte'
@@ -52,7 +53,8 @@
     }
   })
   let busy = false
-  let error = false
+  // Label of the last failure, so the real cause (not connected, WAHA unreachable, …) is shown.
+  let error: IntlString | undefined
   // Name of the file being sent to the group, shown while the upload runs ('' when it has none).
   let sendingFile: string | undefined
   let messageVersion = 0
@@ -93,6 +95,7 @@
     editingPrevious = ''
   }
   const s = whatsapp.string
+  const failureLabel = (err: unknown): IntlString => (err instanceof FeatureConnectionError ? err.label : s.Failed)
   const scope = (): { employee?: string } => (employee === '' ? {} : { employee })
   let groupVersion = 0
   async function loadGroups (reset = true): Promise<void> {
@@ -104,7 +107,7 @@
       messages = []
       group = ''
     }
-    error = false
+    error = undefined
     try {
       if (supervisor && employees.length === 0) employees = await request<typeof employees>('supervision/employees')
       const result = await request<{ groups: typeof groups }>('groups', 'POST', scope())
@@ -116,8 +119,8 @@
         messages = []
         group = ''
       }
-    } catch {
-      if (version === groupVersion) error = true
+    } catch (err) {
+      if (version === groupVersion) error = failureLabel(err)
     }
   }
   async function loadMessages (): Promise<void> {
@@ -128,14 +131,14 @@
     try {
       const result = await request<{ messages: typeof messages }>('groups', 'POST', { group: target, ...scope() })
       if (version === messageVersion && group === target) messages = result.messages
-    } catch {
-      error = true
+    } catch (err) {
+      error = failureLabel(err)
     }
   }
   async function send (file?: File): Promise<void> {
     if (busy || group === '' || employee !== '') return
     busy = true
-    error = false
+    error = undefined
     const target = group
     try {
       if (linkEnabled && activeMessage === undefined) {
@@ -180,8 +183,8 @@
         text = ''
         await loadMessages()
       }
-    } catch {
-      error = true
+    } catch (err) {
+      error = failureLabel(err)
     } finally {
       busy = false
       sendingFile = undefined
@@ -243,7 +246,7 @@
             }}
           />{/if}
         <button class="work-surface-button" on:click={loadMessages}><Label label={s.AuraplexRefreshGroup} /></button>
-        {#if error}<p role="alert"><Label label={s.Failed} /></p>{/if}
+        {#if error !== undefined}<p role="alert"><Label label={error} /></p>{/if}
         {#if sendingFile !== undefined}
           <p class="sending" role="status">
             <Spinner size="small" />

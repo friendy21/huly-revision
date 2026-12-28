@@ -162,3 +162,52 @@ it('replaces a rejected scoped key once and revokes the persisted key on unlink'
   await store.revokeWahaKey(entry, new WahaClient(config, request))
   expect(drop).toHaveBeenCalledTimes(1)
 })
+
+it('forgets the stored WAHA key on unlink even when WAHA cannot delete it', async () => {
+  const drop = jest.fn().mockResolvedValue(undefined)
+  const account = {
+    getIntegrationSecret: async () => ({ secret: JSON.stringify({ id: 'fake-id', key: 'fake-key' }) }),
+    deleteIntegrationSecret: drop
+  }
+  const config = {
+    port: 0,
+    accountsUrl: '',
+    publicUrl: '',
+    secret: '',
+    graphVersion: '',
+    graphUrl: '',
+    allowedOrigins: [],
+    wahaUrl: 'http://127.0.0.1:1',
+    wahaApiKey: 'fake-admin'
+  }
+  const failing = (async () => new Response('', { status: 500 })) as unknown as typeof fetch
+  const entry = { workspaceUuid: 'fake', socialId: 'fake-social', data: {} } as any
+  await expect(
+    new ConnectionStore(account as any).revokeWahaKey(entry, new WahaClient(config, failing))
+  ).rejects.toThrow('answered HTTP 500')
+  expect(drop).toHaveBeenCalledTimes(1)
+})
+
+it('forgets the own number of a session WAHA no longer has, so it reserves nothing', async () => {
+  const entries = [
+    {
+      workspaceUuid: 'ws',
+      socialId: 'owner',
+      data: { wahaSession: 'gone', wahaStatus: 'WORKING', wahaPhone: '15550100001', wahaDisplayPhone: '•••• 0001' }
+    }
+  ]
+  const updateIntegration = jest.fn(async (value: any) => {
+    entries[0] = value
+  })
+  const store = new ConnectionStore({ listIntegrations: async () => entries, updateIntegration } as any)
+  const updated = await store.updateWaha('gone', 'STOPPED', undefined, true)
+  expect(updated?.data).toMatchObject({ wahaSession: 'gone', wahaStatus: 'STOPPED' })
+  expect(updated?.data?.wahaPhone).toBeUndefined()
+  expect(updated?.data?.wahaDisplayPhone).toBeUndefined()
+  // Nothing left to change: no second write.
+  await store.updateWaha('gone', 'STOPPED', undefined, true)
+  expect(updateIntegration).toHaveBeenCalledTimes(1)
+  // Without the flag a status change keeps the number, as before.
+  entries[0] = { ...entries[0], data: { ...entries[0].data, wahaStatus: 'WORKING', wahaPhone: '15550100001' } }
+  expect((await store.updateWaha('gone', 'FAILED'))?.data?.wahaPhone).toBe('15550100001')
+})

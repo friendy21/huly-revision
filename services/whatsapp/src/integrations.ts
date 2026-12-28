@@ -235,8 +235,12 @@ export class ConnectionStore {
     const key = { ...this.key(entry), key: 'waha-session-key' }
     const saved = await this.account.getIntegrationSecret(key)
     if (saved == null) return
-    await admin.removeSessionKey((JSON.parse(saved.secret) as { id: string }).id)
-    await this.account.deleteIntegrationSecret(key)
+    // Forget the stored key even when WAHA cannot delete it: unlinking must not depend on WAHA.
+    try {
+      await admin.removeSessionKey((JSON.parse(saved.secret) as { id: string }).id)
+    } finally {
+      await this.account.deleteIntegrationSecret(key)
+    }
   }
 
   async setWahaChatFlag (
@@ -294,7 +298,16 @@ export class ConnectionStore {
     })
   }
 
-  async updateWaha (session: string, status: string, phone?: string): Promise<Integration | undefined> {
+  /**
+   * Records the WAHA status. `forgetPhone` (WAHA no longer has the session) drops the stored own
+   * number, so a stale record neither reserves that number nor blocks a new pairing.
+   */
+  async updateWaha (
+    session: string,
+    status: string,
+    phone?: string,
+    forgetPhone = false
+  ): Promise<Integration | undefined> {
     return await this.serialize(async () => {
       const entries = await this.list()
       const entry = entries.find((item) => item.data?.wahaSession === session)
@@ -311,8 +324,14 @@ export class ConnectionStore {
         await this.account.updateIntegration({ ...entry, data })
         throw new Error('Conflict')
       }
-      if (entry.data?.wahaStatus === status && (phone === undefined || entry.data?.wahaPhone === phone)) return entry
-      const data = {
+      const forget =
+        forgetPhone &&
+        phone === undefined &&
+        (entry.data?.wahaPhone !== undefined || entry.data?.wahaDisplayPhone !== undefined)
+      if (!forget && entry.data?.wahaStatus === status && (phone === undefined || entry.data?.wahaPhone === phone)) {
+        return entry
+      }
+      const data: Record<string, any> = {
         ...entry.data,
         wahaStatus: status,
         ...(phone === undefined
@@ -322,6 +341,10 @@ export class ConnectionStore {
               wahaDisplayPhone: '•••• ' + phone.slice(-4),
               wahaConnectedOn: entry.data?.wahaStatus === 'WORKING' ? entry.data?.wahaConnectedOn : Date.now()
             })
+      }
+      if (forget) {
+        delete data.wahaPhone
+        delete data.wahaDisplayPhone
       }
       const updated = { ...entry, data }
       await this.account.updateIntegration(updated)

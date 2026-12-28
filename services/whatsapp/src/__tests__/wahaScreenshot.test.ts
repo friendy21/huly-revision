@@ -20,3 +20,29 @@ it('handles unsupported screenshots and rejects non-image data', async () => {
   await expect(unsupported.screenshot('fake')).rejects.toThrow('Unsupported')
   await expect(invalid.screenshot('fake')).rejects.toThrow('Failed')
 })
+it('asks WAHA for the image itself and also accepts the Base64 JSON form', async () => {
+  const config = { wahaUrl: 'https://example.test', wahaApiKey: 'test-only' } as Config
+  const png = Buffer.from(
+    'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aW6kAAAAASUVORK5CYII=',
+    'base64'
+  )
+  const accept: string[] = []
+  const raw = new WahaClient(config, (async (_url: URL, init: RequestInit) => {
+    accept.push(new Headers(init.headers).get('Accept') ?? '')
+    return new Response(new Uint8Array(png), { headers: { 'Content-Type': 'image/png' } })
+  }) as typeof fetch)
+  await expect(raw.screenshot('fake')).resolves.toBe('data:image/png;base64,' + png.toString('base64'))
+  expect(accept).toEqual(['image/jpeg, image/png'])
+  const json = new WahaClient(config, async () =>
+    Response.json({ mimetype: 'image/png', data: png.toString('base64') })
+  )
+  await expect(json.screenshot('fake')).resolves.toBe('data:image/png;base64,' + png.toString('base64'))
+  const fake = new WahaClient(config, async () =>
+    Response.json({ mimetype: 'image/png', data: Buffer.from('not an image').toString('base64') })
+  )
+  await expect(fake.screenshot('fake')).rejects.toThrow('Failed')
+  const other = new WahaClient(config, async () =>
+    Response.json({ mimetype: 'text/html', data: png.toString('base64') })
+  )
+  await expect(other.screenshot('fake')).rejects.toThrow('Failed')
+})

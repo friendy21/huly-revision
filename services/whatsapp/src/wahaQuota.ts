@@ -1,5 +1,6 @@
 // Copyright © 2026 Auraplex. Licensed under the Eclipse Public License, Version 2.0.
-import type { WahaClient } from './waha'
+import { WahaKeyRejected, type WahaClient } from './waha'
+import { failureCause } from './wahaAdmin'
 import { FeatureError, supports, wahaEngine } from './wahaFeatures'
 
 interface Quota {
@@ -16,22 +17,41 @@ interface Snapshot {
   pending: Set<string>
 }
 const snapshots = new Map<string, { expires: number, value: Promise<Snapshot> }>()
+// A quota that could not be read is unknown and does not block sending. It is kept only briefly,
+// so a transient WAHA error does not hide a real cap for the whole minute.
+const snapshotMs = 60_000
+const unknownSnapshotMs = 5_000
 
 export async function readQuota (admin: WahaClient, api: WahaClient, session: string): Promise<Snapshot> {
   const existing = snapshots.get(session)
   if (existing !== undefined && existing.expires > Date.now()) return await existing.value
   if (snapshots.size >= 1000) snapshots.delete(snapshots.keys().next().value ?? '')
+  const read = { failed: false }
+  const unreadable = (err: unknown): undefined => {
+    // A rejected scoped key must reach wahaRequest, which rotates the key and retries with a fresh quota read.
+    if (err instanceof WahaKeyRejected) throw err
+    read.failed = true
+    console.warn(
+      'whatsapp quota read failed, sending without a quota check: ' +
+        (err instanceof FeatureError ? 'WAHA answered with an error (' + err.code + ')' : failureCause(err))
+    )
+    return undefined
+  }
   const value = (async () => {
     const engine = await wahaEngine(admin, session)
     const base = '/api/sessions/' + session
     const [cap, lock] = await Promise.all([
       supports(engine, 'quota')
-        ? api.optionalFeature<{ totalQuota?: number, usedQuota?: number, cycleEnd?: number, cappingStatus?: string }>(
+        ? api
+          .optionalFeature<{ totalQuota?: number, usedQuota?: number, cycleEnd?: number, cappingStatus?: string }>(
           base + '/capping'
         )
+          .catch(unreadable)
         : undefined,
       supports(engine, 'timelock')
-        ? api.optionalFeature<{ isActive?: boolean, timeEnforcementEnds?: number }>(base + '/timelock')
+        ? api
+          .optionalFeature<{ isActive?: boolean, timeEnforcementEnds?: number }>(base + '/timelock')
+          .catch(unreadable)
         : undefined
     ])
     const total =
@@ -60,9 +80,14 @@ export async function readQuota (admin: WahaClient, api: WahaClient, session: st
       pending: new Set<string>()
     }
   })()
-  snapshots.set(session, { expires: Date.now() + 60_000, value })
+  snapshots.set(session, { expires: Date.now() + snapshotMs, value })
   try {
-    return await value
+    const result = await value
+    const current = snapshots.get(session)
+    if (read.failed && current?.value === value) {
+      current.expires = Math.min(current.expires, Date.now() + unknownSnapshotMs)
+    }
+    return result
   } catch (err) {
     if (snapshots.get(session)?.value === value) snapshots.delete(session)
     throw err

@@ -26,13 +26,23 @@ export interface ServiceSettings {
   mailImapPort?: number
 }
 
-export function publicSettings (value: ServiceSettings): Record<string, unknown> {
+/**
+ * The secret-free view of the stored settings. `*Configured` reports what the workspace saved,
+ * `*FromServer` what the deployment's environment (`base`) provides. A saved value still wins.
+ */
+export function publicSettings (
+  value: ServiceSettings,
+  base?: Pick<Config, 'wahaUrl' | 'wahaApiKey' | 'wahaWebhookSecret'>
+): Record<string, unknown> {
   const mask = (secret?: string): string | undefined =>
     secret !== undefined && secret !== '' ? '••••' + (secret.length > 4 ? secret.slice(-4) : '') : undefined
   return {
     wahaAddressConfigured: Boolean(value.wahaUrl),
     wahaKeyConfigured: Boolean(value.wahaApiKey),
     webhookConfigured: Boolean(value.webhookSecret),
+    wahaAddressFromServer: Boolean(base?.wahaUrl),
+    wahaKeyFromServer: Boolean(base?.wahaApiKey),
+    webhookFromServer: Boolean(base?.wahaWebhookSecret),
     blockPolicy: value.blockPolicy ?? 'owner',
     mediaLimitMb: value.mediaLimitMb ?? 20,
     historyDays: value.historyDays ?? 0,

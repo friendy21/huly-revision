@@ -58,11 +58,16 @@ async function handle (req: IncomingMessage, res: ServerResponse): Promise<void>
   const path = url.pathname
   const parts = path.split('/')
   const method = req.method
+  // WAHA Core before 2026.6.1 refuses every session name but 'default', on reads as well as writes.
+  if (process.env.MOCK_WAHA_CORE === '1' && parts[1] === 'api' && parts[2] === 'sessions' &&
+    parts[3] !== undefined && parts[3] !== '' && parts[3] !== 'default') {
+    json(res, 422, { message: 'WAHA Core supports only the default session' }); return
+  }
   if (method === 'GET' && supplied === key && ['/health', '/ping', '/api/server/status'].includes(path)) {
     json(res, 200, path === '/health' ? { status: 'ok' } : path === '/ping' ? { message: 'pong' } : { uptime: process.uptime() * 1000 }); return
   }
   if (path === '/api/server/version' && method === 'GET' && supplied === key) {
-    json(res, 200, { version: 'mock', engine: process.env.MOCK_WAHA_ENGINE ?? 'MOCK' }); return
+    json(res, 200, { version: 'mock', engine: process.env.MOCK_WAHA_ENGINE ?? 'MOCK', tier: process.env.MOCK_WAHA_CORE === '1' ? 'CORE' : 'PLUS' }); return
   }
   if (path === '/api/keys' && method === 'POST' && supplied === key) {
     const body = await read(req)
@@ -106,6 +111,8 @@ async function handle (req: IncomingMessage, res: ServerResponse): Promise<void>
     if (value === undefined || (scoped !== undefined && (!scoped.control || scoped.session !== session)) || value.status === 'WORKING') {
       json(res, 403, {}); return
     }
+    // Like WAHA: the Base64 JSON form only when the client asks exactly for application/json.
+    if (req.headers.accept === 'application/json') { json(res, 200, { mimetype: 'image/png', data: png.toString('base64') }); return }
     res.writeHead(200, { 'Content-Type': 'image/png' }).end(png); return
   }
   const pathSession = sessions.get(parts[2])
@@ -226,8 +233,14 @@ async function handle (req: IncomingMessage, res: ServerResponse): Promise<void>
     const ids = new Set(['155501234567@g.us', ...(history.get(session) ?? []).map((row) => row.chatId)
       .filter((id) => typeof id === 'string' && id.endsWith('@g.us'))])
     for (const id of groupState.keys()) if (id.startsWith(session + ':')) ids.add(id.slice(session.length + 1))
+    const offset = Number(url.searchParams.get('offset') ?? 0)
+    const limit = Number(url.searchParams.get('limit') ?? 100)
+    // GOWS answers raw whatsmeow rows (JID, Name); the other engines id and name.
+    const gows = process.env.MOCK_WAHA_ENGINE === 'GOWS'
     json(res, 200, [...ids].filter((id) => !groupState.get(session + ':' + id)?.settings.left)
-      .map((id) => ({ id, name: groupState.get(session + ':' + id)?.subject ?? 'Mock group ' + id.split('@')[0] })))
+      .map((id) => ({ id, name: groupState.get(session + ':' + id)?.subject ?? 'Mock group ' + id.split('@')[0] }))
+      .slice(offset, offset + limit)
+      .map(({ id, name }) => gows ? { JID: id, Name: name } : { id, name }))
     return
   }
   if (parts[1] === 'api' && (parts[3] === 'lids' || parts[3] === 'chats') && method === 'GET') {
@@ -238,7 +251,14 @@ async function handle (req: IncomingMessage, res: ServerResponse): Promise<void>
     const offset = Number(url.searchParams.get('offset') ?? 0)
     const limit = Number(url.searchParams.get('limit') ?? 50)
     if (parts[4] === undefined) {
-      const chats = [...new Set(rows.map((row) => row.chatId))].map((id) => ({ id }))
+      // WAHA validates the sort field: conversationTimestamp, id or name; anything else is a 400.
+      const sortBy = url.searchParams.get('sortBy')
+      if (sortBy !== null && !['conversationTimestamp', 'id', 'name'].includes(sortBy)) {
+        json(res, 400, { statusCode: 400, error: 'Bad Request', message: ['sortBy must be one of the following values: conversationTimestamp, id, name'] }); return
+      }
+      // WEBJS returns raw chats whose id is an object.
+      const webjs = process.env.MOCK_WAHA_ENGINE === 'WEBJS'
+      const chats = [...new Set(rows.map((row) => row.chatId))].map((id) => webjs ? { id: { _serialized: id } } : { id })
       json(res, 200, chats.slice(offset, offset + limit)); return
     }
     const chat = decodeURIComponent(parts[4])

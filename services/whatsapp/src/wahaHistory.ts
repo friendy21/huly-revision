@@ -5,6 +5,7 @@ import type { ConnectionStore } from './integrations'
 import type { WorkspaceReceiver } from './workspaceClient'
 import { runtimeConfig } from './serviceSettings'
 import { WahaClient, parseWahaEvent, sessionName } from './waha'
+import { failureCause } from './wahaAdmin'
 
 const pageSize = 50
 const dayMs = 86_400_000
@@ -39,7 +40,9 @@ export class WahaHistory {
   private schedule (): void {
     if (this.running !== undefined || this.stopped) return
     this.running = this.scan()
-      .catch(() => {})
+      .catch((err) => {
+        console.error('whatsapp history scan failed: ' + failureCause(err))
+      })
       .finally(() => {
         this.running = undefined
       })
@@ -57,8 +60,16 @@ export class WahaHistory {
       if (entry.workspaceUuid == null || entry.data?.wahaStatus !== 'WORKING') continue
       try {
         await this.import(entry)
-      } catch {
-        await this.store.saveWahaHistory(entry, { wahaHistoryState: 'failed' }).catch(() => {})
+      } catch (err) {
+        console.error(
+          'whatsapp history import failed for ' + String(entry.data?.wahaSession) + ': ' + failureCause(err)
+        )
+        // The scan repeats every minute, so the stored state is rewritten only when it changes.
+        await this.store
+          .mutateWahaData(entry, (data) =>
+            data.wahaHistoryState === 'failed' ? undefined : { wahaHistoryState: 'failed' }
+          )
+          .catch(() => {})
       }
     }
   }
@@ -94,8 +105,13 @@ export class WahaHistory {
     for (let offset = 0; !this.stopped; offset += pageSize) {
       const chats = await call(async (waha) => await waha.historyChats(session, offset, pageSize))
       await pause()
-      for (const { id } of chats) {
+      // Chats with no activity since the last scan have nothing to import. WAHA lists the newest first, so a page
+      // whose dated chats are all older ends the scan; chats with no known time are still read.
+      const dated = chats.filter((chat) => chat.at !== undefined)
+      const allOlder = dated.length > 0 && dated.every((chat) => (chat.at ?? 0) < since)
+      for (const { id, at } of chats) {
         if (this.stopped) return
+        if (at !== undefined && at < since) continue
         if (typeof id !== 'string' || !/^\d+@(?:c\.us|lid)$/.test(id)) continue
         const peer = id.endsWith('@lid') ? ((await call(async (waha) => await waha.resolveLid(session, id))) ?? id) : id
         for (let at = 0; !this.stopped; at += pageSize) {
@@ -119,7 +135,7 @@ export class WahaHistory {
           if (rows.length < pageSize) break
         }
       }
-      if (chats.length < pageSize) break
+      if (chats.length < pageSize || allOlder) break
     }
     if (this.stopped) return
     await this.store.saveWahaHistory(entry, {

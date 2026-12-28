@@ -4,7 +4,7 @@ import { AccountRole, type WorkspaceUuid } from '@hcengineering/core'
 import type { Express, Response } from 'express'
 import type { Config } from './config'
 import type { ConnectionStore } from './integrations'
-import { WahaClient, sessionName } from './waha'
+import { WahaClient, WahaHttpError, WahaKeyRejected, WahaUnreachable, sessionName } from './waha'
 import { applyProfile, profileTemplate, withWahaControlKey } from './wahaProfile'
 import { FeatureError, invalid, supports, unsupported, wahaEngine } from './wahaFeatures'
 
@@ -17,9 +17,48 @@ export interface WahaAdminContext {
   audit: (res: Response, action: string) => Promise<void>
 }
 
+/** A cause that is safe for the task log: no stack, URL credentials removed, long digit runs (phone numbers) masked. */
+export function failureCause (err: unknown): string {
+  // A JSON parse error can quote the stored record it failed on (keys, secrets): never log its text.
+  if (err instanceof SyntaxError || (err as { cause?: unknown } | undefined)?.cause instanceof SyntaxError) {
+    return 'SyntaxError: invalid JSON'
+  }
+  const inner = (err as { cause?: unknown } | undefined)?.cause
+  const text =
+    err instanceof WahaKeyRejected
+      ? err.message !== ''
+        ? err.message
+        : 'WAHA rejected the API key'
+      : err instanceof Error
+        ? err.name + ': ' + err.message + (inner instanceof Error ? ' (' + inner.message + ')' : '')
+        : String(err)
+  return text
+    .replace(/\/\/[^/\s@]*@/g, '//***@')
+    .replace(/\b\d{7,}\b/g, (digits) => '••••' + digits.slice(-4))
+    .slice(0, 300)
+}
+
+/** The API code for a failure that is not a FeatureError, as defined by the shared WhatsApp error contract. */
+export function wahaErrorCode (err: unknown): 'WahaKeyRejected' | 'WahaUnreachable' | 'SingleSession' | 'Unavailable' {
+  if (err instanceof WahaKeyRejected) return 'WahaKeyRejected'
+  const { name, message } = (err ?? {}) as { name?: unknown, message?: unknown }
+  if (message === 'SingleSession' || name === 'SingleSession') return 'SingleSession'
+  // Only errors raised by WahaClient count as WAHA failures. A raw fetch TypeError can come from the account
+  // service (account-client rethrows it), which must stay Unavailable.
+  if (err instanceof WahaUnreachable || err instanceof WahaHttpError) return 'WahaUnreachable'
+  return 'Unavailable'
+}
+
 export function wahaFailure (res: Response, err: unknown): void {
-  if (err instanceof FeatureError) res.status(err.status).json({ code: err.code })
-  else res.status(503).json({ code: 'Unavailable' })
+  const where = 'whatsapp ' + String(res.req?.method) + ' ' + String(res.req?.path) + ' failed: '
+  if (err instanceof FeatureError) {
+    if (err.code === 'Failed') console.error(where + 'WAHA answered with an error or an unusable response')
+    res.status(err.status).json({ code: err.code })
+    return
+  }
+  const code = wahaErrorCode(err)
+  console.error(where + failureCause(err))
+  res.status(code === 'SingleSession' ? 409 : 503).json({ code })
 }
 
 export async function workspaceBindings (
@@ -31,15 +70,23 @@ export async function workspaceBindings (
   )
 }
 
+// Session states other than WORKING; the phone may have to scan a QR code or confirm a passkey.
+const pairingStatuses = [
+  'SCAN_QR_CODE',
+  'STARTING',
+  'STOPPED',
+  'FAILED',
+  'PASSKEY_REQUIRED',
+  'PASSKEY_CONFIRMATION_REQUIRED'
+]
+
 export function safeSessionStatus (status: unknown): string {
   const value = String(status ?? '')
-  return ['WORKING', 'SCAN_QR_CODE', 'STARTING', 'STOPPED', 'FAILED', 'PASSKEY_CONFIRMATION_REQUIRED'].includes(value)
-    ? value
-    : 'UNKNOWN'
+  return value === 'WORKING' || pairingStatuses.includes(value) ? value : 'UNKNOWN'
 }
 
 export function canScreenshot (status: unknown): boolean {
-  return ['SCAN_QR_CODE', 'STARTING', 'FAILED', 'STOPPED', 'PASSKEY_CONFIRMATION_REQUIRED'].includes(String(status))
+  return pairingStatuses.includes(String(status))
 }
 
 export function maskedPhone (phone: unknown): string | undefined {
@@ -77,6 +124,16 @@ class WorkspaceJobs {
           await apply(entry)
         } catch (err) {
           outcome = err instanceof FeatureError && err.code === 'Unsupported' ? 'unsupported' : 'failed'
+          if (outcome === 'failed') {
+            console.error(
+              'whatsapp job ' +
+                key +
+                ' failed for ' +
+                (maskedPhone(entry.data?.wahaPhone) ?? 'an unpaired session') +
+                ': ' +
+                (err instanceof FeatureError ? 'FeatureError: ' + err.code : failureCause(err))
+            )
+          }
         }
         job.results.push({ phone: maskedPhone(entry.data?.wahaPhone), outcome })
       }
@@ -241,15 +298,30 @@ export function registerWahaAdmin ({
     void (async () => {
       const workspace = res.locals.workspace as WorkspaceUuid
       const api = new WahaClient(await workspaceConfig(workspace), request)
+      // The panel shows only healthy or unhealthy, so the first WAHA failure goes to the task log.
+      const problems: unknown[] = []
+      const unreadable = (err: unknown): undefined => {
+        problems.push(err)
+        return undefined
+      }
       const [health, metadata, status, bindings] = await Promise.all([
         api
           .optionalFeature<{ status?: string }>('/health')
           .then(async (result) => result ?? (await api.optionalFeature<{ message?: string }>('/ping')))
-          .catch(() => undefined),
-        api.optionalFeature<{ version?: string, engine?: string }>('/api/server/version').catch(() => undefined),
-        api.optionalFeature<{ uptime?: number }>('/api/server/status').catch(() => undefined),
+          .catch(unreadable),
+        api.optionalFeature<{ version?: string, engine?: string }>('/api/server/version').catch(unreadable),
+        api.optionalFeature<{ uptime?: number }>('/api/server/status').catch(unreadable),
         workspaceBindings(store, workspace)
       ])
+      if (problems.length > 0) {
+        const [problem] = problems
+        console.error(
+          'whatsapp WAHA service status check failed: ' +
+            (problem instanceof FeatureError
+              ? 'WAHA answered with an error (' + problem.code + ')'
+              : failureCause(problem))
+        )
+      }
       const version = String(metadata?.version ?? '')
       const engine = String(metadata?.engine ?? '').toUpperCase()
       await audit(res, 'checked WAHA service status')

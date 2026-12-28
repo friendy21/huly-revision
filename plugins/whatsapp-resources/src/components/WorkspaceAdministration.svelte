@@ -20,9 +20,13 @@
   }
   interface Settings {
     warning?: boolean
+    // *Configured: a value is saved for this workspace. *FromServer: the service's own config provides one.
     wahaAddressConfigured?: boolean
     wahaKeyConfigured?: boolean
     webhookConfigured?: boolean
+    wahaAddressFromServer?: boolean
+    wahaKeyFromServer?: boolean
+    webhookFromServer?: boolean
     blockPolicy?: 'owner' | 'staff'
     mediaLimitMb: number
     historyDays: number
@@ -139,7 +143,16 @@
     error = false
     saved = false
     try {
-      settings = { ...(await request<Settings>('service-settings', 'POST', patch)), members: settings?.members }
+      const previous = settings
+      const next = await request<Settings>('service-settings', 'POST', patch)
+      // The server config does not change with a save: keep its flags if the answer leaves them out.
+      settings = {
+        wahaAddressFromServer: previous?.wahaAddressFromServer,
+        wahaKeyFromServer: previous?.wahaKeyFromServer,
+        webhookFromServer: previous?.webhookFromServer,
+        ...next,
+        members: previous?.members
+      }
       allowed = (await request<{ allowed: boolean }>('supervision')).allowed
       saved = true
     } catch {
@@ -253,6 +266,8 @@
     supervisors = new Set(supervisors)
   }
   $: zh = $languageStore === 'zh'
+  $: setByServer = zh ? '由服务器配置' : 'Set by the server'
+  $: overridesServer = zh ? '覆盖服务器配置' : 'Overrides the server setting'
   $: term = search?.trim().toLocaleLowerCase() ?? ''
   $: matches = conversations.filter((row) => row.name.toLocaleLowerCase().includes(term) || row.phone.includes(term))
 </script>
@@ -324,16 +339,38 @@
               })}
           >
             <label
-              ><Label label={s.WahaAddress} /><input
+              ><Label label={s.WahaAddress} />
+              {#if settings.wahaAddressConfigured}{#if settings.wahaAddressFromServer}<span>{overridesServer}</span
+                  >{/if}
+              {:else if settings.wahaAddressFromServer}<span>{setByServer}</span
+                >{:else if settings.wahaAddressFromServer === false}<span><Label label={s.SecretUnset} /></span>{/if}
+              <input
                 type="url"
                 bind:value={url}
                 placeholder={settings.wahaAddressConfigured
                   ? $languageStore === 'zh'
                     ? '已配置，留空保留'
                     : 'Configured. Leave blank to keep.'
-                  : undefined}
+                  : settings.wahaAddressFromServer
+                    ? $languageStore === 'zh'
+                      ? '由服务器配置，留空即可'
+                      : 'Set by the server. Leave blank to use it.'
+                    : undefined}
               /></label
             >
+            {#if settings.wahaAddressConfigured}
+              <Button disabled={busy} on:click={() => save({ wahaUrl: null })}>
+                <span slot="content"
+                  >{settings.wahaAddressFromServer
+                    ? zh
+                      ? '改用服务器配置的地址'
+                      : 'Use the server address'
+                    : zh
+                      ? '清除已保存的地址'
+                      : 'Clear the saved address'}</span
+                >
+              </Button>
+            {/if}
             <label
               >{$languageStore === 'zh' ? '谁能拉黑' : 'Who can block contacts'}
               <select bind:value={blockPolicy}>
@@ -346,14 +383,22 @@
             <label
               ><Label label={s.WahaAdminKey} />
               <span
-                >{#if settings.wahaKeyConfigured}••••{:else}<Label label={s.SecretUnset} />{/if}</span
+                >{#if settings.wahaKeyConfigured}••••{#if settings.wahaKeyFromServer}
+                    · {overridesServer}{/if}{:else if settings.wahaKeyFromServer}{setByServer}{:else}<Label
+                    label={s.SecretUnset}
+                  />{/if}</span
               >
               <input type="password" bind:value={key} autocomplete="new-password" />
             </label>
             <Button label={s.ClearServiceKey} disabled={busy} on:click={() => save({ wahaApiKey: null })} />
             <label
               ><Label label={s.WahaWebhookKey} />
-              {#if settings.webhookConfigured}••••{:else}<Label label={s.SecretUnset} />{/if}</label
+              <span
+                >{#if settings.webhookConfigured}••••{#if settings.webhookFromServer}
+                    · {overridesServer}{/if}{:else if settings.webhookFromServer}{setByServer}{:else}<Label
+                    label={s.SecretUnset}
+                  />{/if}</span
+              ></label
             >
             <Button label={s.RotateWebhookKey} disabled={busy} on:click={() => save({ regenerateWebhook: true })} />
             <label><Label label={s.WahaMediaLimit} /><input type="number" min="1" max="100" bind:value={limit} /></label

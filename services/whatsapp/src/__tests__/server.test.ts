@@ -17,6 +17,7 @@ import type { Server } from 'http'
 import { createHmac, randomBytes } from 'crypto'
 import { AccountRole } from '@hcengineering/core'
 import { getClient } from '@hcengineering/account-client'
+import platform, { PlatformError, Severity, Status } from '@hcengineering/platform'
 import { createApp } from '../server'
 import type { ConnectionStore } from '../integrations'
 import type { Config } from '../config'
@@ -338,4 +339,209 @@ it('keeps supervision opt-in even for owners and audits a granted conversation r
       })
     )
   }
+})
+
+const wahaConfig = (): Config => ({
+  ...config,
+  provider: 'waha',
+  wahaUrl: 'http://127.0.0.1:2',
+  wahaApiKey: randomBytes(32).toString('hex'),
+  wahaWebhookSecret: randomBytes(32).toString('hex')
+})
+
+async function withApp (app: ReturnType<typeof createApp>, run: (url: string) => Promise<void>): Promise<void> {
+  const listener = app.listen(0, '127.0.0.1')
+  try {
+    await new Promise<void>((resolve) => listener.once('listening', resolve))
+    const address = listener.address()
+    if (address === null || typeof address === 'string') throw new Error('Missing server address')
+    await run('http://127.0.0.1:' + address.port)
+  } finally {
+    await new Promise<void>((resolve) =>
+      listener.close(() => {
+        resolve()
+      })
+    )
+  }
+}
+
+const logged = (spy: jest.SpyInstance): string => spy.mock.calls.map((args) => String(args[0])).join('\n')
+
+it('names the WAHA failure behind a connection check and keeps other failures Unavailable', async () => {
+  const session = sessionName('ws', 'social')
+  const linked = {
+    workspaceUuid: 'ws',
+    socialId: 'social',
+    data: { wahaSession: session, wahaStatus: 'WORKING', wahaPhone: '15550100001' }
+  }
+  const settings = wahaConfig()
+  const waha = { ...store, findWaha: jest.fn().mockResolvedValue(linked), updateWaha: jest.fn() }
+  store.get.mockResolvedValue(linked)
+  let answer = async (): Promise<Response> => new Response('', { status: 401 })
+  const request = jest.fn(async () => await answer())
+  const errors = jest.spyOn(console, 'error').mockImplementation(() => {})
+  try {
+    await withApp(
+      createApp(settings, waha as unknown as ConnectionStore, inbox, request as unknown as typeof fetch),
+      async (url) => {
+        const check = async (): Promise<[number, unknown]> => {
+          const res = await fetch(url + '/api/connection', { headers: { Authorization: 'Bearer local-test' } })
+          return [res.status, await res.json()]
+        }
+        expect(await check()).toEqual([503, { code: 'WahaKeyRejected' }])
+        answer = async () => {
+          throw new TypeError('fetch failed')
+        }
+        expect(await check()).toEqual([503, { code: 'WahaUnreachable' }])
+        answer = async () => new Response('', { status: 500 })
+        expect(await check()).toEqual([503, { code: 'WahaUnreachable' }])
+        answer = async () => new Response('{"message":"WAHA Core supports only the default session"}', { status: 422 })
+        expect(await check()).toEqual([409, { code: 'SingleSession' }])
+        // An account-service failure is not a WAHA failure.
+        store.get.mockRejectedValueOnce(new TypeError('fetch failed'))
+        expect(await check()).toEqual([503, { code: 'Unavailable' }])
+      }
+    )
+    const text = logged(errors)
+    expect(text).toContain('GET /api/connection failed: WahaKeyRejected: WAHA rejected the API key')
+    expect(text).toContain('answered HTTP 500')
+    expect(text).toContain('admin key from server env')
+    expect(text).not.toContain(settings.wahaApiKey)
+    expect(waha.updateWaha).not.toHaveBeenCalled()
+  } finally {
+    errors.mockRestore()
+  }
+})
+
+it('saves a lost session before notifying, survives a failed notification and can pair again', async () => {
+  const session = sessionName('ws', 'social')
+  const linked = {
+    workspaceUuid: 'ws',
+    socialId: 'social',
+    data: { wahaSession: session, wahaStatus: 'WORKING', wahaPhone: '15550100001' }
+  }
+  const stopped = { ...linked, data: { wahaSession: session, wahaStatus: 'STOPPED' } }
+  const updateWaha = jest.fn().mockResolvedValue(stopped)
+  const notify = jest.fn().mockRejectedValue(new Error('transactor unavailable'))
+  const waha = {
+    ...store,
+    findWaha: jest.fn().mockResolvedValueOnce(linked).mockResolvedValue(stopped),
+    updateWaha,
+    startWaha: jest.fn().mockResolvedValue(undefined)
+  }
+  store.get.mockResolvedValue(linked)
+  let created = false
+  const request = jest.fn(async (url: URL, init: RequestInit) => {
+    if (url.pathname === '/api/sessions' && init.method === 'POST') {
+      created = true
+      return Response.json({ name: session, status: 'STARTING' }, { status: 201 })
+    }
+    if (url.pathname === '/api/sessions/' + session && init.method === 'GET') {
+      return created ? Response.json({ name: session, status: 'SCAN_QR_CODE' }) : new Response('', { status: 404 })
+    }
+    return new Response('', { status: 404 })
+  })
+  const errors = jest.spyOn(console, 'error').mockImplementation(() => {})
+  try {
+    await withApp(
+      createApp(wahaConfig(), waha as unknown as ConnectionStore, inbox, request as unknown as typeof fetch, notify),
+      async (url) => {
+        const headers = { Authorization: 'Bearer local-test', 'Content-Type': 'application/json' }
+        const res = await fetch(url + '/api/connection', { headers })
+        expect(res.status).toBe(200)
+        expect(await res.json()).toMatchObject({ provider: 'waha', connected: false, status: 'STOPPED' })
+        expect(updateWaha).toHaveBeenCalledWith(session, 'STOPPED', undefined, true)
+        expect(notify).toHaveBeenCalledWith(linked)
+        expect(updateWaha.mock.invocationCallOrder[0]).toBeLessThan(notify.mock.invocationCallOrder[0])
+        // WAHA no longer has the session: Connect creates it again.
+        const again = await fetch(url + '/api/connection', { method: 'POST', headers, body: '{}' })
+        expect(again.status).toBe(200)
+        expect(await again.json()).toMatchObject({ provider: 'waha', connected: false, status: 'SCAN_QR_CODE' })
+        expect(created).toBe(true)
+        expect(waha.startWaha).toHaveBeenCalledWith('ws', 'social', session)
+      }
+    )
+    await new Promise((resolve) => setImmediate(resolve))
+    expect(notify).toHaveBeenCalledTimes(1)
+    expect(logged(errors)).toContain('WAHA disconnect notification failed: Error: transactor unavailable')
+  } finally {
+    errors.mockRestore()
+  }
+})
+
+it('unlinks even when WAHA cannot be reached and logs the cleanup failures', async () => {
+  const session = sessionName('ws', 'social')
+  const linked = { workspaceUuid: 'ws', socialId: 'social', data: { wahaSession: session, wahaStatus: 'WORKING' } }
+  const waha = {
+    ...store,
+    revokeWahaKey: jest.fn().mockRejectedValue(new Error('synthetic revoke failure')),
+    disconnectWaha: jest.fn().mockResolvedValue(undefined)
+  }
+  store.get.mockResolvedValue(linked)
+  const request = jest.fn(async () => {
+    throw new TypeError('fetch failed')
+  })
+  const errors = jest.spyOn(console, 'error').mockImplementation(() => {})
+  try {
+    await withApp(
+      createApp(wahaConfig(), waha as unknown as ConnectionStore, inbox, request as unknown as typeof fetch),
+      async (url) => {
+        const res = await fetch(url + '/api/connection', {
+          method: 'DELETE',
+          headers: { Authorization: 'Bearer local-test' }
+        })
+        expect(res.status).toBe(200)
+        expect(await res.json()).toEqual({ connected: false })
+      }
+    )
+    expect(waha.disconnectWaha).toHaveBeenCalledWith('ws', 'social')
+    const text = logged(errors)
+    expect(text).toContain('DELETE /api/connection WAHA key revoke failed: Error: synthetic revoke failure')
+    expect(text).toContain('DELETE /api/connection WAHA logout failed: WahaUnreachable')
+  } finally {
+    errors.mockRestore()
+  }
+})
+
+it('logs account-service outages during authentication and keeps refused tokens a 401', async () => {
+  const errors = jest.spyOn(console, 'error').mockImplementation(() => {})
+  try {
+    const headers = { Authorization: 'Bearer synthetic-user-token' }
+    getLogin.mockRejectedValueOnce(new TypeError('fetch failed'))
+    const outage = await fetch(base + '/api/key', { headers })
+    expect(outage.status).toBe(503)
+    expect(await outage.json()).toEqual({ code: 'Unavailable' })
+    getLogin.mockRejectedValueOnce(new PlatformError(new Status(Severity.ERROR, platform.status.Unauthorized, {})))
+    expect((await fetch(base + '/api/key', { headers })).status).toBe(401)
+    expect(errors).toHaveBeenCalledTimes(1)
+    expect(logged(errors)).toContain('GET /api/key (account service) failed: TypeError: fetch failed')
+    expect(logged(errors)).not.toContain('synthetic-user-token')
+  } finally {
+    errors.mockRestore()
+  }
+})
+
+it('tells the owner which WAHA values the server environment provides, without the values', async () => {
+  const settings = { ...wahaConfig(), wahaWebhookSecret: undefined }
+  ;(getClient as jest.Mock).mockReturnValue({
+    getLoginInfoByToken: getLogin,
+    getSocialIds: async () => [{ _id: 'social', verifiedOn: 1 }],
+    getWorkspaceMembers: async () => []
+  })
+  await withApp(
+    createApp(settings, store as unknown as ConnectionStore, inbox, jest.fn() as unknown as typeof fetch),
+    async (url) => {
+      const res = await fetch(url + '/api/service-settings', { headers: { Authorization: 'Bearer local-test' } })
+      expect(res.status).toBe(200)
+      const text = await res.text()
+      expect(JSON.parse(text)).toMatchObject({
+        wahaAddressConfigured: false,
+        wahaKeyConfigured: false,
+        wahaAddressFromServer: true,
+        wahaKeyFromServer: true,
+        webhookFromServer: false
+      })
+      expect(text).not.toContain(settings.wahaApiKey)
+    }
+  )
 })

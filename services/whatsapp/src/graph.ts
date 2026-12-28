@@ -36,21 +36,27 @@ export function graphError (code: string): SendError {
       'The access token is invalid or expired. Ask an administrator to reconfigure the connection.'
     )
   }
-  if (code === '131047') { return new SendError(code, 'The 24-hour reply window has passed. Use an approved template message.') }
+  if (code === '131047') {
+    return new SendError(code, 'The 24-hour reply window has passed. Use an approved template message.')
+  }
   if (code === '10' || code === '200') {
     return new SendError(
       code,
       'The account is not allowed to send messages. Ask an administrator to check the configuration.'
     )
   }
-  if (code === '132000') { return new SendError(code, 'The template has the wrong number of variables. Check them and send again.') }
+  if (code === '132000') {
+    return new SendError(code, 'The template has the wrong number of variables. Check them and send again.')
+  }
   if (code === '132001') {
     return new SendError(
       code,
       'The template or this language version was not found. Check in Meta Business Manager that the template is approved.'
     )
   }
-  if (code === '132015' || code === '132016') { return new SendError(code, 'This template is paused or disabled. Choose another template.') }
+  if (code === '132015' || code === '132016') {
+    return new SendError(code, 'This template is paused or disabled. Choose another template.')
+  }
   if (code === '130429' || code === '131048') return new SendError(code, 'Too many messages sent. Try again later.')
   return new SendError(code, 'The message could not be sent. Check the account configuration or try again later.')
 }

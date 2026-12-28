@@ -38,18 +38,47 @@ export interface ConnectionState {
 }
 
 export class ConnectionError extends Error {
+  /**
+   * `code` is the service's error code (or Timeout / Network when no answer came), `status` the HTTP status.
+   * Neither ever holds a secret, so both are safe to log.
+   */
   constructor (
     readonly label: IntlString,
-    readonly code?: string
+    readonly code?: string,
+    readonly status?: number
   ) {
-    super('WhatsApp connection failed')
+    super(
+      'WhatsApp connection failed' + (code !== undefined ? ': ' + code : status !== undefined ? ': HTTP ' + status : '')
+    )
   }
 }
 
+// Codes the service may send with a 503 that name a WAHA problem instead of missing configuration.
+const unavailableLabels: Record<string, IntlString> = {
+  WahaUnreachable: whatsapp.string.WahaUnreachable,
+  WahaKeyRejected: whatsapp.string.WahaKeyRejected,
+  // A failed unlink or connect answers 503 Failed; that is not missing configuration.
+  Failed: whatsapp.string.Failed
+}
+
+const errorLabels: Record<string, IntlString> = {
+  ...unavailableLabels,
+  Forbidden: whatsapp.string.Forbidden,
+  SingleSession: whatsapp.string.WahaSingleSession,
+  Conflict: whatsapp.string.Conflict,
+  InvalidParameters: whatsapp.string.InvalidParameters,
+  NotConnected: whatsapp.string.ConnectionRequired,
+  TemplatesFailed: whatsapp.string.TemplatesFailed
+}
+
+function labelFor (labels: Record<string, IntlString>, code: string | undefined): IntlString | undefined {
+  return code !== undefined && Object.prototype.hasOwnProperty.call(labels, code) ? labels[code] : undefined
+}
+
 // Auraplex: settings and supervision use the same authenticated service API.
-export async function request<T> (path: string, method = 'GET', body?: object): Promise<T> {
+export async function request<T> (path: string, method = 'GET', body?: object, timeoutMs = 15000): Promise<T> {
   const base = getMetadata(whatsapp.metadata.WhatsappURL)
-  if (base === undefined || base === '') throw new ConnectionError(whatsapp.string.Unavailable)
+  if (base === undefined || base === '') throw new ConnectionError(whatsapp.string.Unavailable, 'NoServiceUrl')
   let response: Response
   try {
     response = await fetch(base.replace(/\/$/, '') + '/api/' + path, {
@@ -60,35 +89,52 @@ export async function request<T> (path: string, method = 'GET', body?: object): 
       },
       body: body !== undefined ? JSON.stringify(body) : undefined,
       cache: 'no-store',
-      signal: AbortSignal.timeout(15000)
+      signal: AbortSignal.timeout(timeoutMs)
     })
-  } catch {
-    throw new ConnectionError(whatsapp.string.Unavailable)
+  } catch (err) {
+    // No answer at all (timeout, network, proxy reset): the service did not answer, which is not a configuration problem.
+    const name = (err as { name?: unknown } | null)?.name
+    throw new ConnectionError(
+      whatsapp.string.ServiceUnreachable,
+      name === 'TimeoutError' || name === 'AbortError' ? 'Timeout' : 'Network'
+    )
   }
-  if (response.status === 503) throw new ConnectionError(whatsapp.string.Unavailable)
-  // Some endpoints answer errors with a bare status. "Not configured" is only right for 503;
-  // a refused request is a permission problem, anything else a plain failure.
-  const result = await response.json().catch(() => {
-    if (response.ok) throw new ConnectionError(whatsapp.string.Unavailable)
+  // Read the JSON body first: a 503 may name a WAHA problem, and only the rest of them mean "not configured".
+  let result: unknown
+  let parsed = true
+  try {
+    result = await response.json()
+  } catch {
+    parsed = false
+  }
+  const field = (result as { code?: unknown } | null | undefined)?.code
+  const code = typeof field === 'string' ? field : undefined
+  if (response.status === 503) {
+    throw new ConnectionError(labelFor(unavailableLabels, code) ?? whatsapp.string.Unavailable, code, response.status)
+  }
+  if (!parsed) {
+    if (response.ok) throw new ConnectionError(whatsapp.string.Unavailable, undefined, response.status)
+    // Some endpoints answer errors with a bare status: a refused request is a permission problem, anything else a plain failure.
     throw new ConnectionError(
-      response.status === 401 || response.status === 403 ? whatsapp.string.Forbidden : whatsapp.string.Failed
+      response.status === 401 || response.status === 403 ? whatsapp.string.Forbidden : whatsapp.string.Failed,
+      undefined,
+      response.status
     )
-  })
+  }
   if (!response.ok) {
-    const labels: Record<string, IntlString> = {
-      Forbidden: whatsapp.string.Forbidden,
-      SingleSession: whatsapp.string.WahaSingleSession,
-      Conflict: whatsapp.string.Conflict,
-      InvalidParameters: whatsapp.string.InvalidParameters,
-      NotConnected: whatsapp.string.ConnectionRequired,
-      TemplatesFailed: whatsapp.string.TemplatesFailed
-    }
-    throw new ConnectionError(
-      labels[result.code] ?? whatsapp.string.Failed,
-      typeof result.code === 'string' ? result.code : undefined
-    )
+    throw new ConnectionError(labelFor(errorLabels, code) ?? whatsapp.string.Failed, code, response.status)
   }
   return result as T
+}
+
+/** Short, secret-free description of a failure for the browser console. */
+export function describeFailure (err: unknown): string {
+  if (err instanceof ConnectionError) {
+    const parts = [err.code, err.status !== undefined ? 'HTTP ' + err.status : undefined]
+    const text = parts.filter((part) => part !== undefined).join(' ')
+    return text === '' ? 'unknown' : text
+  }
+  return err instanceof Error ? err.name + ': ' + err.message : String(err)
 }
 
 export interface ConnectionSummary {
@@ -147,7 +193,8 @@ export async function getTemplates (): Promise<WhatsappTemplate[]> {
 
 // Auraplex: all pairing operations act on the authenticated user's session.
 export async function startWahaConnection (): Promise<ConnectionState> {
-  const result = await request<ConnectionState>('connection', 'POST', {})
+  // Starting a session runs several WAHA calls one after another, so it gets more time than a plain read.
+  const result = await request<ConnectionState>('connection', 'POST', {}, 30000)
   getIntegrationEventBus().emit('integration:created', {})
   return result
 }
