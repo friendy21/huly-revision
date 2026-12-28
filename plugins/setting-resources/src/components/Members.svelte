@@ -581,8 +581,11 @@
     display: flex;
     align-items: center;
     gap: 0.45rem;
+    max-width: 100%;
   }
   .member-filters select {
+    min-width: 0;
+    max-width: 100%;
     background: var(--theme-panel-color);
     color: var(--theme-caption-color);
     border: 1px solid var(--theme-button-border);
