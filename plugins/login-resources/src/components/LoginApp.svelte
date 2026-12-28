@@ -291,6 +291,13 @@
     height: auto;
     margin-bottom: 0.5rem;
   }
+  // Short screens (small or turned phones): keep the login button in view.
+  @media (max-height: 42rem) {
+    .auraplex-logo {
+      width: 4.5rem;
+      margin-bottom: 0;
+    }
+  }
   .form-content {
     display: flex;
     flex-direction: column;
