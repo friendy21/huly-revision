@@ -111,7 +111,7 @@ setInterval(function(){if(data&&!failed&&sg(now()).getUTCHours()===4)location.re
 `
 
 export function tvPage (nonce: string): string {
-  return `<!DOCTYPE html><html lang="zh"><head><meta charset="utf-8"><meta name="robots" content="noindex"><title>Auraplex TV</title><link rel="icon" href="/auraplex/favicon.png"><style nonce="${nonce}">${css}</style></head><body><div id="tv">
+  return `<!DOCTYPE html><html lang="zh"><head><meta charset="utf-8"><meta name="robots" content="noindex"><title>Auraplex TV</title><link rel="icon" href="/auraplex/favicon.png?v=2"><style nonce="${nonce}">${css}</style></head><body><div id="tv">
 <header><img class="logo" src="/auraplex/logo.png" alt="Auraplex"><div id="hi" class="hi"><img id="pic0" class="hide" alt=""><div><b id="welcome"></b><span id="subtitle"></span></div><img id="pic1" class="hide" alt=""></div><div class="clock"><b id="clock"></b><span id="day"></span></div></header>
 <main><section id="left"><h2><span id="hOrders"></span><small id="count"></small></h2><div id="head" class="head"><span></span><span></span><span></span><span></span><span></span></div><div id="list"></div></section><section id="right"><h2><span id="side"></span></h2><div id="cards"></div></section></main>
 <footer><span id="foot"></span><span id="page"></span></footer>
