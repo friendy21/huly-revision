@@ -9,9 +9,13 @@ import { FeatureError } from './wahaFeatures'
 
 export interface WahaSession {
   status: string
-  me?: { id?: string }
+  me?: { id?: string, jid?: string }
   config?: Record<string, unknown>
 }
+
+// WAHA Core before 2026.6.1 refuses every session name but 'default' (HTTP 422 with this text).
+const SINGLE_SESSION = /only.{0,60}(default|one session)|core.{0,60}(default|session)|default.{0,60}session/i
+const SCREENSHOT_LIMIT = 4 * 1024 * 1024
 
 export function sessionName (workspace: string, owner: string): string {
   return 'huly-' + createHash('sha256').update(JSON.stringify([workspace, owner])).digest('hex').slice(0, 32)
@@ -23,22 +27,93 @@ export function verifyWahaSignature (raw: Buffer, signature: string, secret: str
   return timingSafeEqual(expected, Buffer.from(signature, 'hex'))
 }
 
-export class WahaKeyRejected extends Error {}
+/** WAHA refused the key (HTTP 401/403). The message names the status and the path, never the key. */
+export class WahaKeyRejected extends Error {
+  constructor (message = 'WAHA rejected the API key', readonly status?: number) {
+    super(message)
+    this.name = 'WahaKeyRejected'
+  }
+}
+
+/** WAHA answered with an unexpected HTTP status. */
+export class WahaHttpError extends Error {
+  readonly path: string
+  constructor (readonly status: number, path: string, method = 'GET', detail?: string) {
+    super('WAHA ' + method + ' ' + safePath(path) + ' answered HTTP ' + String(status) + (detail !== undefined ? ' ' + detail : ''))
+    this.name = 'WahaHttpError'
+    this.path = safePath(path)
+  }
+}
+
+/** No answer from WAHA: refused, reset, DNS, redirect, invalid address or timeout. */
+export class WahaUnreachable extends Error {
+  /** 'unreachable: <cause>', safe to log. */
+  readonly reason: string
+  constructor (method: string, path: string, cause: unknown, timeoutMs: number) {
+    const reason = 'unreachable: ' + networkCause(cause, timeoutMs)
+    super('WAHA ' + method + ' ' + safePath(path) + ' ' + reason, { cause })
+    this.name = 'WahaUnreachable'
+    this.reason = reason
+  }
+}
+
+/** The request path for messages: no query string, no key id, and phone or chat numbers masked. */
+function safePath (path: string): string {
+  return path.split('?')[0].replace(/^\/api\/keys\/[^/]+/, '/api/keys/:id').replace(/\d{5,}(\d{4})/g, '••••$1')
+}
+
+function networkCause (err: unknown, timeoutMs: number): string {
+  if (err instanceof Error && (err.name === 'TimeoutError' || err.name === 'AbortError')) {
+    return 'timed out after ' + String(Math.round(timeoutMs / 1000)) + ' s'
+  }
+  const inner = (err as { cause?: { code?: unknown, message?: unknown } } | undefined)?.cause
+  if (typeof inner?.code === 'string') return inner.code
+  // Some fetch errors quote the URL: drop any user:password part.
+  const text = typeof inner?.message === 'string' ? inner.message : err instanceof Error ? err.message : String(err)
+  return text.replace(/([a-z][a-z0-9+.-]*:\/\/)[^\s/@]*@/gi, '$1')
+}
+
+function validImageBytes (mime: string, bytes: Buffer): boolean {
+  return mime === 'image/png'
+    ? bytes.subarray(0, 8).toString('hex') === '89504e470d0a1a0a'
+    : mime === 'image/jpeg' && bytes.subarray(0, 3).toString('hex') === 'ffd8ff'
+}
 
 export class WahaClient implements WhatsAppProvider<string, string, WahaSession | undefined, void> {
   constructor (private readonly config: Config, private readonly request: typeof fetch = fetch) {}
 
-  private async call (path: string, method = 'GET', body?: unknown): Promise<Response> {
+  private async call (path: string, method = 'GET', body?: unknown, accept = 'application/json'): Promise<Response> {
     if (!this.config.wahaUrl || !this.config.wahaApiKey) throw new SendError('UNCONFIGURED', 'WhatsApp is not configured. Contact an administrator.')
-    const response = await this.request(new URL(path, this.config.wahaUrl), {
-      method,
-      redirect: 'error',
-      signal: AbortSignal.timeout(10000),
-      headers: { 'X-Api-Key': this.config.wahaApiKey, 'Content-Type': 'application/json', Accept: 'application/json' },
-      body: body === undefined ? undefined : JSON.stringify(body)
-    })
-    if ([401, 403].includes(response.status)) throw new WahaKeyRejected()
+    const timeout = this.config.wahaTimeoutMs ?? 10000
+    let response: Response
+    try {
+      response = await this.request(new URL(path, this.config.wahaUrl), {
+        method,
+        redirect: 'error',
+        signal: AbortSignal.timeout(timeout),
+        headers: { 'X-Api-Key': this.config.wahaApiKey, 'Content-Type': 'application/json', Accept: accept },
+        body: body === undefined ? undefined : JSON.stringify(body)
+      })
+    } catch (err) {
+      // Tag network failures so callers can tell them from account-service or transactor errors.
+      throw new WahaUnreachable(method, path, err, timeout)
+    }
+    if ([401, 403].includes(response.status)) {
+      throw new WahaKeyRejected('WAHA rejected the API key: ' + method + ' ' + safePath(path) + ' answered HTTP ' + String(response.status), response.status)
+    }
     return response
+  }
+
+  /** GET /api/server/version with the configured key. Throws WahaKeyRejected, WahaUnreachable or WahaHttpError. */
+  async serverVersion (): Promise<{ version?: string, engine?: string, tier?: string }> {
+    const res = await this.call('/api/server/version')
+    if (!res.ok) throw new WahaHttpError(res.status, '/api/server/version')
+    const value = await res.json().catch(() => undefined) as Record<string, unknown> | null | undefined
+    const text = (field: unknown): string | undefined => typeof field === 'string' && /^[\w.+-]{1,40}$/.test(field) ? field : undefined
+    const version = text(value?.version)
+    // Only a WAHA answer names its version; anything else must not be reported as "key accepted".
+    if (version === undefined) throw new WahaHttpError(res.status, '/api/server/version', 'GET', 'without a WAHA version (is this WAHA?)')
+    return { version, engine: text(value?.engine), tier: text(value?.tier) }
   }
 
   async feature<T = unknown> (path: string, method = 'GET', body?: unknown, missingUnsupported = false): Promise<T> {
@@ -56,13 +131,16 @@ export class WahaClient implements WhatsAppProvider<string, string, WahaSession 
   }
 
   async screenshot (session: string): Promise<string> {
-    const response = await this.call('/api/screenshot?' + new URLSearchParams({ session }))
+    // WAHA answers JSON instead of the image when the client asks for application/json.
+    const response = await this.call('/api/screenshot?' + new URLSearchParams({ session }), 'GET', undefined, 'image/jpeg, image/png')
     if ([404, 405, 501].includes(response.status)) throw new FeatureError(422, 'Unsupported')
-    const mime = response.headers.get('content-type')?.split(';')[0]
-    if (!response.ok || response.body === null || !['image/png', 'image/jpeg'].includes(mime ?? '')) {
+    const mime = response.headers.get('content-type')?.split(';')[0]?.trim().toLowerCase()
+    if (!response.ok || response.body === null || !['image/png', 'image/jpeg', 'application/json'].includes(mime ?? '')) {
       await response.body?.cancel()
       throw new FeatureError(409, 'Failed')
     }
+    // The JSON form carries the image as Base64, about 4/3 of its size.
+    const limit = mime === 'application/json' ? Math.ceil(SCREENSHOT_LIMIT / 3) * 4 + 1024 : SCREENSHOT_LIMIT
     const reader = response.body.getReader()
     let size = 0
     const chunks: Uint8Array[] = []
@@ -71,15 +149,24 @@ export class WahaClient implements WhatsAppProvider<string, string, WahaSession 
         const { value, done } = await reader.read()
         if (done) break
         size += value.byteLength
-        if (size > 4 * 1024 * 1024) throw new FeatureError(413, 'Failed')
+        if (size > limit) throw new FeatureError(413, 'Failed')
         chunks.push(value)
       }
     } finally { await reader.cancel().catch(() => {}) }
-    const bytes = Buffer.concat(chunks)
-    if (mime === 'image/png' ? bytes.subarray(0, 8).toString('hex') !== '89504e470d0a1a0a' : bytes.subarray(0, 3).toString('hex') !== 'ffd8ff') {
-      throw new FeatureError(409, 'Failed')
+    let type = mime ?? ''
+    let bytes = Buffer.concat(chunks)
+    if (type === 'application/json') {
+      let file: { mimetype?: unknown, data?: unknown } | null = null
+      try { file = JSON.parse(bytes.toString('utf8')) } catch { throw new FeatureError(409, 'Failed') }
+      const fileType = file?.mimetype
+      const data = file?.data
+      if ((fileType !== 'image/png' && fileType !== 'image/jpeg') || typeof data !== 'string') throw new FeatureError(409, 'Failed')
+      type = fileType
+      bytes = Buffer.from(data, 'base64')
+      if (bytes.length > SCREENSHOT_LIMIT) throw new FeatureError(413, 'Failed')
     }
-    return 'data:' + mime + ';base64,' + bytes.toString('base64')
+    if (!validImageBytes(type, bytes)) throw new FeatureError(409, 'Failed')
+    return 'data:' + type + ';base64,' + bytes.toString('base64')
   }
 
   async createSessionKey (session: string, controlOnly = false): Promise<{ id: string, key: string }> {
@@ -87,7 +174,8 @@ export class WahaClient implements WhatsAppProvider<string, string, WahaSession 
       session, isAdmin: false, isActive: true,
       actions: { read: !controlOnly, send: !controlOnly, control: controlOnly, setting: false, app: false, delete: false }
     })
-    if (!result.ok) throw new Error('WAHA key creation failed')
+    // HTTP 404/405 here means a WAHA without per-session keys (needs 2026.6.1 or later).
+    if (!result.ok) throw new WahaHttpError(result.status, '/api/keys', 'POST')
     const key = await result.json() as { id?: unknown, key?: unknown }
     if (typeof key.id !== 'string' || typeof key.key !== 'string' || key.id === '' || key.key === '') throw new Error('Invalid WAHA key')
     return { id: key.id, key: key.key }
@@ -95,19 +183,25 @@ export class WahaClient implements WhatsAppProvider<string, string, WahaSession 
 
   async removeSessionKey (id: string): Promise<void> {
     const result = await this.call('/api/keys/' + encodeURIComponent(id), 'DELETE')
-    if (!result.ok && result.status !== 404) throw new Error('WAHA key deletion failed')
+    if (!result.ok && result.status !== 404) throw new WahaHttpError(result.status, '/api/keys/:id', 'DELETE')
   }
 
   async status (session: string): Promise<WahaSession | undefined> {
-    const res = await this.call('/api/sessions/' + session)
+    const path = '/api/sessions/' + session
+    const res = await this.call(path)
     if (res.status === 404) return undefined
-    if (!res.ok) throw new Error('WAHA unavailable')
-    return await res.json() as WahaSession
+    if (!res.ok) {
+      const detail = res.status === 422 ? (await res.text().catch(() => '')).slice(0, 4000) : ''
+      if (SINGLE_SESSION.test(detail)) throw new Error('SingleSession')
+      throw new WahaHttpError(res.status, path)
+    }
+    // Something other than WAHA (another app or a proxy page) can answer on the configured address.
+    return await res.json().catch(() => { throw new WahaHttpError(res.status, path, 'GET', 'that is not JSON (is this WAHA?)') }) as WahaSession
   }
 
-  async me (session: string): Promise<{ id?: string } | undefined> {
+  async me (session: string): Promise<{ id?: string, jid?: string } | undefined> {
     const res = await this.call('/api/sessions/' + session + '/me')
-    return res.ok ? (await res.json() as { id?: string } | null) ?? undefined : undefined
+    return res.ok ? (await res.json() as { id?: string, jid?: string } | null) ?? undefined : undefined
   }
 
   async resolveLid (session: string, lid: string): Promise<string | undefined> {
@@ -151,7 +245,7 @@ export class WahaClient implements WhatsAppProvider<string, string, WahaSession 
     const result = await this.call('/api/sessions/' + session, 'PUT', {
       name: session, config: this.sessionConfig(existing.config)
     })
-    if (!result.ok) throw new Error('WAHA webhook update failed')
+    if (!result.ok) throw new WahaHttpError(result.status, '/api/sessions/' + session, 'PUT')
   }
 
   async messageMedia (session: string, chatId: string, id: string): Promise<unknown> {
@@ -166,14 +260,13 @@ export class WahaClient implements WhatsAppProvider<string, string, WahaSession 
     if (existing === undefined) {
       const res = await this.call('/api/sessions', 'POST', { name: session, start: true, config: this.sessionConfig() })
       if (!res.ok) {
-        const detail = (await res.text()).slice(0, 4000)
-        if (/only.{0,60}(default|one session)|core.{0,60}(default|session)|default.{0,60}session/i.test(detail)) {
-          throw new Error('SingleSession')
-        }
-        throw new Error('WAHA unavailable')
+        const detail = (await res.text().catch(() => '')).slice(0, 4000)
+        if (SINGLE_SESSION.test(detail)) throw new Error('SingleSession')
+        throw new WahaHttpError(res.status, '/api/sessions', 'POST')
       }
     } else if (['FAILED', 'STOPPED'].includes(existing.status)) {
-      const res = await this.call('/api/sessions/' + session + '/' + (existing.status === 'FAILED' ? 'restart' : 'start'), 'POST')
+      const path = '/api/sessions/' + session + '/' + (existing.status === 'FAILED' ? 'restart' : 'start')
+      const res = await this.call(path, 'POST')
       if (!res.ok && existing.status === 'FAILED') {
         const logout = await this.call('/api/sessions/' + session + '/logout', 'POST')
         if (logout.ok) {
@@ -181,7 +274,7 @@ export class WahaClient implements WhatsAppProvider<string, string, WahaSession 
           if (start.ok) return
         }
       }
-      if (!res.ok) throw new Error('WAHA unavailable')
+      if (!res.ok) throw new WahaHttpError(res.status, path, 'POST')
     }
   }
 
@@ -202,10 +295,12 @@ export class WahaClient implements WhatsAppProvider<string, string, WahaSession 
   }
 
   async disconnect (session: string): Promise<void> {
-    const logout = await this.call('/api/sessions/' + session + '/logout', 'POST')
-    if (!logout.ok && logout.status !== 404) throw new Error('WAHA unavailable')
-    const remove = await this.call('/api/sessions/' + session, 'DELETE')
-    if (!remove.ok && remove.status !== 404) throw new Error('WAHA unavailable')
+    const path = '/api/sessions/' + session
+    // A stopped session may refuse the logout, and a WEBJS logout can outlast the timeout while the browser restarts.
+    // Delete the session either way (WAHA's DELETE also stops and logs out) so a later bind cannot revive it.
+    await this.call(path + '/logout', 'POST').catch(() => undefined)
+    const remove = await this.call(path, 'DELETE')
+    if (!remove.ok && remove.status !== 404) throw new WahaHttpError(remove.status, path, 'DELETE')
   }
 
   async sendMedia (session: string, phone: string, bytes: Buffer, mime: string, filename: string, caption: string): Promise<string> {
@@ -223,34 +318,63 @@ export class WahaClient implements WhatsAppProvider<string, string, WahaSession 
   }
 
   async groups (session: string): Promise<Array<{ id: string, name: string }>> {
-    const result = await this.call('/api/' + session + '/groups?' + new URLSearchParams({ limit: '100', exclude: 'participants' }))
-    if (!result.ok) throw new Error('WAHA groups unavailable')
-    const response = await result.json() as Array<{ id?: unknown, name?: string, subject?: string }> | Record<string, { id?: unknown, name?: string, subject?: string }>
-    return Object.values(response).flatMap((group) => {
-      const id = typeof group.id === 'string' ? group.id : (group.id as { _serialized?: string } | undefined)?._serialized
-      if (id === undefined || !/^[0-9-]{5,40}@g\.us$/.test(id)) return []
-      return [{ id, name: String(group.name ?? group.subject ?? id).slice(0, 160) }]
-    })
+    type Row = { id?: unknown, name?: string, subject?: string, JID?: unknown, Name?: string } | null
+    const pageSize = 100
+    const found = new Map<string, string>()
+    // Page past the first 100 groups (capped at 1,000). Engines that ignore the offset repeat the
+    // same rows, so stop as soon as a page adds nothing new.
+    for (let offset = 0; offset < 1000; offset += pageSize) {
+      const path = '/api/' + session + '/groups'
+      const result = await this.call(path + '?' + new URLSearchParams({ limit: String(pageSize), offset: String(offset), exclude: 'participants' }))
+      if (!result.ok) throw new WahaHttpError(result.status, path)
+      const response = await result.json() as Row[] | Record<string, Row> | null
+      const rows = response !== null && typeof response === 'object' ? Object.values(response) : []
+      const before = found.size
+      for (const group of rows) {
+        // WEBJS: id._serialized; NOWEB: id; GOWS: JID and Name.
+        const id = typeof group?.id === 'string' ? group.id
+          : (group?.id as { _serialized?: unknown } | undefined)?._serialized ?? group?.JID
+        if (typeof id !== 'string' || !/^[0-9-]{5,40}@g\.us$/.test(id) || found.has(id)) continue
+        found.set(id, String(group?.name ?? group?.subject ?? group?.Name ?? id).slice(0, 160))
+      }
+      if (rows.length < pageSize || found.size === before) break
+    }
+    return [...found].map(([id, name]) => ({ id, name }))
   }
 
-  async historyChats (session: string, offset: number, limit: number): Promise<Array<{ id: string }>> {
-    const res = await this.call('/api/' + session + '/chats?' +
-      new URLSearchParams({ offset: String(offset), limit: String(limit), sortBy: 'messageTimestamp', sortOrder: 'desc' }))
-    if (!res.ok) throw new Error('WAHA chats unavailable')
+  async historyChats (session: string, offset: number, limit: number): Promise<Array<{ id?: string, at?: number }>> {
+    const path = '/api/' + session + '/chats'
+    // WAHA sorts chats only by conversationTimestamp, id or name; anything else is a 400.
+    const res = await this.call(path + '?' +
+      new URLSearchParams({ offset: String(offset), limit: String(limit), sortBy: 'conversationTimestamp', sortOrder: 'desc' }))
+    if (!res.ok) throw new WahaHttpError(res.status, path)
     const rows: unknown = await res.json()
     if (!Array.isArray(rows)) throw new Error('Invalid WAHA chats')
-    return rows
+    // WEBJS returns raw chats whose id is an object. Keep one entry per row so paging still works.
+    // at: the chat's last activity in seconds (NOWEB/GOWS conversationTimestamp, WEBJS timestamp), when known.
+    const activity = (row: Record<string, unknown> | null): number | undefined => {
+      const last = row?.lastMessage as { timestamp?: unknown } | undefined
+      for (const value of [row?.conversationTimestamp, row?.timestamp, last?.timestamp]) {
+        if (typeof value === 'number' && Number.isFinite(value) && value > 0) return value > 1e11 ? Math.floor(value / 1000) : value
+      }
+      return undefined
+    }
+    return rows.map((row: Record<string, unknown> | null) => {
+      const id = typeof row?.id === 'string' ? row.id : (row?.id as { _serialized?: unknown } | undefined)?._serialized
+      return { id: typeof id === 'string' ? id : undefined, at: activity(row) }
+    })
   }
 
   async historyMessages (
     session: string, chat: string, after: number, before: number, offset: number, limit: number
   ): Promise<Array<Record<string, unknown>>> {
-    const res = await this.call('/api/' + session + '/chats/' + encodeURIComponent(chat) + '/messages?' +
+    const path = '/api/' + session + '/chats/' + encodeURIComponent(chat) + '/messages'
+    const res = await this.call(path + '?' +
       new URLSearchParams({
         offset: String(offset), limit: String(limit), downloadMedia: 'false',
         'filter.timestamp.gte': String(after), 'filter.timestamp.lte': String(before)
       }))
-    if (!res.ok) throw new Error('WAHA history unavailable')
+    if (!res.ok) throw new WahaHttpError(res.status, path)
     const rows: unknown = await res.json()
     if (!Array.isArray(rows)) throw new Error('Invalid WAHA history')
     return rows

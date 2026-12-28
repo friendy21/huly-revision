@@ -23,6 +23,8 @@ export interface Config {
   wahaApiKey?: string
   wahaWebhookSecret?: string
   wahaWebhookUrl?: string
+  /** Per-request WAHA timeout (default 10 s); shorter for startup checks and best-effort cleanup. */
+  wahaTimeoutMs?: number
   port: number
   accountsUrl: string
   secret: string

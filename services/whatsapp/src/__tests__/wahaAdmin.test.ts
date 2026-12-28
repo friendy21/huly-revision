@@ -2,9 +2,11 @@
 import express from 'express'
 import { once } from 'node:events'
 import { AccountRole, type WorkspaceUuid } from '@hcengineering/core'
-import { registerWahaAdmin } from '../wahaAdmin'
+import type { Response as ExpressResponse } from 'express'
+import { canScreenshot, failureCause, registerWahaAdmin, safeSessionStatus, wahaFailure } from '../wahaAdmin'
 import { applyProfile, profileTemplate } from '../wahaProfile'
-import { sessionName, type WahaClient } from '../waha'
+import { FeatureError } from '../wahaFeatures'
+import { WahaHttpError, WahaKeyRejected, WahaUnreachable, sessionName, type WahaClient } from '../waha'
 import type { Config } from '../config'
 import type { ConnectionStore } from '../integrations'
 
@@ -73,4 +75,49 @@ it('validates a company template and expands employee placeholders literally', a
     ['/api/fake/profile/status', 'PUT', { status: 'Info' }, true],
     ['/api/fake/profile/picture', 'DELETE', undefined, true]
   ])
+})
+
+it('knows the passkey pairing states', () => {
+  expect(safeSessionStatus('PASSKEY_REQUIRED')).toBe('PASSKEY_REQUIRED')
+  expect(safeSessionStatus('PASSKEY_CONFIRMATION_REQUIRED')).toBe('PASSKEY_CONFIRMATION_REQUIRED')
+  expect(safeSessionStatus('SOMETHING_NEW')).toBe('UNKNOWN')
+  expect(canScreenshot('PASSKEY_REQUIRED')).toBe(true)
+  expect(canScreenshot('PASSKEY_CONFIRMATION_REQUIRED')).toBe(true)
+  expect(canScreenshot('WORKING')).toBe(false)
+})
+
+it('answers each WAHA failure with its own code and logs the cause without secrets', () => {
+  const error = jest.spyOn(console, 'error').mockImplementation(() => {})
+  const answer = (err: unknown): { status: number, body: unknown } => {
+    const result = { status: 0, body: undefined as unknown }
+    const res = {
+      req: { method: 'GET', path: '/api/screenshot' },
+      status (code: number) { result.status = code; return this },
+      json (body: unknown) { result.body = body; return this }
+    }
+    wahaFailure(res as unknown as ExpressResponse, err)
+    return result
+  }
+  const network = new TypeError('fetch failed', { cause: new Error('connect ECONNREFUSED 192.0.2.1:3200') })
+  const unreachable = new WahaUnreachable('GET', '/api/sessions/fake', new Error('connect ECONNREFUSED 192.0.2.1:3200'), 10000)
+  try {
+    expect(answer(new WahaKeyRejected())).toEqual({ status: 503, body: { code: 'WahaKeyRejected' } })
+    // A raw fetch failure can come from the account service, so it is not reported as a WAHA failure.
+    expect(answer(network)).toEqual({ status: 503, body: { code: 'Unavailable' } })
+    expect(answer(unreachable)).toEqual({ status: 503, body: { code: 'WahaUnreachable' } })
+    expect(answer(new DOMException('The operation was aborted due to timeout', 'TimeoutError'))).toEqual({ status: 503, body: { code: 'Unavailable' } })
+    expect(answer(new WahaHttpError(500, '/api/sessions/fake'))).toEqual({ status: 503, body: { code: 'WahaUnreachable' } })
+    expect(answer(new Error('SingleSession'))).toEqual({ status: 409, body: { code: 'SingleSession' } })
+    expect(answer(new Error('account service failed'))).toEqual({ status: 503, body: { code: 'Unavailable' } })
+    expect(answer(new FeatureError(409, 'NotReady'))).toEqual({ status: 409, body: { code: 'NotReady' } })
+    const logged = error.mock.calls.map((call) => String(call[0])).join('\n')
+    expect(logged).toContain('whatsapp GET /api/screenshot failed: WAHA rejected the API key')
+    expect(logged).toContain('ECONNREFUSED 192.0.2.1:3200')
+    expect(logged).not.toContain('NotReady')
+  } finally {
+    error.mockRestore()
+  }
+  expect(failureCause(new TypeError('Request cannot be constructed from a URL that includes credentials: http://admin:test-only@example.test/api')))
+    .not.toContain('test-only')
+  expect(failureCause(new Error('chat 6588880001@c.us failed'))).toBe('Error: chat ••••0001@c.us failed')
 })

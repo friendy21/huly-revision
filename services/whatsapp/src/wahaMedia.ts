@@ -3,6 +3,7 @@ import { createHash, randomUUID } from 'crypto'
 import { mkdir, readFile, rename, stat, unlink, writeFile } from 'fs/promises'
 import { join } from 'path'
 import { WahaKeyRejected } from './waha'
+import { failureCause } from './wahaAdmin'
 import type { Config } from './config'
 
 export class WahaMediaTooLarge extends Error {}
@@ -51,13 +52,26 @@ export class WahaMedia {
     try {
       if (await stat(file).then(() => true).catch(() => false)) return true
       const base = new URL(this.config.wahaUrl)
-      const target = new URL(url, base)
-      if (target.origin !== base.origin || !target.pathname.startsWith('/api/files/') || target.username || target.password) return false
+      // WAHA builds media URLs from its own WAHA_BASE_URL (by default http://localhost:3000), which is not the
+      // address this service reaches WAHA at. Accept only WAHA's file route and always fetch it from the configured
+      // WAHA, so the API key never goes to another host.
+      const remote = new URL(url, base)
+      const target = new URL(remote.pathname + remote.search, base)
+      // Check the URL that is actually fetched: other schemes do not treat backslashes or dot segments like http does.
+      if (!['http:', 'https:'].includes(remote.protocol) || target.origin !== base.origin ||
+        !target.pathname.startsWith('/api/files/') || !remote.pathname.startsWith('/api/files/')) {
+        console.warn('whatsapp media download refused: the media URL on ' + remote.host + ' is not a WAHA file')
+        return false
+      }
+      if (target.username || target.password) return false
       const response = await this.request(target, {
         redirect: 'error', signal: AbortSignal.timeout(10000), headers: { 'X-Api-Key': this.config.wahaApiKey }
       })
       if ([401, 403].includes(response.status)) throw new WahaKeyRejected()
-      if (!response.ok || response.body === null) return false
+      if (!response.ok || response.body === null) {
+        console.warn('whatsapp media download failed: WAHA answered HTTP ' + response.status + (response.ok ? ' without a body' : ''))
+        return false
+      }
       const reader = response.body.getReader()
       const chunks: Uint8Array[] = []
       let size = 0
@@ -73,11 +87,15 @@ export class WahaMedia {
         await reader.cancel().catch(() => {})
         reader.releaseLock()
       }
-      if (size === 0) return false
+      if (size === 0) {
+        console.warn('whatsapp media download failed: WAHA returned an empty file')
+        return false
+      }
       await this.write(session, id, Buffer.concat(chunks), media as { mimetype?: unknown, filename?: unknown })
       return true
     } catch (err) {
       if (err instanceof WahaKeyRejected || err instanceof WahaMediaTooLarge) throw err
+      console.warn('whatsapp media download failed: ' + failureCause(err))
       return false
     }
   }

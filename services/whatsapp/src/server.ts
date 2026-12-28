@@ -18,6 +18,7 @@ import express, { type Request, type Response, type NextFunction } from 'express
 import cors from 'cors'
 import { AccountRole, TxOperations, type Class, type WorkspaceUuid, type AccountUuid, type OperationDomain, type Ref } from '@hcengineering/core'
 import { getClient, isWorkspaceLoginInfo } from '@hcengineering/account-client'
+import platform, { PlatformError } from '@hcengineering/platform'
 import { createClient, getTransactorEndpoint } from '@hcengineering/server-client'
 import contact, { type Channel, type Contact, formatName } from '@hcengineering/contact'
 import whatsapp from '@hcengineering/whatsapp'
@@ -28,9 +29,9 @@ import { TokenEncryption } from './security'
 import { MetaProvider, SendError, listTemplates } from './graph'
 import { publicSettings, runtimeConfig } from './serviceSettings'
 import { WahaMedia, WahaMediaTooLarge } from './wahaMedia'
-import { WahaClient, WahaKeyRejected, mediaPlaceholder, parseWahaEvent, sessionName, verifyWahaSignature } from './waha'
+import { WahaClient, WahaHttpError, WahaKeyRejected, WahaUnreachable, mediaPlaceholder, parseWahaEvent, sessionName, verifyWahaSignature } from './waha'
 import { readWahaDisplay, type GroupMessageDisplay } from './wahaDisplay'
-import { canScreenshot, wahaFailure, registerWahaAdmin } from './wahaAdmin'
+import { canScreenshot, registerWahaAdmin } from './wahaAdmin'
 import { withWahaControlKey } from './wahaProfile'
 import { withinNewChatQuota } from './wahaQuota'
 import { acceptPollVote, registerWahaWorkspace, type CheckableCard } from './wahaWorkspace'
@@ -49,14 +50,42 @@ export function createApp (
   const app = express()
   // Auraplex: provider selection is server-wide; no connection can override it.
   const waha = config.provider === 'waha' ? new WahaClient(config, request) : undefined
+  // Which WAHA address and admin key a request used: the deployment's or a workspace override.
+  // Only the host and the origin of each value are named, never the values.
+  const wahaSource = (settings: Config): string => {
+    const host = ((): string => { try { return new URL(settings.wahaUrl ?? '').host } catch { return 'an invalid address' } })()
+    const origin = (used: unknown, server: unknown): string => used === server ? 'server env' : 'workspace settings'
+    return ` [WAHA at ${host} (${origin(settings.wahaUrl, config.wahaUrl)}), admin key from ${origin(settings.wahaApiKey, config.wahaApiKey)}]`
+  }
   // The API answers failures with a bare code, so log the cause (WAHA unreachable, key rejected,
-  // settings unreadable) where an operator can see it. Messages carry no secrets.
-  const logFailure = (where: string, err: unknown): void => {
+  // settings unreadable) where an operator can see it. Messages carry no secrets: a JSON parse
+  // error can quote its input (stored settings hold keys), so only its type is logged, and URL
+  // credentials quoted by fetch errors are dropped.
+  const logFailure = (where: string, err: unknown, settings?: Config): void => {
+    const describe = (value: unknown): string => value instanceof SyntaxError
+      ? 'SyntaxError: invalid JSON'
+      : (value instanceof Error ? `${value.name}: ${value.message}` : String(value)).replace(/([a-z][a-z0-9+.-]*:\/\/)[^\s/@]*@/gi, '$1')
     const inner = (err as { cause?: unknown } | undefined)?.cause
-    const cause = err instanceof WahaKeyRejected
-      ? 'WAHA rejected the API key'
-      : err instanceof Error ? `${err.name}: ${err.message}` + (inner instanceof Error ? ` (${inner.message})` : '') : String(err)
-    console.error(`whatsapp ${where} failed: ${cause}`)
+    const cause = describe(err) + (inner instanceof Error ? ` (${describe(inner)})` : '')
+    console.error(`whatsapp ${where} failed: ${cause}${settings === undefined ? '' : wahaSource(settings)}`)
+  }
+  // Answers of the connection, QR, pairing and screenshot routes (the contract with the front).
+  // Only errors raised by WahaClient count as WAHA failures and name their cause; account-service,
+  // settings and transactor failures stay 'Unavailable'. Feature answers pass through.
+  const sendWahaFailure = (res: Response, where: string, err: unknown, settings?: Config): void => {
+    if (err instanceof FeatureError) {
+      if (err.code === 'Failed') logFailure(where, err)
+      if (!res.headersSent) res.status(err.status).json({ code: err.code })
+      return
+    }
+    const fromWaha = err instanceof WahaKeyRejected || err instanceof WahaHttpError || err instanceof WahaUnreachable
+    logFailure(where, err, fromWaha ? settings : undefined)
+    if (res.headersSent) return
+    if (err instanceof WahaKeyRejected) res.status(503).json({ code: 'WahaKeyRejected' })
+    else if (fromWaha) res.status(503).json({ code: 'WahaUnreachable' })
+    else if (err instanceof Error && err.message === 'SingleSession') res.status(409).json({ code: 'SingleSession' })
+    else if (err instanceof Error && err.message === 'WAHA session is not connected') res.status(409).json({ code: 'NotConnected' })
+    else res.status(503).json({ code: 'Unavailable' })
   }
   const workspaceConfig = async (workspace: string): Promise<Config> =>
     runtimeConfig(config, await store.serviceSettings(workspace as Parameters<ConnectionStore['serviceSettings']>[0]))
@@ -127,46 +156,83 @@ export function createApp (
       })
   })
 
+  // The own number from a WAHA id: '<digits>@c.us' or '@s.whatsapp.net', with an optional device suffix.
+  const ownNumber = (id?: string): string | undefined => id?.match(/^(\d+)(?::\d+)?@(?:c\.us|s\.whatsapp\.net)$/)?.[1]
+  // At most one line per session every 10 minutes; no digits, only the kind of id WAHA reported.
+  const unreadableNumber = new Map<string, number>()
+  const warnUnreadableNumber = (session: string, id?: string): void => {
+    const now = Date.now()
+    if ((unreadableNumber.get(session) ?? 0) > now) return
+    if (unreadableNumber.size >= 1000) unreadableNumber.clear()
+    unreadableNumber.set(session, now + 600_000)
+    const kind = (id?.split('@')[1] ?? 'none').replace(/[^\w.]/g, '').slice(0, 30)
+    console.warn(`whatsapp session ${session} is WORKING but its own number could not be read (id kind: ${kind})`)
+  }
+
   async function refreshWaha (session: string, waha: WahaClient): Promise<{ status: string, phone?: string }> {
     const current = await store.findWaha(session)
     if (current?.data?.wahaStatus === 'CONFLICT') {
-      await waha?.disconnect(session)
+      // The cleanup already ran when the conflict was found: retry it, but never fail the read on it.
+      await waha.disconnect(session).catch((err) => { logFailure('WAHA conflict cleanup', err) })
       return { status: 'CONFLICT' }
     }
-    const remote = await waha?.status(session)
+    const remote = await waha.status(session)
+    // A session WAHA no longer has (404) reads as STOPPED, so Connect creates it again.
     const status = remote?.status ?? 'STOPPED'
     const hooks = remote?.config?.webhooks
     if (status === 'WORKING' && Array.isArray(hooks) && hooks.length > 0 &&
       !hooks.some((hook) => Array.isArray(hook?.events) && hook.events.includes('call.received') && hook.events.includes('poll.vote'))) {
-      await waha.refreshWebhook(session).catch(() => {})
+      await waha.refreshWebhook(session).catch((err) => { logFailure('WAHA webhook refresh', err) })
     }
-    const me = status === 'WORKING' ? remote?.me ?? await waha?.me(session) : undefined
-    const jid = me?.id?.endsWith('@lid') === true ? await waha?.resolveLid(session, me.id) : me?.id
-    const phone = jid?.match(/^(\d+)@(?:c\.us|s\.whatsapp\.net)$/)?.[1]
+    const own = status === 'WORKING' ? remote?.me ?? await waha.me(session) : undefined
+    let phone = ownNumber(own?.id) ?? ownNumber(own?.jid)
+    if (phone === undefined && own?.id?.endsWith('@lid') === true) phone = ownNumber(await waha.resolveLid(session, own.id))
     try {
-      if (status === 'WORKING' && phone === undefined) return { status: 'STARTING' }
-      if (current?.data?.wahaStatus === 'WORKING' && ['FAILED', 'STOPPED', 'SCAN_QR_CODE'].includes(status)) {
-        await notifyDisconnected?.(current)
+      if (status === 'WORKING' && phone === undefined) {
+        warnUnreadableNumber(session, own?.id)
+        return { status: 'STARTING' }
       }
-      const updated = await store.updateWaha(session, status, phone)
+      const dropped = current?.data?.wahaStatus === 'WORKING' && ['FAILED', 'STOPPED', 'SCAN_QR_CODE'].includes(status)
+      // Save the new status before notifying. The notification is best effort: a failure there
+      // must not keep the record at WORKING, which made every later read fail the same way.
+      const updated = await store.updateWaha(session, status, phone, remote === undefined)
+      if (dropped) {
+        void (async () => { await notifyDisconnected?.(current) })()
+          .catch((err) => { logFailure('WAHA disconnect notification', err) })
+      }
       if (status === 'WORKING' && current?.data?.wahaStatus !== 'WORKING' && updated?.workspaceUuid != null) {
-        const settings = await workspaceConfig(updated.workspaceUuid)
-        await store.wahaRequest(updated, settings, request, async () => {}).catch(() => {})
+        const workspace = updated.workspaceUuid
+        await (async () => {
+          await store.wahaRequest(updated, await workspaceConfig(workspace), request, async () => {})
+        })().catch((err) => { logFailure('WAHA session key warm-up', err) })
         onWorking?.()
       }
       return { status, phone }
     } catch (err) {
       if (!(err instanceof Error) || err.message !== 'Conflict') throw err
-      await waha?.disconnect(session)
+      await waha.disconnect(session).catch((cleanup) => { logFailure('WAHA conflict cleanup', cleanup) })
       return { status: 'CONFLICT' }
     }
   }
 
   const wahaRequests = new Map<string, number>()
+  // Rejected WAHA webhooks used to be silent. Log the reason (never a header value or secret),
+  // at most once a minute per reason.
+  const webhookRejections = new Map<string, number>()
+  const rejectWebhook = (res: Response, reason: string, session?: unknown): void => {
+    const now = Date.now()
+    if (waha !== undefined && (webhookRejections.get(reason) ?? 0) <= now) {
+      if (webhookRejections.size >= 100) webhookRejections.clear()
+      webhookRejections.set(reason, now + 60_000)
+      const name = typeof session === 'string' && /^huly-[a-f0-9]{32}$/.test(session) ? ' (session ' + session + ')' : ''
+      console.warn('whatsapp WAHA webhook rejected: ' + reason + name)
+    }
+    res.sendStatus(401)
+  }
   app.post('/webhook/waha', (req, res) => {
     const raw = (req as Request & { rawBody?: Buffer }).rawBody
     if (waha === undefined || raw === undefined || !/^[a-f0-9]{128}$/i.test(req.get('X-Webhook-Hmac') ?? '')) {
-      res.sendStatus(401)
+      rejectWebhook(res, 'missing or malformed X-Webhook-Hmac header')
       return
     }
     void (async () => {
@@ -176,7 +242,7 @@ export function createApp (
       const requestId = req.get('X-Webhook-Request-Id')
       if (!fresh(req.get('X-Webhook-Timestamp')) || !fresh(body?.timestamp) || !requestId ||
         req.get('X-Webhook-Hmac-Algorithm')?.toLowerCase() !== 'sha512') {
-        res.sendStatus(401)
+        rejectWebhook(res, 'stale timestamp, missing request id or HMAC algorithm other than sha512', body?.session)
         return
       }
       const unique = JSON.stringify([body?.session, body?.id ?? requestId, req.get('X-Webhook-Hmac')])
@@ -191,17 +257,17 @@ export function createApp (
       }
       if (typeof body?.session !== 'string' || !/^huly-[a-f0-9]{32}$/.test(body.session) ||
         typeof body.event !== 'string' || body.payload == null || typeof body.payload !== 'object') {
-        res.sendStatus(401)
+        rejectWebhook(res, 'not a session of this service, or a malformed event')
         return
       }
       const integration = await store.findWaha(body.session)
       if (integration?.workspaceUuid == null || sessionName(integration.workspaceUuid, integration.socialId) !== body.session) {
-        res.sendStatus(401)
+        rejectWebhook(res, 'session is not linked to any user', body.session)
         return
       }
       const settings = await workspaceConfig(integration.workspaceUuid)
       if (!verifyWahaSignature(raw, req.get('X-Webhook-Hmac') ?? '', settings.wahaWebhookSecret ?? '')) {
-        res.sendStatus(401)
+        rejectWebhook(res, 'HMAC signature does not match the webhook secret', body.session)
         return
       }
       const waha = new WahaClient(settings, request)
@@ -248,8 +314,16 @@ export function createApp (
       let login
       try {
         login = await account.getLoginInfoByToken()
-      } catch {
-        res.sendStatus(401)
+      } catch (err) {
+        // A refused token stays a 401. No answer, or an unreadable answer, from the account service
+        // is an outage: log the cause (never the token) instead of answering a silent 401.
+        const code = err instanceof PlatformError ? err.status.code : undefined
+        if (code !== undefined && code !== platform.status.UnknownError && code !== platform.status.InternalServerError) {
+          res.sendStatus(401)
+          return
+        }
+        logFailure(req.method + ' ' + req.baseUrl + req.path + ' (account service)', err)
+        res.status(503).json({ code: 'Unavailable' })
         return
       }
       if (!isWorkspaceLoginInfo(login)) {
@@ -275,7 +349,8 @@ export function createApp (
       res.locals.socialId = social._id
       res.locals.owner = login.workspace + ':' + login.account
       next()
-    })().catch(() => {
+    })().catch((err) => {
+      logFailure(req.method + ' ' + req.baseUrl + req.path + ' (authentication)', err)
       res.status(503).json({ code: 'Unavailable' })
     })
   })
@@ -297,7 +372,7 @@ export function createApp (
       store.serviceSettings(res.locals.workspace, 'recognizer-settings'),
       store.serviceSettings(res.locals.workspace, 'mail-settings'),
       res.locals.account.getWorkspaceMembers()
-    ]).then(([settings, ai, mail, members]) => res.json({ ...publicSettings({ ...settings, ...ai, ...mail }), members }))
+    ]).then(([settings, ai, mail, members]) => res.json({ ...publicSettings({ ...settings, ...ai, ...mail }, config), members }))
       .catch((err) => { logFailure(res.req.method + ' ' + res.req.path, err); res.sendStatus(503) })
   })
 
@@ -339,21 +414,30 @@ export function createApp (
       if (sections.has('settings') && result.fields.some((key) => ['wahaUrl', 'wahaApiKey', 'regenerateWebhook'].includes(key))) {
         const active = runtimeConfig(config, waha)
         const admin = new WahaClient(active, request)
-        warning = !await admin.checkConnection()
+        // Same check as before (GET /api/server/version answers 2xx), but the cause is logged.
+        warning = await admin.serverVersion().then(() => false, (err) => {
+          logFailure('POST /api/service-settings WAHA check', err, active)
+          return true
+        })
         if (!warning && result.fields.includes('regenerateWebhook')) {
           for (const entry of await store.list()) {
             if (entry.workspaceUuid !== res.locals.workspace ||
               entry.data?.wahaSession !== sessionName(res.locals.workspace, entry.socialId)) continue
             try {
               await admin.refreshWebhook(entry.data.wahaSession)
-            } catch {
+            } catch (err) {
+              logFailure('POST /api/service-settings webhook refresh', err, active)
               warning = true
             }
           }
         }
       }
-      res.json({ ...publicSettings({ ...waha, ...ai, ...mail }), warning })
-    })().catch(() => res.status(400).json({ code: 'InvalidParameters' }))
+      res.json({ ...publicSettings({ ...waha, ...ai, ...mail }, config), warning })
+    })().catch((err) => {
+      // The write may already have happened; say why the request failed (no values are logged).
+      logFailure(res.req.method + ' ' + res.req.path, err)
+      res.status(400).json({ code: 'InvalidParameters' })
+    })
   })
 
   app.get('/api/automation-hours', (_req, res) => {
@@ -512,6 +596,7 @@ export function createApp (
     } }
   })
   app.post('/api/groups', (req, res) => {
+    const context: { settings?: Config } = {}
     void (async () => {
       const { group, employee, text } = req.body ?? {}
       const write = text !== undefined
@@ -520,6 +605,7 @@ export function createApp (
       // No connected WhatsApp session (the status must be WORKING): say so instead of a bare 403.
       if (entry == null || entry.data?.wahaSession !== sessionName(workspace, entry.socialId)) { res.status(409).json({ code: 'NotConnected' }); return }
       const settings = await workspaceConfig(workspace)
+      context.settings = settings
       const session = entry.data.wahaSession
       {
         const endpoint = await getTransactorEndpoint(res.locals.token, 'internal', 5000)
@@ -556,7 +642,7 @@ export function createApp (
       })
       if (value === undefined) { res.sendStatus(400); return }
       res.json(value)
-    })().catch((err) => { logFailure(res.req.method + ' ' + res.req.path, err); res.sendStatus(503) })
+    })().catch((err) => { sendWahaFailure(res, 'POST /api/groups', err, context.settings) })
   })
 
   app.post('/api/group-media', (req, res) => {
@@ -594,13 +680,18 @@ export function createApp (
       res.setHeader('X-WA-Mime', details.mime)
       res.setHeader('X-Content-Type-Options', 'nosniff')
       res.attachment('whatsapp-attachment.bin').send(file)
-    })().catch((err) => res.sendStatus(err instanceof WahaMediaTooLarge ? 413 : 503))
+    })().catch((err) => {
+      if (!(err instanceof WahaMediaTooLarge)) logFailure(res.req.method + ' ' + res.req.path, err)
+      res.sendStatus(err instanceof WahaMediaTooLarge ? 413 : 503)
+    })
   })
 
-  const wahaState = async (res: Response, withQr = false): Promise<unknown> => {
+  // `context.settings` receives the WAHA settings in use, so a failure log can name their source.
+  const wahaState = async (res: Response, withQr = false, context: { settings?: Config } = {}): Promise<unknown> => {
     const integration = await store.get(res.locals.workspace, res.locals.socialId)
     const session = integration?.data?.wahaSession
     const settings = await workspaceConfig(res.locals.workspace)
+    context.settings = settings
     if (!settings.wahaUrl || !settings.wahaApiKey || !settings.wahaWebhookSecret) {
       return { provider: 'waha', connected: false, status: 'UNCONFIGURED' }
     }
@@ -725,6 +816,7 @@ export function createApp (
 
   const pairingRate = new Pacing()
   app.post('/api/pair-code', (req, res) => {
+    const context: { settings?: Config } = {}
     void (async () => {
       if (waha === undefined || receiver === undefined) return denied()
       if (typeof req.body !== 'object' || req.body == null || Object.keys(req.body).some((key) => key !== 'phone')) return denied()
@@ -737,22 +829,24 @@ export function createApp (
       try { if ((await client.domainRequest('whatsapp-media' as OperationDomain, {})).value !== true) return denied() }
       finally { await client.close() }
       const settings = await workspaceConfig(workspace)
+      context.settings = settings
       const admin = new WahaClient(settings, request)
       if ((await admin.status(session))?.status !== 'SCAN_QR_CODE') throw new FeatureError(409, 'NotReady')
+      // Reserve the rate slot before any WAHA write, so repeated requests cannot create keys; a failed key
+      // request gives the slot back so it does not block a retry.
       pairingRate.reserve(session, 30000)
       const scoped = await admin.createSessionKey(session, true)
+        .catch((err: unknown) => { pairingRate.release(session); throw err })
       try {
         const code = await new WahaClient({ ...settings, wahaApiKey: scoped.key }, request).pairCode(session, phone)
         res.json({ code })
-      } finally { await admin.removeSessionKey(scoped.id).catch(() => {}) }
-    })().catch((err) => {
-      if (err instanceof FeatureError) res.status(err.status).json({ code: err.code })
-      else res.status(503).json({ code: 'Unavailable' })
-    })
+      } finally { await admin.removeSessionKey(scoped.id).catch((err) => { logFailure('POST /api/pair-code key cleanup', err) }) }
+    })().catch((err) => { sendWahaFailure(res, 'POST /api/pair-code', err, context.settings) })
   })
 
   const screenshotRate = new Pacing()
   app.get('/api/waha-screenshot', (req, res) => {
+    const context: { settings?: Config } = {}
     void (async () => {
       if (!waha || !receiver || Object.keys(req.query).length > 0) return denied()
       const workspace = res.locals.workspace as WorkspaceUuid
@@ -763,6 +857,7 @@ export function createApp (
       try { if ((await client.domainRequest('whatsapp-media' as OperationDomain, { read: true })).value !== true) return denied() }
       finally { await client.close() }
       const settings = await workspaceConfig(workspace)
+      context.settings = settings
       const api = new WahaClient(settings, request)
       if (!canScreenshot((await api.status(session))?.status)) return denied()
       if (!supports(await wahaEngine(api, session), 'screenshot')) return unsupported()
@@ -771,20 +866,24 @@ export function createApp (
       if (!canScreenshot((await api.status(session))?.status)) return denied()
       await receiver.auditAccess(workspace, res.locals.actor, 'viewed own WhatsApp session screenshot · •••• ' + String(entry.data?.wahaPhone ?? '').slice(-4))
       res.json({ image })
-    })().catch((err) => wahaFailure(res, err))
+    })().catch((err) => { sendWahaFailure(res, 'GET /api/waha-screenshot', err, context.settings) })
   })
 
   app.get('/api/qr', (_req, res) => {
     if (waha === undefined) { res.sendStatus(404); return }
     // Only the authenticated user's integration can be loaded. The API accepts no session selector.
-    void wahaState(res, true).then((state) => res.json(state)).catch((err) => { logFailure('GET /api/qr', err); res.status(503).json({ code: 'Unavailable' }) })
+    const context: { settings?: Config } = {}
+    void wahaState(res, true, context).then((state) => res.json(state))
+      .catch((err) => { sendWahaFailure(res, 'GET /api/qr', err, context.settings) })
   })
   app.get('/api/key', (_req, res) => {
     res.json(encryption.createChallenge(res.locals.owner))
   })
   app.get('/api/connection', (_req, res) => {
     if (waha !== undefined) {
-      void wahaState(res).then((state) => res.json(state)).catch((err) => { logFailure('GET /api/connection', err); res.status(503).json({ code: 'Unavailable' }) })
+      const context: { settings?: Config } = {}
+      void wahaState(res, false, context).then((state) => res.json(state))
+        .catch((err) => { sendWahaFailure(res, 'GET /api/connection', err, context.settings) })
       return
     }
     void store
@@ -836,7 +935,8 @@ export function createApp (
         )
         res.json(summaries)
       })
-      .catch(() => {
+      .catch((err) => {
+        logFailure('GET /api/connections', err)
         res.status(503).json({ code: 'Unavailable' })
       })
   })
@@ -868,21 +968,22 @@ export function createApp (
   app.post('/api/connection', (req, res) => {
     void (async () => {
       if (waha !== undefined) {
-        const settings = await workspaceConfig(res.locals.workspace)
-        const client = new WahaClient(settings, request)
-        if (!settings.wahaUrl || !settings.wahaApiKey || !settings.wahaWebhookSecret) {
-          res.status(503).json({ code: 'Unavailable' })
-          return
-        }
-        const session = sessionName(res.locals.workspace, res.locals.socialId)
+        const context: { settings?: Config } = {}
         try {
-          await client.bind(session)
+          const settings = await workspaceConfig(res.locals.workspace)
+          context.settings = settings
+          if (!settings.wahaUrl || !settings.wahaApiKey || !settings.wahaWebhookSecret) {
+            console.error('whatsapp POST /api/connection refused: WAHA is not configured (address set: ' + String(Boolean(settings.wahaUrl)) +
+              ', key set: ' + String(Boolean(settings.wahaApiKey)) + ', webhook secret set: ' + String(Boolean(settings.wahaWebhookSecret)) + ')')
+            res.status(503).json({ code: 'Unavailable' })
+            return
+          }
+          const session = sessionName(res.locals.workspace, res.locals.socialId)
+          await new WahaClient(settings, request).bind(session)
           await store.startWaha(res.locals.workspace, res.locals.socialId, session)
-          res.json(await wahaState(res))
+          res.json(await wahaState(res, false, context))
         } catch (err) {
-          const single = err instanceof Error && err.message === 'SingleSession'
-          if (!single) logFailure('POST /api/connection', err)
-          res.status(single ? 409 : 503).json({ code: single ? 'SingleSession' : 'Unavailable' })
+          sendWahaFailure(res, 'POST /api/connection', err, context.settings)
         }
         return
       }
@@ -920,9 +1021,18 @@ export function createApp (
         const connection = await store.get(res.locals.workspace, res.locals.socialId)
         const session = connection?.data?.wahaSession
         if (connection !== undefined && session === sessionName(res.locals.workspace, res.locals.socialId)) {
-          const admin = new WahaClient(await workspaceConfig(res.locals.workspace), request)
-          await store.revokeWahaKey(connection, admin)
-          await admin.disconnect(session)
+          // WAHA cleanup is best effort: a broken WAHA link (unreachable, key rejected, session gone)
+          // must never block unlinking. A short timeout keeps the answer within the page's wait.
+          const settings = await workspaceConfig(res.locals.workspace)
+            .catch((err) => { logFailure('DELETE /api/connection settings', err); return undefined })
+          if (settings !== undefined) {
+            const admin = new WahaClient({ ...settings, wahaTimeoutMs: 4000 }, request)
+            await store.revokeWahaKey(connection, admin)
+              .catch((err) => { logFailure('DELETE /api/connection WAHA key revoke', err, settings) })
+            // Logout and delete get 5 s each: with the 4 s revoke this stays inside the page's 15 s wait.
+            await new WahaClient({ ...settings, wahaTimeoutMs: 5000 }, request).disconnect(session)
+              .catch((err) => { logFailure('DELETE /api/connection WAHA logout', err, settings) })
+          }
         }
         await store.disconnectWaha(res.locals.workspace, res.locals.socialId)
         res.json({ connected: false })

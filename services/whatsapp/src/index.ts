@@ -28,6 +28,7 @@ import { WorkspaceReceiver } from './workspaceClient'
 import { WhatsappAutomation } from './automation'
 import { WahaHistory } from './wahaHistory'
 import { OutgoingService, outgoingMessageId } from './outgoing'
+import { WahaClient, WahaHttpError, WahaKeyRejected, WahaUnreachable } from './waha'
 
 const config = readConfig()
 setMetadata(serverClient.metadata.Endpoint, config.accountsUrl)
@@ -49,7 +50,48 @@ const inbox = new PersistentInbox(
     )
   }
 )
+// Per-session names and keys need WAHA 2026.6.1 or later (Plus was merged into Core there).
+const minimumWaha = [2026, 6, 1]
+
+function olderThan (version: string, minimum: number[]): boolean {
+  const parts = version.match(/^(\d+)\.(\d+)\.(\d+)/)
+  if (parts === null) return false
+  const current = parts.slice(1).map(Number)
+  for (const [i, value] of minimum.entries()) {
+    if (current[i] !== value) return current[i] < value
+  }
+  return false
+}
+
+/** One startup line naming the WAHA in use and whether it accepts the configured key (never the key). */
+async function checkWaha (): Promise<void> {
+  if (config.provider !== 'waha' || !config.wahaUrl || !config.wahaApiKey) return
+  let host: string
+  try {
+    host = new URL(config.wahaUrl).host
+  } catch {
+    console.error('whatsapp: WHATSAPP_WAHA_URL is not a valid URL')
+    return
+  }
+  try {
+    const { version, engine, tier } = await new WahaClient({ ...config, wahaTimeoutMs: 5000 }).serverVersion()
+    const details = [tier, engine].filter((value) => value !== undefined).join('/')
+    console.log(`whatsapp: WAHA ${version ?? '(unknown version)'}${details === '' ? '' : ' ' + details} at ${host}, key accepted`)
+    if (version !== undefined && olderThan(version, minimumWaha)) {
+      console.warn(`whatsapp: WAHA ${version} is older than ${minimumWaha.join('.')}; per-session names and keys need ${minimumWaha.join('.')} or later`)
+    }
+  } catch (err) {
+    const cause = err instanceof WahaKeyRejected ? 'key rejected HTTP ' + String(err.status ?? '401/403')
+      : err instanceof WahaUnreachable ? err.reason
+        : err instanceof WahaHttpError ? err.message.replace(/^WAHA /, '')
+          : 'check failed: ' + (err instanceof Error ? err.name : 'unknown error')
+    console.error(`whatsapp: WAHA at ${host} ${cause}`)
+  }
+}
+
 async function main (): Promise<void> {
+  // Diagnostic only: never blocks or fails the start.
+  void checkWaha().catch(() => {})
   await inbox.start()
   const outgoing = new OutgoingService(store, receiver, config)
   const queue = getPlatformQueue('whatsapp-service')

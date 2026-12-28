@@ -20,6 +20,7 @@ import { OutgoingService, outgoingMessageId } from '../outgoing'
 import { SendError, sendText } from '../graph'
 import type { Config } from '../config'
 import type { ConnectionStore } from '../integrations'
+import { sessionName } from '../waha'
 
 const config: Config = {
   graphUrl: 'http://localhost:8097',
@@ -280,4 +281,31 @@ it('looks up the authenticated message author’s personal binding', async () =>
   await f.sender.handle(workspace, f.message._id)
   expect(f.store.get).toHaveBeenCalledWith(workspace, 'owner-social')
   expect(f.request).toHaveBeenCalledTimes(1)
+})
+
+it('logs why a WAHA send is unavailable without the text, the number or the key', async () => {
+  const f = fixture()
+  const error = jest.spyOn(console, 'error').mockImplementation(() => {})
+  const wahaRequest = jest.fn(async () => {
+    throw new TypeError('fetch failed', { cause: new Error('connect ECONNREFUSED 192.0.2.1:3200') })
+  })
+  f.store.get = async (_workspace: string, person: string) => person === 'owner-social'
+    ? { socialId: 'owner-social', data: { wahaPhone: '100001', wahaSession: sessionName(workspace, 'owner-social'), wahaStatus: 'WORKING' } }
+    : undefined
+  f.store.serviceSettings = async () => ({})
+  f.store.wahaRequest = wahaRequest
+  const sender = new OutgoingService(f.store as ConnectionStore, { getClient: async () => f.client },
+    { ...config, provider: 'waha', wahaUrl: 'http://192.0.2.1:3200', wahaApiKey: 'test-secret' }, f.request as unknown as typeof fetch)
+  try {
+    await sender.handle(workspace, f.message._id)
+    expect(wahaRequest).toHaveBeenCalledTimes(1)
+    expect(f.message).toMatchObject({ status: 'failed', errorCode: 'SERVICE_UNAVAILABLE' })
+    const logged = error.mock.calls.map((call) => String(call[0])).join('\n')
+    expect(logged).toContain('whatsapp send of message msg in workspace workspace failed: TypeError: fetch failed (connect ECONNREFUSED 192.0.2.1:3200)')
+    expect(logged).not.toContain('test-secret')
+    expect(logged).not.toContain('6588880001')
+    expect(logged).not.toContain(f.message.content)
+  } finally {
+    error.mockRestore()
+  }
 })

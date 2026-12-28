@@ -11,7 +11,8 @@
   import { InboxNotificationsClientImpl } from '@hcengineering/notification-resources'
   import { Component, Label, WorkSurface, type AnyComponent, languageStore, location } from '@hcengineering/ui'
   import whatsapp, { type WhatsappMessage } from '@hcengineering/whatsapp'
-  import { disconnect, getConnection, request, type ConnectionState } from '../api'
+  import type { IntlString } from '@hcengineering/platform'
+  import { ConnectionError, describeFailure, disconnect, getConnection, request, type ConnectionState } from '../api'
   import AutomaticReplySettings from './AutomaticReplySettings.svelte'
   import Chat from './Chat.svelte'
   import Connect from './Connect.svelte'
@@ -39,7 +40,10 @@
   let tab: Tab = 'chats'
   let connection: ConnectionState | undefined
   let connecting = true
-  let connectionError = false
+  // Label of the last failed connection check, shown as is so the real cause is visible.
+  let connectionError: IntlString | undefined
+  let connectionRequest = 0
+  let unlinkError: IntlString | undefined
   let queueAllowed = me.role === AccountRole.Owner
   let allSources = false
   let supervisors: Array<{ id: string, name: string }> = []
@@ -115,25 +119,38 @@
   })
 
   async function refreshConnection (): Promise<void> {
+    // A late answer to an older check must not overwrite a newer one.
+    const generation = ++connectionRequest
     try {
-      connection = await getConnection()
-      connectionError = false
-      if (connection.connected && connection.provider === 'waha') void loadChatState()
-    } catch {
-      connectionError = true
+      const result = await getConnection()
+      if (generation !== connectionRequest) return
+      connection = result
+      connectionError = undefined
+      if (result.connected && result.provider === 'waha') void loadChatState()
+    } catch (err) {
+      if (generation !== connectionRequest) return
+      connectionError = err instanceof ConnectionError ? err.label : s.Failed
+      console.warn('WhatsApp connection check failed:', describeFailure(err))
     } finally {
-      connecting = false
+      if (generation === connectionRequest) connecting = false
     }
+  }
+
+  function retryConnection (): void {
+    connecting = true
+    void refreshConnection()
   }
 
   async function unlink (): Promise<void> {
     unlinking = true
+    unlinkError = undefined
     try {
       await disconnect()
       connectionVersion++
       await refreshConnection()
-    } catch {
-      connectionError = true
+    } catch (err) {
+      unlinkError = err instanceof ConnectionError ? err.label : s.Failed
+      console.warn('WhatsApp unlink failed:', describeFailure(err))
     } finally {
       unlinking = false
     }
@@ -254,8 +271,12 @@
       {/if}
       {#if connecting}
         <p role="status"><Label label={s.WorkspaceLoading} /></p>
-      {:else if connectionError && !employee}
-        <p role="alert"><Label label={s.Unavailable} /></p>
+      {:else if connectionError !== undefined && !employee}
+        <p role="alert"><Label label={connectionError} /></p>
+        <div class="recovery">
+          <button class="work-surface-button" on:click={retryConnection}>{L('重试', 'Retry')}</button>
+          <button class="work-surface-button" on:click={() => openTab('number')}><Label label={s.WorkspaceMyNumber} /></button>
+        </div>
       {:else if !connection?.connected && (tab === 'groups' || !employee)}
         <p><Label label={s.WorkspaceBindHint} /></p>
         <button class="work-surface-button work-surface-primary bind-number" on:click={() => openTab('number')}><Label label={s.WorkspaceMyNumber} /></button>
@@ -356,8 +377,10 @@
     {:else if tab === 'number'}
       <AutomaticReplySettings />
       {#if connection?.connected && connection.provider === 'waha'}<WahaQuota /><WahaProfile /><WahaBlocks on:changed={(event) => { blockedPhones = new Set(event.detail) }} /><WahaLabels />{/if}
-      {#key connectionVersion}<Connect standalone on:close={refreshConnection} />{/key}
-      {#if connection?.connected || connection?.phoneNumberId || connection?.status === 'SCAN_QR_CODE'}
+      {#key connectionVersion}<Connect standalone on:close={refreshConnection} on:refresh={refreshConnection} />{/key}
+      <!-- Unlink stays available for any stored link and whenever the check fails, so a broken link can always be reset. -->
+      {#if connection?.connected || connection?.phoneNumberId || (connection?.status !== undefined && connection.status !== 'UNCONFIGURED') ||
+        connectionError !== undefined}
         {#if confirmUnlink}
           <p><Label label={s.WorkspaceConfirmUnlink} /></p>
           <button class="work-surface-button" disabled={unlinking} on:click={async () => {
@@ -369,7 +392,8 @@
           <button class="work-surface-button" on:click={() => { confirmUnlink = true }}><Label label={s.WorkspaceUnlink} /></button>
         {/if}
       {/if}
-      {#if connectionError}<p role="alert"><Label label={s.Unavailable} /></p>{/if}
+      {#if unlinkError !== undefined}<p role="alert"><Label label={unlinkError} /></p>{/if}
+      {#if connectionError !== undefined}<p role="alert"><Label label={connectionError} /></p>{/if}
     {:else if tab === 'connections' && me.role === AccountRole.Owner}
       <Connections />
     {:else if tab === 'unassigned' && queueAllowed}
@@ -388,6 +412,7 @@
   .workspace > :not(.chat-layout) { flex-shrink: 0; }
   .workspace > select { align-self: flex-start; min-height: var(--theme-row-control-height); max-width: 100%; }
   .bind-number { align-self: flex-start; max-width: 100%; white-space: normal; }
+  .recovery { display: flex; flex-wrap: wrap; gap: .4rem; }
   .workspace h1 { font-size: var(--theme-title-size); }
   nav { margin-bottom: .75rem; }
   .chat-layout { display: grid; flex: 1; min-width: 0; min-height: 0; width: 100%; grid-template: minmax(0, 1fr) / 15rem minmax(0, 1fr); gap: .65rem; }

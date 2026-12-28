@@ -69,6 +69,11 @@ export class Pacing {
     if (this.next.size > 1000) for (const [id, until] of this.next) if (until <= now) this.next.delete(id)
     this.next.set(key, now + interval)
   }
+
+  /** Gives a reserved slot back, for a request that failed before it did anything. */
+  release (key: string): void {
+    this.next.delete(key)
+  }
 }
 
 export function messagePath (chatPath: string, id: string): string {

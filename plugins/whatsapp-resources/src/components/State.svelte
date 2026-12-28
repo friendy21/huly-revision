@@ -16,26 +16,41 @@
 -->
 <script lang="ts">
   import type { Integration } from '@hcengineering/account-client'
+  import type { IntlString } from '@hcengineering/platform'
   import { Button, Label } from '@hcengineering/ui'
   import whatsapp from '@hcengineering/whatsapp'
   import { onDestroy, onMount } from 'svelte'
-  import { ConnectionError, getConnection, request, type ConnectionState } from '../api'
+  import { ConnectionError, describeFailure, getConnection, request, type ConnectionState } from '../api'
   export let integration: Integration
-  let unavailable = false
+  // Label of the last failed check, shown as is; cleared by the next successful one.
+  let failure: IntlString | undefined
+  let failures = 0
   let retryError = false
   let state: ConnectionState | undefined
   let timer: ReturnType<typeof setTimeout> | undefined
   let disposed = false
+  // WAHA is still pairing in these statuses.
+  const pairing = ['STARTING', 'SCAN_QR_CODE', 'PASSKEY_REQUIRED', 'PASSKEY_CONFIRMATION_REQUIRED']
+  // A WAHA integration has a session and no Meta ids: never show the Meta fields for it.
+  $: meta = integration.data?.wahaSession === undefined && integration.data?.phoneNumberId !== undefined
 
   // Auraplex: keep checking while WAHA waits for the scan, so the card turns "connected" by itself.
   const load = (): void => {
     void getConnection().then((result) => {
+      if (disposed) return
       state = result
-      if (!disposed && result.provider === 'waha' && (['STARTING', 'SCAN_QR_CODE'].includes(result.status ?? '') || result.connected)) {
+      failure = undefined
+      failures = 0
+      if (result.provider === 'waha' && (pairing.includes(result.status ?? '') || result.connected)) {
         timer = setTimeout(load, result.connected ? 10000 : 3000)
       }
     }).catch((error) => {
-      unavailable = error instanceof ConnectionError && error.label === whatsapp.string.Unavailable
+      if (disposed) return
+      failure = error instanceof ConnectionError ? error.label : whatsapp.string.Failed
+      failures++
+      if (failures === 1) console.warn('WhatsApp connection check failed:', describeFailure(error))
+      // One failure is not final: check again with a growing pause (5 s, 10 s, 20 s, then every 30 s).
+      timer = setTimeout(load, Math.min(5000 * 2 ** (failures - 1), 30000))
     })
   }
 
@@ -47,11 +62,11 @@
 </script>
 
 <div class="state">
-  {#if unavailable}
-    <p role="status"><Label label={whatsapp.string.Unavailable} /></p>
+  {#if failure !== undefined}
+    <p role="status"><Label label={failure} /></p>
   {:else if state?.provider === 'waha'}
     <p>WAHA · <Label label={state.connected ? whatsapp.string.Connected
-      : ['STARTING', 'SCAN_QR_CODE'].includes(state.status ?? '') ? whatsapp.string.WahaWaiting
+      : pairing.includes(state.status ?? '') ? whatsapp.string.WahaWaiting
       : state.status === 'UNCONFIGURED' ? whatsapp.string.Unavailable : whatsapp.string.WahaDisconnected} />
       {state.displayPhone ?? ''}
       {#if state.historyState === 'running'}<Label label={whatsapp.string.HistoryRunning} params={{ count: state.historyCount ?? 0 }} />{/if}
@@ -64,10 +79,12 @@
       {/if}
       {#if retryError}<Label label={whatsapp.string.Failed} />{/if}
     </p>
-  {:else}
+  {:else if state !== undefined || meta}
   <p><Label label={whatsapp.string.PhoneNumberId} /> — {integration.data?.phoneNumberId}</p>
   <p><Label label={whatsapp.string.WabaId} /> — {integration.data?.wabaId}</p>
   <p><Label label={whatsapp.string.TokenStored} /></p>
+  {:else}
+    <p role="status"><Label label={whatsapp.string.WorkspaceLoading} /></p>
   {/if}
 </div>
 
