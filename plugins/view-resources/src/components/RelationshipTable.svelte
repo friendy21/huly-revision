@@ -179,7 +179,13 @@
     resultOptions = p
   })
 
-  $: dispatch('content', objects)
+  // Svelte 4 dropped the event sent while the table is created (objects is still empty then).
+  let contentReady = false
+  const sendContent = (value: Doc[]): void => {
+    if (contentReady) dispatch('content', value)
+    contentReady = true
+  }
+  $: sendContent(objects)
 
   const qSlow = createQuery()
   $: qSlow.query(

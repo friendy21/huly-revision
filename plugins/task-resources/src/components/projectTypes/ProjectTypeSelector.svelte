@@ -44,10 +44,15 @@
   let selectedItem: string | undefined = type
 
   const dispatch = createEventDispatcher()
-  $: {
-    type = selectedItem === undefined ? undefined : (selectedItem as Ref<ProjectType>)
-    dispatch('change', type)
+  // Svelte 4 dropped the event sent while the selector is created; Svelte 5 delivers it, and
+  // parents treat it as a user choice (e.g. resetting a project's default status on edit).
+  let initialized = false
+  function changeType (item: string | undefined): void {
+    type = item === undefined ? undefined : (item as Ref<ProjectType>)
+    if (initialized) dispatch('change', type)
+    initialized = true
   }
+  $: changeType(selectedItem)
 </script>
 
 <DropdownLabels

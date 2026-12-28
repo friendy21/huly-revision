@@ -29,6 +29,9 @@
   const client = getClient()
   const hierarchy = client.getHierarchy()
   const dispatch = createEventDispatcher()
+  // Svelte 4 dropped the 'change' of the first run (during creation); Svelte 5 delivers it and the
+  // parent then rebuilt the result with a new id. Keep the Svelte 4 behaviour.
+  let initialized = false
   $: setType(key)
 
   function setType (key: string | undefined): void {
@@ -38,7 +41,8 @@
     } else {
       type = null
     }
-    dispatch('change')
+    if (initialized) dispatch('change')
+    initialized = true
   }
 
   function getKeys (_class: Ref<Class<MasterTag>>): AnyAttribute[] {

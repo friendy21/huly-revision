@@ -112,6 +112,9 @@ class SvelteNodeView extends NodeView<SvelteNodeViewComponent, Editor, SvelteNod
       return null
     }
 
+    // Svelte 5 can run the onContentElement action after ProseMirror first asks for the content
+    // element (when the node view is mounted during an update). The element itself already exists.
+    this.contentDOMElement ??= this.renderer.element.querySelector<HTMLElement>('[data-node-view-content]')
     return this.contentDOMElement
   }
 

@@ -43,9 +43,18 @@
   let fullSize: boolean = false
   let toggleFullSize: boolean = fullSize
   $: needFullSize = checkAdaptiveMatching($deviceInfo.size, 'md')
-  $: if ((needFullSize && !fullSize) || (!needFullSize && (fullSize || toggleFullSize))) {
-    fullSize = toggleFullSize ? true : needFullSize
-    dispatch('fullsize', fullSize)
+  // Svelte 5 delivers events sent while the component is created; Svelte 4 dropped them.
+  // The popup handler expects a mounted element, so the first run only sets fullSize.
+  let initialized = false
+  const notifyFullSize = (value: boolean): void => {
+    if (initialized) dispatch('fullsize', value)
+  }
+  $: {
+    if ((needFullSize && !fullSize) || (!needFullSize && (fullSize || toggleFullSize))) {
+      fullSize = toggleFullSize ? true : needFullSize
+      notifyFullSize(fullSize)
+    }
+    initialized = true
   }
 </script>
 
