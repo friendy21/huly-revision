@@ -2,8 +2,8 @@
 
 ## Reporting a Vulnerability
 
-We take security seriously. If you discover a security vulnerability in the
-Huly Platform, please report it privately — **do not open a public issue.**
+We take security seriously. If you discover a security vulnerability in
+Flow Workspace, please report it privately — **do not open a public issue.**
 
 Use GitHub's private vulnerability reporting:
 
@@ -24,4 +24,4 @@ branch. Older versions are not guaranteed to receive patches.
 
 This policy covers the code in this repository. Vulnerabilities in
 third-party dependencies should be reported upstream, though we're happy to
-hear about them too if they affect the Platform directly.
+hear about them too if they affect Flow Workspace directly.

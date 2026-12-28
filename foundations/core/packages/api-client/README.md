@@ -1,6 +1,6 @@
-# Huly Platform API Client
+# Flow Workspace Platform API Client
 
-A TypeScript client library for interacting with the Huly Platform API.
+A TypeScript client library for interacting with the Flow Workspace Platform API.
 
 ## Installation
 
@@ -12,14 +12,14 @@ npm install @hcengineering/api-client
 
 ## WebSocket Client vs REST Client
 
-The api client package provides two main client variants: a WebSocket client and a REST client. The WebSocket client holds persistent connection to the Huly Platform API. The REST client uses standard HTTP requests to perform operations.
+The api client package provides two main client variants: a WebSocket client and a REST client. The WebSocket client holds persistent connection to the Flow Workspace Platform API. The REST client uses standard HTTP requests to perform operations.
 
 ### WebSocket Client
 
 ```ts
 import { connect } from '@hcengineering/api-client'
 
-// Connect to Huly
+// Connect to Flow Workspace
 const client = await connect('https://huly.app', {
   email: 'johndoe@example.com',
   password: 'password',
@@ -38,7 +38,7 @@ await client.close()
 ```ts
 import { connectRest } from '@hcengineering/api-client'
 
-// Connect to Huly
+// Connect to Flow Workspace
 const client = await connectRest('https://huly.app', {
   email: 'johndoe@example.com',
   password: 'password',
@@ -59,7 +59,7 @@ When authenticated, the client will have access to the same resources as the use
 
 Parameters:
 
-- `url`: URL of the Huly instance, for Huly Cloud use `https://huly.app`
+- `url`: URL of the Flow Workspace instance, for the upstream cloud use `https://huly.app`
 - `options`: Connection options
   - `workspace`: Name of the workspace to connect to, the workspace name can be found in the URL of the workspace: `https://huly.app/workbench/<workspace-name>`
   - `token`: Optional authentication token
@@ -99,7 +99,7 @@ await client.close()
 
 ## Client API
 
-The client provides a set of methods for interacting with the Huly Platform API. This section describes the main methods available in the client.
+The client provides a set of methods for interacting with the Flow Workspace Platform API. This section describes the main methods available in the client.
 
 ### Fetch API
 

@@ -1,7 +1,7 @@
 # DOCX preview
 
 Drive can preview DOCX files with their page layout by converting a copy to PDF
-through Gotenberg / LibreOffice. The existing Huly PDF viewer displays the result;
+through Gotenberg / LibreOffice. The existing Flow Workspace PDF viewer displays the result;
 the original DOCX stays available for download and is never overwritten.
 
 ## Enable

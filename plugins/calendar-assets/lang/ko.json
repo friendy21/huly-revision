@@ -85,7 +85,7 @@
         "FreeBusy": "FreeBusy (예정 유무만)",
         "DefaultVisibility": "기본 공개 범위",
         "NotAllPermissions": "일부 권한이 허용되지 않았습니다",
-        "GooglePrivacy": "Huly가 Google API로부터 받은 정보를 다른 앱에 사용 및 전송하는 것은 제한적 사용 요건을 포함하여 <a href=\"https://developers.google.com/terms/api-services-user-data-policy#additional_requirements_for_specific_api_scopes\" target=\"_blank\">Google API 서비스 사용자 데이터 정책</a>을 따릅니다.",
+        "GooglePrivacy": "Flow Workspace가 Google API로부터 받은 정보를 다른 앱에 사용 및 전송하는 것은 제한적 사용 요건을 포함하여 <a href=\"https://developers.google.com/terms/api-services-user-data-policy#additional_requirements_for_specific_api_scopes\" target=\"_blank\">Google API 서비스 사용자 데이터 정책</a>을 따릅니다.",
         "Value": "{value}",
         "Schedule": "공개 예약",
         "ScheduleNew": "일정 추가",

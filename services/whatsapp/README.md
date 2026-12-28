@@ -1,6 +1,6 @@
 # WhatsApp Business integration
 
-This service provides the WhatsApp Business integration for Auraplex / Huly.
+This service provides the WhatsApp Business integration for Auraplex / Flow Workspace.
 
 ## Current progress
 
@@ -10,7 +10,7 @@ The WhatsApp message window under a contact supports text replies. When the cust
 
 ## For users: the 24-hour rule and template messages
 
-This is an official WhatsApp (Meta) rule, not a Huly limitation, and it cannot be bypassed.
+This is an official WhatsApp (Meta) rule, not a Flow Workspace limitation, and it cannot be bypassed.
 
 **When can I type freely?**
 Within 24 hours after the customer's last message to you, you can reply with any text, as in a normal chat, including copy and paste. Replies in this period are free (the first 1000 per number per month; Meta's official pricing applies).
@@ -35,7 +35,7 @@ As soon as the customer replies, the 24-hour window opens again and you can type
 - Sent messages stay in the conversation history.
 
 **Where are templates created?**
-In Meta's WhatsApp Manager. They appear in Huly only after approval. Each variable needs a sample value (for example "Mr Wang"). This version supports variables in the body only; do not put variables in the template header or buttons, and do not use an image header, or the template will not appear in Huly's template list. Name templates after their purpose, for example followup_product or delivery_notice.
+In Meta's WhatsApp Manager. They appear in Flow Workspace only after approval. Each variable needs a sample value (for example "Mr Wang"). This version supports variables in the body only; do not put variables in the template header or buttons, and do not use an image header, or the template will not appear in Flow Workspace's template list. Name templates after their purpose, for example followup_product or delivery_notice.
 
 ## Local trial, step 1
 
@@ -51,7 +51,7 @@ These IDs and the token are for local testing only.
 
 ## Local trial, step 2
 
-Everything below runs on your own machine. Use the local Node.js and Docker Desktop, and keep Huly running.
+Everything below runs on your own machine. Use the local Node.js and Docker Desktop, and keep Flow Workspace running.
 
 To prepare the simulator configuration the first time, run the two lines below in PowerShell. An existing configuration is kept.
 
@@ -68,7 +68,7 @@ Start the local Graph simulator and the WhatsApp service with one command.
 docker compose --project-directory dev -f dev/docker-compose.yaml -f dev/docker-compose.min.yaml -f services/whatsapp/mock/compose.mock.yaml up -d whatsapp-mock whatsapp
 ```
 
-Then open Huly → Settings → Integrations. If it is not connected yet, enter 100001 as the Phone Number ID, 200001 as the WABA ID and local-test-token as the access token (local testing only).
+Then open Flow Workspace → Settings → Integrations. If it is not connected yet, enter 100001 as the Phone Number ID, 200001 as the WABA ID and local-test-token as the access token (local testing only).
 
 To simulate a customer message, run this line.
 
@@ -95,7 +95,7 @@ node services/whatsapp/mock/index.mjs send --phone 6588880002 --name "Test Custo
 node services/whatsapp/mock/index.mjs send --phone 6588880002 --name "Test Customer" --text "Image placeholder test" --type image
 ```
 
-The first line pushes twice but only one message should be stored. The second line should return HTTP 401 and nothing appears in Huly. The third line shows an "Unsupported message type" placeholder.
+The first line pushes twice but only one message should be stored. The second line should return HTTP 401 and nothing appears in Flow Workspace. The third line shows an "Unsupported message type" placeholder.
 
 Optional parameters include --phone-number-id, --waba-id, --webhook, --id and --timestamp (seconds). To test another business number, first configure the matching Phone Number ID in the corresponding workspace. The simulator only pushes to this machine or local Docker services.
 
@@ -111,9 +111,9 @@ Run the command below in PowerShell from the repository root to see the number, 
 node services/whatsapp/mock/index.mjs received
 ```
 
-The simulator keeps only the latest 1000 accepted requests for inspection, and clears them on restart. Messages in Huly stay in the database.
+The simulator keeps only the latest 1000 accepted requests for inspection, and clears them on restart. Messages in Flow Workspace stay in the database.
 
-To test failure messages, run the command below first, then go back to Huly and send a text.
+To test failure messages, run the command below first, then go back to Flow Workspace and send a text.
 
 ```powershell
 node services/whatsapp/mock/index.mjs error --mode token
@@ -139,7 +139,7 @@ The 24 hours count from the customer's last incoming message; messages we send d
 node services/whatsapp/mock/index.mjs send --phone 6588880009 --name "Existing Customer" --text "About the product I asked about last time" --hours-ago 25
 ```
 
-2. In Huly, open this contact's WhatsApp window. Instead of the text box, the bottom shows that more than 24 hours have passed and only approved template messages can be sent, with a template picker.
+2. In Flow Workspace, open this contact's WhatsApp window. Instead of the text box, the bottom shows that more than 24 hours have passed and only approved template messages can be sent, with a template picker.
 3. Choose product_followup_uk, fill in "Variable 1" and "Variable 2", and check the preview below. Click Send. The message is labelled "Template · product_followup_uk", and the status also updates to Read.
 4. Run `node services/whatsapp/mock/index.mjs received` to see type template, the template name and the variables you entered.
 5. Send a normal message from this number again (without --hours-ago). The window opens again and the bottom returns to the normal text box.
@@ -152,7 +152,7 @@ node services/whatsapp/mock/index.mjs error --mode window
 
 Then send a plain text to a contact whose window is still open. It should show the send failure "The 24-hour reply window has passed. Use an approved template message." and error code 131047. Template messages are not affected. Run `error --mode none` afterwards to restore.
 
-The simulator's template list has 5 templates: 3 can be sent, 1 is still under review (PENDING) and 1 has a variable in its header. The last two never appear in Huly's template picker, because this version only supports body variables ({{1}}, {{2}}…), not header variables, button variables, image headers or named variables.
+The simulator's template list has 5 templates: 3 can be sent, 1 is still under review (PENDING) and 1 has a variable in its header. The last two never appear in Flow Workspace's template picker, because this version only supports body variables ({{1}}, {{2}}…), not header variables, button variables, image headers or named variables.
 
 To shorten the window temporarily for testing, set the environment variable WHATSAPP_REPLY_WINDOW_MINUTES on the whatsapp service (for example 2 for 2 minutes). Without it the window is 24 hours. Do not set it in production. The UI text still says "24 hours".
 
@@ -168,7 +168,7 @@ node services/whatsapp/mock/index.mjs error --mode window
 node services/whatsapp/mock/index.mjs error --mode none
 ```
 
-These mean a token error, a window error for plain text, and back to normal. You can also skip Docker and run node services/whatsapp/mock/index.mjs start in the foreground to start a plain Node simulator. Huly services in Docker should use the internal address provided by compose.mock.yaml.
+These mean a token error, a window error for plain text, and back to normal. You can also skip Docker and run node services/whatsapp/mock/index.mjs start in the foreground to start a plain Node simulator. Flow Workspace services in Docker should use the internal address provided by compose.mock.yaml.
 
 The simulator self-test command is node --test services/whatsapp/mock/mock.test.mjs.
 
@@ -184,16 +184,16 @@ The simulator self-test command is node --test services/whatsapp/mock/mock.test.
 - The health check is GET /health. A response of {"status":"ok"} means the service has started.
 - The WhatsApp ChannelProvider moved to models/whatsapp and keeps its original ID. Existing Channel data keeps its original numbers and contacts.
 - Every push first has its HMAC-SHA256 signature checked against the raw request body. A bad signature returns 401. Webhook verification requires subscribe mode and a matching verify token.
-- Before returning 200, a push is first written to the whatsapp_events volume. It is written to Huly in the background, with at most 5 attempts, usually 5 seconds apart. The attempt count is stored in the file name and keeps counting after a restart. After the limit, the file moves to /var/lib/whatsapp/inbox/failed, its content is kept and the file name is logged once, and it is not retried automatically. Corrupt files are quarantined the same way while other pushes continue. Messages, contacts and notifications are committed in one batch, and messages use a fixed ID derived from the business number and wamid, so duplicate pushes are never stored twice.
+- Before returning 200, a push is first written to the whatsapp_events volume. It is written to Flow Workspace in the background, with at most 5 attempts, usually 5 seconds apart. The attempt count is stored in the file name and keeps counting after a restart. After the limit, the file moves to /var/lib/whatsapp/inbox/failed, its content is kept and the file name is logged once, and it is not retried automatically. Corrupt files are quarantined the same way while other pushes continue. Messages, contacts and notifications are committed in one batch, and messages use a fixed ID derived from the business number and wamid, so duplicate pushes are never stored twice.
 - To investigate failed pushes, run docker exec dev-whatsapp-1 ls /var/lib/whatsapp/inbox/failed. After fixing the cause (such as the workspace), an administrator can copy selected files back to the inbox root to retry them, keeping the originals in failed; do not just empty the folder.
-- Pending pushes are temporary transport records, and their files are removed after success. Business data always lives in the Huly data model. Keep this volume in backups to avoid losing pushes that have not finished.
+- Pending pushes are temporary transport records, and their files are removed after success. Business data always lives in the Flow Workspace data model. Keep this volume in backups to avoid losing pushes that have not finished.
 
 ## Configuration
 
 | Environment variable | Purpose |
 |---|---|
 | ACCOUNTS_URL | Internal address of the account service |
-| SECRET | Huly service authentication secret, injected by the deployment environment |
+| SECRET | Flow Workspace service authentication secret, injected by the deployment environment |
 | PORT | Port of this service, 8098 by default |
 | WHATSAPP_PUBLIC_URL | Address of this service reachable from the browser; the webhook address appends /webhook |
 | WHATSAPP_ALLOWED_ORIGINS | Allowed web origins, comma-separated |
@@ -203,19 +203,19 @@ The simulator self-test command is node --test services/whatsapp/mock/mock.test.
 | WHATSAPP_VERIFY_TOKEN | Webhook verification; keep it in the server environment only |
 | WHATSAPP_REPLY_WINDOW_MINUTES | Local testing only: shortens the 24-hour window, in minutes, at most 1440. Do not set it in production |
 | WHATSAPP_INBOX_DIR | Directory for pending pushes, /var/lib/whatsapp/inbox by default |
-| QUEUE_CONFIG | Listens to Huly's QueueTopic.Tx to process messages waiting to be sent |
+| QUEUE_CONFIG | Listens to Flow Workspace's QueueTopic.Tx to process messages waiting to be sent |
 | REGION | Queue region; must match the workspace transactor. Locally it is cockroach |
 
-With compose.mock.yaml, the Graph API points to the local whatsapp-mock container, which receives Huly's replies and pushes statuses.
+With compose.mock.yaml, the Graph API points to the local whatsapp-mock container, which receives Flow Workspace's replies and pushes statuses.
 
 ## Switching to a real account
 
 This round covers local development only. Steps 1 to 4 are done; once a real account is available, a separate step 5 acceptance is needed.
 
 1. Prepare a Meta app, a WhatsApp Business account and a business number, and get the Phone Number ID, WABA ID and a server-side access token.
-2. Configure reachable HTTPS domains for Huly and the WhatsApp service, and update WHATSAPP_PUBLIC_URL and WHATSAPP_ALLOWED_ORIGINS.
+2. Configure reachable HTTPS domains for Flow Workspace and the WhatsApp service, and update WHATSAPP_PUBLIC_URL and WHATSAPP_ALLOWED_ORIGINS.
 3. Change WHATSAPP_GRAPH_URL to Meta's official Graph address and set WHATSAPP_GRAPH_VERSION to a version supported at that time. The code does not pin a real version number.
-4. Configure WHATSAPP_APP_SECRET and WHATSAPP_VERIFY_TOKEN securely on the server. Keep SECRET the same as in the existing Huly deployment.
+4. Configure WHATSAPP_APP_SECRET and WHATSAPP_VERIFY_TOKEN securely on the server. Keep SECRET the same as in the existing Flow Workspace deployment.
 5. Reconnect on the integration page with the real IDs and token. In Meta's tools, enter the webhook address shown in the UI and the same verify token, and configure the message subscription.
 6. Create templates in Meta's WhatsApp Manager and wait for approval. This version can only send templates with body variables; do not put variables in the template header or buttons, and do not use an image header.
 7. Verify sending, receiving, statuses and templates with a Meta test number first. Before going live, separately review permissions, templates, customer consent, current pricing, backups and monitoring.

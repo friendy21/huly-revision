@@ -105,7 +105,7 @@ describe('server', () => {
     await stripGuestLink(json)
     const serializedMarkdown2 = serializeMessage(json, refUrl, imageUrl)
     expect(serializedMarkdown).toBe(
-      '```bash\n2\nbash qwe\n3\nbase qwe2\n4\nbaseh qwe4\n5\n```\n\n<sub><a href="http://test.com">Huly&reg;: <b>TSK-1235</b></a></sub>'
+      '```bash\n2\nbash qwe\n3\nbase qwe2\n4\nbaseh qwe4\n5\n```\n\n<sub><a href="http://test.com">Flow Workspace: <b>TSK-1235</b></a></sub>'
     )
     expect(serializedMarkdown2).toBe('```bash\n2\nbash qwe\n3\nbase qwe2\n4\nbaseh qwe4\n5\n```')
   })

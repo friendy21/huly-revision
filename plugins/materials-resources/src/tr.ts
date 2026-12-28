@@ -433,8 +433,8 @@ export const en: Record<string, string> = {
   '图片总数：{total}；无对应物料行或编号的图片：{unmatched}；关联错误：{errors}。编号修改后不会猜测照片归属。':
     'Pictures: {total}; without a matching material row or code: {unmatched}; link errors: {errors}. Photos are not reassigned when a code is edited.',
   '第 {row} 行图片': 'Picture in row {row}',
-  '用 Excel 库存覆盖系统库存（已有流水的物料也覆盖，每个变化记一条盘点记录，原因“{reason}”）。正式改在 Huly 里做出入库后，不要再勾选。':
-    'Replace system stock with Excel stock (materials with movements too; each change is recorded as a stock count with the reason "{reason}"). Once stock is moved in Huly, leave this unticked.',
+  '用 Excel 库存覆盖系统库存（已有流水的物料也覆盖，每个变化记一条盘点记录，原因“{reason}”）。正式改在 Flow Workspace 里做出入库后，不要再勾选。':
+    'Replace system stock with Excel stock (materials with movements too; each change is recorded as a stock count with the reason "{reason}"). Once stock is moved in Flow Workspace, leave this unticked.',
   '{count} 张': '{count}',
   '确认导入 {count} 行': 'Confirm import ({count})',
   位置: 'Location',

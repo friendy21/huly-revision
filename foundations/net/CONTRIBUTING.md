@@ -1,6 +1,6 @@
-# Contributing to Huly Virtual Network
+# Contributing to Flow Workspace Virtual Network
 
-First off, thank you for considering contributing to Huly Virtual Network! It's people like you that make this project such a great tool.
+First off, thank you for considering contributing to Flow Workspace Virtual Network! It's people like you that make this project such a great tool.
 
 ## Table of Contents
 
@@ -322,4 +322,4 @@ By contributing, you agree that your contributions will be licensed under the Ec
 
 ---
 
-Thank you for contributing to Huly Virtual Network! 🚀
+Thank you for contributing to Flow Workspace Virtual Network! 🚀

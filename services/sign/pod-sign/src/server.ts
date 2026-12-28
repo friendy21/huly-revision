@@ -104,7 +104,7 @@ export function createServer (storageConfig: StorageConfiguration, brandings: Br
 
       const originalFile = await storageAdapter.read(measureCtx, wsIds, fileId)
       const ctx = {
-        title: branding?.title ?? 'Huly'
+        title: branding?.title ?? 'Flow Workspace'
       }
       const signRes = await signPDF(Buffer.concat(originalFile), config.Cert, config.CertPwd, ctx)
 

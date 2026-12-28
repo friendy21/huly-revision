@@ -1,6 +1,6 @@
 # Quick Start Guide
 
-Get started with Huly Virtual Network in under 10 minutes!
+Get started with Flow Workspace Virtual Network in under 10 minutes!
 
 ## ⚠️ Important Limitations
 

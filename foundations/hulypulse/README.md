@@ -194,7 +194,7 @@ Size of data is limited to some reasonable size
     - ```max_size = 100``` Max value size in bytes
 
 ## Special cargo build options
-    - "auth" (default) - use huly-authorization
+    - "auth" (default) - use Flow Workspace authorization
     Disable auth:
         cargo build --no-default-features
     Enable auth:
@@ -219,12 +219,12 @@ Run from source in in-memory mode:
 HULY_BACKEND=memory cargo run
 ```
 
-If you want to run the service as a part of local huly development environment use the following command:
+If you want to run the service as a part of the local Flow Workspace development environment, use the following command:
 ```bash
  export HULY_REDIS_URLS="redis://huly.local:6379"
  docker run --rm -it --network dev_default -p 8095:8095 hardcoreeng/service_hulypulse:{tag}
 ```
-This will run Hulypulse in the same network as the rest of huly services, and set the redis connection string to the one matching the local dev redis instance.
+This will run Hulypulse in the same network as the rest of the Flow Workspace services, and set the redis connection string to the one matching the local dev redis instance.
 
 You can then access hulypulse at http://localhost:8095.
 

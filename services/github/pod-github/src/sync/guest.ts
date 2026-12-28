@@ -8,12 +8,13 @@ import { getPublicLink } from '@hcengineering/server-guest-resources'
 import { Task } from '@hcengineering/task'
 import { generateToken } from '@hcengineering/server-token'
 
-const githubLinkText = process.env.LINK_TEXT ?? 'Huly&reg;:'
+const githubLinkText = process.env.LINK_TEXT ?? 'Flow Workspace:'
 
-const githubLinkTextOld = 'View in Huly'
+// Link texts written before the rename to Flow Workspace; issues synced earlier still contain them.
+const githubLinkTextOld = ['Huly&reg;:', 'View in Huly']
 
 export function hasHulyLinkText (text: string): boolean {
-  return text.includes(githubLinkText) || text.includes(githubLinkTextOld)
+  return text.includes(githubLinkText) || githubLinkTextOld.some((it) => text.includes(it))
 }
 
 export function hasHulyLink (href: string, guestLink: string): boolean {

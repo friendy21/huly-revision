@@ -14,4 +14,4 @@ Automatic updates are off unless the server tells the app where to look. To turn
 2. Set `DESKTOP_UPDATES_URL` to that address in the front service's environment (see `dev/docker-compose.yaml`).
    `DESKTOP_UPDATES_CHANNEL` is optional and defaults to `latest`.
 
-The app never falls back to Huly's download server.
+The app never falls back to the upstream project's download server.

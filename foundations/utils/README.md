@@ -1,6 +1,6 @@
-# Huly Utils
+# Flow Workspace Utils
 
-Huly Utils is a monorepo managed by [Rush](https://rushjs.io/) that contains build tools to Huly platform.
+Flow Workspace Utils is a monorepo managed by [Rush](https://rushjs.io/) that contains build tools for the Flow Workspace platform.
 This repository is structured to support scalable development and efficient collaboration.
 
 ## Repository Structure

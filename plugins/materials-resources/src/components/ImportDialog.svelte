@@ -410,7 +410,7 @@
       <label class="override"
         ><input type="checkbox" bind:checked={overrideStock} disabled={busy} />
         <span
-          >{$t('用 Excel 库存覆盖系统库存（已有流水的物料也覆盖，每个变化记一条盘点记录，原因“{reason}”）。正式改在 Huly 里做出入库后，不要再勾选。')
+          >{$t('用 Excel 库存覆盖系统库存（已有流水的物料也覆盖，每个变化记一条盘点记录，原因“{reason}”）。正式改在 Flow Workspace 里做出入库后，不要再勾选。')
             .replace('{reason}', OVERRIDE_REASON)}</span
         ></label
       >
