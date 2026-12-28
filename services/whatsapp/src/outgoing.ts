@@ -77,7 +77,9 @@ export class OutgoingService {
     if (this.stopped || this.scanning !== undefined) return
     this.scanning = this.recover()
       .catch((err) => {
-        if (!this.recoveryErrorReported) console.error('WhatsApp pending message recovery is temporarily unavailable: ' + failureCause(err))
+        if (!this.recoveryErrorReported) {
+          console.error('WhatsApp pending message recovery is temporarily unavailable: ' + failureCause(err))
+        }
         this.recoveryErrorReported = true
       })
       .finally(() => {
@@ -133,7 +135,12 @@ export class OutgoingService {
       const integration = (
         await Promise.all(identities.map(async (identity) => await this.store.get(workspace, identity._id)))
       ).find((entry) => (useWaha ? entry?.data?.wahaPhone : entry?.data?.phoneNumberId) === message.phoneNumberId)
-      if (integration === undefined) throw new SendError('NOT_CONNECTED', 'WhatsApp is not connected. Ask an administrator to connect it in settings.')
+      if (integration === undefined) {
+        throw new SendError(
+          'NOT_CONNECTED',
+          'WhatsApp is not connected. Ask an administrator to connect it in settings.'
+        )
+      }
       const phoneNumberId = useWaha ? integration.data?.wahaPhone : integration.data?.phoneNumberId
       const channel = await client.findOne(contact.class.Channel, { _id: message.attachedTo as Ref<Channel> })
       const phone = normalizePhone(channel?.value ?? '')
@@ -158,31 +165,56 @@ export class OutgoingService {
           throw new SendError('NOT_CONNECTED', 'WhatsApp is disconnected. Scan the QR code again.')
         }
         const settings = runtimeConfig(this.config, await this.store.serviceSettings(workspace))
-        wamid = await this.store.wahaRequest(integration, settings, this.request,
-          async (scoped) => {
-            const api = new WahaClient(scoped, this.request)
-            return await withinNewChatQuota(new WahaClient(settings, this.request), api, session, phone + '@c.us',
-              async () => await api.send(session, phone, message.content))
-          })
+        wamid = await this.store.wahaRequest(integration, settings, this.request, async (scoped) => {
+          const api = new WahaClient(scoped, this.request)
+          return await withinNewChatQuota(
+            new WahaClient(settings, this.request),
+            api,
+            session,
+            phone + '@c.us',
+            async () => await api.send(session, phone, message.content)
+          )
+        })
       } else {
         const meta = new MetaProvider(this.config, this.store, this.request)
-        wamid = await meta.send({
-          workspace, socialId: integration.socialId, phoneNumberId, token: await this.store.accessToken(integration)
-        }, phone, message.content, message.templateName === undefined ? undefined : {
-          name: message.templateName,
-          language: message.templateLanguage ?? '',
-          parameters: message.templateParameters ?? []
-        })
+        wamid = await meta.send(
+          {
+            workspace,
+            socialId: integration.socialId,
+            phoneNumberId,
+            token: await this.store.accessToken(integration)
+          },
+          phone,
+          message.content,
+          message.templateName === undefined
+            ? undefined
+            : {
+                name: message.templateName,
+                language: message.templateLanguage ?? '',
+                parameters: message.templateParameters ?? []
+              }
+        )
       }
     } catch (err) {
       failure =
-        err instanceof SendError ? err : err instanceof FeatureError && ['NewChatQuota', 'NewChatLocked'].includes(err.code)
-          ? new SendError(err.code, err.code === 'NewChatLocked' ? 'New conversations are locked' : 'New conversation quota exhausted')
-          : new SendError('SERVICE_UNAVAILABLE', 'The sending service is temporarily unavailable. Send again later.')
+        err instanceof SendError
+          ? err
+          : err instanceof FeatureError && ['NewChatQuota', 'NewChatLocked'].includes(err.code)
+            ? new SendError(
+              err.code,
+              err.code === 'NewChatLocked' ? 'New conversations are locked' : 'New conversation quota exhausted'
+            )
+            : new SendError('SERVICE_UNAVAILABLE', 'The sending service is temporarily unavailable. Send again later.')
       // The stored message shows only a generic text, so the cause goes to the task log (no text, number or keys).
       if (failure.code === 'SERVICE_UNAVAILABLE') {
-        console.error('whatsapp send of message ' + String(message._id) + ' in workspace ' + String(workspace) + ' failed: ' +
-          (err instanceof FeatureError ? 'FeatureError: ' + err.code : failureCause(err)))
+        console.error(
+          'whatsapp send of message ' +
+            String(message._id) +
+            ' in workspace ' +
+            String(workspace) +
+            ' failed: ' +
+            (err instanceof FeatureError ? 'FeatureError: ' + err.code : failureCause(err))
+        )
       }
     }
     // Keep a failed persistence write in 'sending'. Recovery marks it uncertain instead of sending again.
@@ -195,7 +227,13 @@ export class OutgoingService {
         : { status: 'failed', errorCode: failure.code, errorMessage: failure.message }
     )
     if (failure === undefined && message.owner !== undefined) {
-      await recordWhatsappExchange(client, finish, message.owner, this.config.provider === 'waha' ? '•••• ' + message.phone.slice(-4) : message.phone, Date.now())
+      await recordWhatsappExchange(
+        client,
+        finish,
+        message.owner,
+        this.config.provider === 'waha' ? '•••• ' + message.phone.slice(-4) : message.phone,
+        Date.now()
+      )
     }
     if (!(await finish.commit()).result) throw new Error('Send result could not be saved')
   }
@@ -220,7 +258,8 @@ export class OutgoingService {
           await ops.update(message, {
             status: 'failed',
             errorCode: 'DELIVERY_UNKNOWN',
-            errorMessage: 'Sending was interrupted and the result could not be confirmed. Check whether the customer received the message before sending it again.'
+            errorMessage:
+              'Sending was interrupted and the result could not be confirmed. Check whether the customer received the message before sending it again.'
           })
           await ops.commit()
         }

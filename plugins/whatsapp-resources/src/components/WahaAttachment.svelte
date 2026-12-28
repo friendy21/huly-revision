@@ -45,7 +45,9 @@
       }
     })
     observer.observe(container)
-    return () => observer.disconnect()
+    return () => {
+      observer.disconnect()
+    }
   })
 
   onDestroy(() => {
@@ -65,8 +67,14 @@
       <audio controls preload="metadata" src={url} />
     {/if}
     {#if !sticker}
-      <div><a href={url} download={name} target="_blank" rel="noopener noreferrer">{name || '—'}</a> · {Math.ceil(size / 1024)} KB</div>
-      <a href={url} download={name} target="_blank" rel="noopener noreferrer"><Label label={whatsapp.string.WahaAttachment} /></a>
+      <div>
+        <a href={url} download={name} target="_blank" rel="noopener noreferrer">{name || '—'}</a> · {Math.ceil(
+          size / 1024
+        )} KB
+      </div>
+      <a href={url} download={name} target="_blank" rel="noopener noreferrer"
+        ><Label label={whatsapp.string.WahaAttachment} /></a
+      >
     {/if}
   {:else if loading}
     <!-- The file comes from the WhatsApp service and can take a while. -->
@@ -80,10 +88,29 @@
 </div>
 
 <style>
-  img, video, audio { max-width: min(100%, 24rem); }
-  img { max-height: 16rem; object-fit: contain; }
-  .sticker img { width: min(100%, 5.5rem); max-height: 5.5rem; }
-  .attachment { overflow-wrap: anywhere; }
-  .loading { display: inline-flex; align-items: center; gap: .5rem; color: var(--theme-dark-color); }
-  a { color: var(--theme-link-color); }
+  img,
+  video,
+  audio {
+    max-width: min(100%, 24rem);
+  }
+  img {
+    max-height: 16rem;
+    object-fit: contain;
+  }
+  .sticker img {
+    width: min(100%, 5.5rem);
+    max-height: 5.5rem;
+  }
+  .attachment {
+    overflow-wrap: anywhere;
+  }
+  .loading {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    color: var(--theme-dark-color);
+  }
+  a {
+    color: var(--theme-link-color);
+  }
 </style>

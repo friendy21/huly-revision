@@ -10,10 +10,21 @@ test('WAHA media is downloaded only from the configured WAHA and scoped to the o
   const key = randomBytes(32).toString('hex')
   const request = jest.fn(async (_input: URL | RequestInfo, _init?: RequestInit) => new Response('synthetic-media'))
   const warn = jest.spyOn(console, 'warn').mockImplementation(() => {})
-  const media = new WahaMedia({
-    port: 0, accountsUrl: '', secret: '', publicUrl: 'http://localhost', allowedOrigins: [],
-    graphUrl: '', graphVersion: '', wahaUrl: 'http://127.0.0.1:8099', wahaApiKey: key, inboxDirectory
-  }, request as unknown as typeof fetch)
+  const media = new WahaMedia(
+    {
+      port: 0,
+      accountsUrl: '',
+      secret: '',
+      publicUrl: 'http://localhost',
+      allowedOrigins: [],
+      graphUrl: '',
+      graphVersion: '',
+      wahaUrl: 'http://127.0.0.1:8099',
+      wahaApiKey: key,
+      inboxDirectory
+    },
+    request as unknown as typeof fetch
+  )
   try {
     // Only WAHA's file route is accepted, wherever the URL claims to be.
     expect(await media.save('first', 'keys', { url: 'http://127.0.0.1:8099/api/keys' })).toBe(false)
@@ -24,7 +35,9 @@ test('WAHA media is downloaded only from the configured WAHA and scoped to the o
     expect(request).not.toHaveBeenCalled()
 
     // WAHA builds media URLs from WAHA_BASE_URL (http://localhost:3000 by default); they are re-based onto the configured WAHA.
-    expect(await media.save('first', 'msg', { url: 'http://localhost:3000/api/files/session/a.jpg?download=1#part' })).toBe(true)
+    expect(
+      await media.save('first', 'msg', { url: 'http://localhost:3000/api/files/session/a.jpg?download=1#part' })
+    ).toBe(true)
     expect(request).toHaveBeenCalledTimes(1)
     const [target, init] = request.mock.calls[0]
     expect(String(target)).toBe('http://127.0.0.1:8099/api/files/session/a.jpg?download=1')

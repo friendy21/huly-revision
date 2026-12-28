@@ -30,7 +30,9 @@ import departments, {
   type OrderRule,
   type RuleEvent,
   type RuleRun,
-  defaultOrderStages,
+  flowId,
+  paymentCleared,
+  templateStages,
   defaultTrackingSettings,
   type AuditEvent,
   type Order,
@@ -69,6 +71,7 @@ import core, {
   RefTo,
   SortingOrder,
   generateId,
+  normalizeOrderStep,
   type UserStatus,
   systemAccountUuid,
   Space,
@@ -1769,10 +1772,19 @@ export async function OnMaterialStockMovement (txes: Tx[], control: TriggerContr
 
 async function departmentLeads (control: TriggerControl, department: Ref<Doc> | undefined): Promise<AccountUuid[]> {
   if (department === undefined) return []
-  const doc = (await control.findAll(control.ctx, hr.class.Department, { _id: department as Ref<any> }, { limit: 1 }))[0]
+  const doc = (
+    await control.findAll(control.ctx, hr.class.Department, { _id: department as Ref<any> }, { limit: 1 })
+  )[0]
   if (doc === undefined || !control.hierarchy.hasMixin(doc, departments.mixin.DepartmentAccess)) return []
   const access = control.hierarchy.as(doc, departments.mixin.DepartmentAccess)
   return [...access.administrators, ...access.supervisors]
+}
+
+async function departmentStaff (control: TriggerControl, department: Ref<Doc>): Promise<Set<AccountUuid>> {
+  const [doc] = await control.findAll(control.ctx, hr.class.Department, { _id: department as Ref<any> }, { limit: 1 })
+  if (doc === undefined || !control.hierarchy.hasMixin(doc, departments.mixin.DepartmentAccess)) return new Set()
+  const access = control.hierarchy.as(doc, departments.mixin.DepartmentAccess)
+  return new Set([...access.administrators, ...access.supervisors, ...access.employees])
 }
 
 async function notifyOrder (
@@ -1828,47 +1840,72 @@ const orderTodoClass = 'time:class:ToDo' as Ref<Class<Doc>>
 const orderTodoSpace = 'time:space:ToDos' as Ref<Space>
 
 async function syncOrderTodo (
-  control: TriggerControl, results: Tx[], order: Order, stage: OrderStage, now: number
+  control: TriggerControl,
+  results: Tx[],
+  order: Order,
+  stage: OrderStage,
+  now: number
 ): Promise<void> {
   if (stage.todo !== undefined && stage.status !== 'active') {
-    results.push(control.txFactory.createTxUpdateDoc(orderTodoClass, orderTodoSpace, stage.todo, { doneOn: now } as any))
+    results.push(
+      control.txFactory.createTxUpdateDoc(orderTodoClass, orderTodoSpace, stage.todo, { doneOn: now } as any)
+    )
     delete stage.todo
     return
   }
   if (stage.status !== 'active' || stage.assignee === undefined) return
-  const [employee] = await control.findAll(control.ctx, contact.mixin.Employee,
-    { personUuid: stage.assignee, active: true }, { limit: 1 })
+  const [employee] = await control.findAll(
+    control.ctx,
+    contact.mixin.Employee,
+    { personUuid: stage.assignee, active: true },
+    { limit: 1 }
+  )
   if (employee === undefined) return
   if (stage.todo !== undefined) {
     const [todo] = await control.findAll(control.ctx, orderTodoClass, { _id: stage.todo }, { limit: 1 })
     if (todo !== undefined) {
-      results.push(control.txFactory.createTxUpdateDoc(orderTodoClass, orderTodoSpace, stage.todo, {
-        user: employee._id, doneOn: null
-      } as any))
+      results.push(
+        control.txFactory.createTxUpdateDoc(orderTodoClass, orderTodoSpace, stage.todo, {
+          user: employee._id,
+          doneOn: null
+        } as any)
+      )
       return
     }
   }
   stage.todo = generateId()
-  results.push(control.txFactory.createTxCreateDoc(orderTodoClass, orderTodoSpace, {
-    attachedTo: order._id,
-    attachedToClass: order._class,
-    attachedSpace: order.space,
-    collection: 'todos',
-    user: employee._id,
-    title: `${order.number} ${order.title}: ${stage.name}`,
-    description: '',
-    workslots: 0,
-    priority: 3,
-    visibility: 'private',
-    doneOn: null,
-    rank: '0|hzzzzz:'
-  } as any, stage.todo))
+  results.push(
+    control.txFactory.createTxCreateDoc(
+      orderTodoClass,
+      orderTodoSpace,
+      {
+        attachedTo: order._id,
+        attachedToClass: order._class,
+        attachedSpace: order.space,
+        collection: 'todos',
+        user: employee._id,
+        title: `${order.number} ${order.title}: ${stage.name}`,
+        description: '',
+        workslots: 0,
+        priority: 3,
+        visibility: 'private',
+        doneOn: null,
+        rank: '0|hzzzzz:'
+      } as any,
+      stage.todo
+    )
+  )
 }
 
 /** Default owner of a stage: the department's chosen person, else its first supervisor, else its first admin. */
-async function autoAssignee (control: TriggerControl, department: Ref<Doc> | undefined): Promise<AccountUuid | undefined> {
+async function autoAssignee (
+  control: TriggerControl,
+  department: Ref<Doc> | undefined
+): Promise<AccountUuid | undefined> {
   if (department === undefined) return undefined
-  const doc = (await control.findAll(control.ctx, hr.class.Department, { _id: department as Ref<any> }, { limit: 1 }))[0]
+  const doc = (
+    await control.findAll(control.ctx, hr.class.Department, { _id: department as Ref<any> }, { limit: 1 })
+  )[0]
   if (doc === undefined || !control.hierarchy.hasMixin(doc, departments.mixin.DepartmentAccess)) return undefined
   const access = control.hierarchy.as(doc, departments.mixin.DepartmentAccess)
   if (access.archived) return undefined
@@ -1879,11 +1916,49 @@ async function autoAssignee (control: TriggerControl, department: Ref<Doc> | und
   return access.supervisors[0] ?? access.administrators[0]
 }
 
+async function startSteps (
+  control: TriggerControl,
+  results: Tx[],
+  tx: TxCUD<Doc>,
+  order: Order,
+  stage: OrderStage
+): Promise<void> {
+  for (const step of stage.steps) {
+    if (!step.done) step.startedOn = tx.modifiedOn
+    await notifyStep(control, results, tx, order, stage, step)
+  }
+}
+
+async function notifyStep (
+  control: TriggerControl,
+  results: Tx[],
+  tx: TxCUD<Doc>,
+  order: Order,
+  stage: OrderStage,
+  step: OrderStage['steps'][number]
+): Promise<void> {
+  if (stage.status === 'waiting' || step.assignee === undefined || step.notified === true) return
+  await notifyOrder(
+    control,
+    results,
+    tx,
+    order,
+    [step.assignee],
+    departments.string.OrderAssigned,
+    `${order.number} ${order.title} · ${stage.name} / ${step.name}: you are in charge of this sub-step`
+  )
+  step.notified = true
+}
+
 async function setupOrder (control: TriggerControl, tx: TxCreateDoc<Order>): Promise<Tx[]> {
-  const flow = (
-    await control.findAll(control.ctx, departments.class.OrderFlow, { _id: departments.ids.OrderFlow }, { limit: 1 })
-  )[0]
-  const template = flow?.stages !== undefined && flow.stages.length > 0 ? flow.stages : defaultOrderStages
+  const key = tx.attributes.flow ?? 'standard'
+  const flows =
+    key === 'free'
+      ? []
+      : await control.findAll(control.ctx, departments.class.OrderFlow, { _id: flowId(key) }, { limit: 1 })
+  // Stages changed for this order only win over its template.
+  const template = tx.attributes.customStages ?? (key === 'free' ? [] : templateStages(key, flows))
+  const flowName = flows[0]?.name
   const now = tx.modifiedOn
   // A pending order waits until someone starts it (for example by scanning its QR code).
   const pending = tx.attributes.state === 'pending' || template[0]?.waitForPayment === true
@@ -1892,12 +1967,12 @@ async function setupOrder (control: TriggerControl, tx: TxCreateDoc<Order>): Pro
     name: stage.name,
     department: stage.department,
     limitDays: stage.limitDays,
-    waitForPayment: stage.waitForPayment ?? (i === 1),
+    waitForPayment: stage.waitForPayment ?? i === 1,
     approval: stage.approval,
     status: i === 0 && !pending ? 'active' : 'waiting',
     // The salesperson who takes the order runs the first stage.
     assignee: i === 0 ? tx.attributes.salesOwner : undefined,
-    steps: stage.steps.map((name) => ({ name, done: false })),
+    steps: stage.steps.map((step) => ({ ...normalizeOrderStep(step), id: generateId(), done: false })),
     startedOn: i === 0 && !pending ? now : undefined
   }))
   const orders = await control.findAll(control.ctx, departments.class.Order, {}, { projection: { number: 1 } })
@@ -1905,12 +1980,16 @@ async function setupOrder (control: TriggerControl, tx: TxCreateDoc<Order>): Pro
   const number = `ORD-${String(highest + 1).padStart(4, '0')}`
   const results: Tx[] = []
   const order = { ...TxProcessor.createDoc2Doc(tx), number }
-  if (stages[0] !== undefined && !pending) await syncOrderTodo(control, results, order, stages[0], now)
+  if (stages[0] !== undefined && !pending) {
+    await startSteps(control, results, tx, order, stages[0])
+    await syncOrderTodo(control, results, order, stages[0], now)
+  }
   return [
     ...results,
     control.txFactory.createTxUpdateDoc(departments.class.Order, tx.objectSpace, tx.objectId, {
       stages,
       number,
+      ...(flowName !== undefined ? { flowName } : {}),
       current: 0,
       state: pending ? 'pending' : 'active'
     })
@@ -1934,27 +2013,45 @@ async function applyOrderAction (control: TriggerControl, tx: TxCreateDoc<OrderA
   const activateNext = async (next: OrderStage, previous: OrderStage): Promise<void> => {
     next.status = 'active'
     next.startedOn = now
+    await startSteps(control, results, tx, order, next)
     delete next.remindedOn
     if (next.assignee === undefined) {
       const picked = await autoAssignee(control, next.department)
       if (picked !== undefined) {
         next.assignee = picked
         // Kept in the history only; OnOrder skips automatic records.
-        results.push(control.txFactory.createTxCreateDoc(departments.class.OrderAction, tx.objectSpace, {
-          order: order._id,
-          kind: 'assign',
-          stage: next.id,
-          actor: systemAccountUuid as AccountUuid,
-          assignee: picked,
-          auto: true
-        }))
-        await notifyOrder(control, results, tx, order, [picked], departments.string.OrderAssigned, `${title}\n${next.name}: you are in charge (assigned automatically)`)
+        results.push(
+          control.txFactory.createTxCreateDoc(departments.class.OrderAction, tx.objectSpace, {
+            order: order._id,
+            kind: 'assign',
+            stage: next.id,
+            actor: systemAccountUuid,
+            assignee: picked,
+            auto: true
+          })
+        )
+        await notifyOrder(
+          control,
+          results,
+          tx,
+          order,
+          [picked],
+          departments.string.OrderAssigned,
+          `${title}\n${next.name}: you are in charge (assigned automatically)`
+        )
       }
     }
     const leads = await departmentLeads(control, next.department)
     const people = [...leads, ...(next.assignee !== undefined ? [next.assignee] : [])]
-    await notifyOrder(control, results, tx, order, people, departments.string.OrderHandedOver,
-      `${title}\n${previous.name} is done, next: ${next.name}${next.assignee === undefined ? ' (please assign someone)' : ''}`)
+    await notifyOrder(
+      control,
+      results,
+      tx,
+      order,
+      people,
+      departments.string.OrderHandedOver,
+      `${title}\n${previous.name} is done, next: ${next.name}${next.assignee === undefined ? ' (please assign someone)' : ''}`
+    )
   }
   const finishStage = async (paid: boolean): Promise<void> => {
     stage.status = 'done'
@@ -1962,11 +2059,19 @@ async function applyOrderAction (control: TriggerControl, tx: TxCreateDoc<OrderA
     const next = stages[index + 1]
     current = index + 1
     if (next !== undefined) {
-      if ((next.waitForPayment ?? (current === 1)) !== true || paid) await activateNext(next, stage)
+      if (!(next.waitForPayment ?? current === 1) || paid) await activateNext(next, stage)
     } else {
       current = stages.length
       state = 'done'
-      await notifyOrder(control, results, tx, order, [order.salesOwner], departments.string.OrderFinished, `${title}\nAll stages are done`)
+      await notifyOrder(
+        control,
+        results,
+        tx,
+        order,
+        [order.salesOwner],
+        departments.string.OrderFinished,
+        `${title}\nAll stages are done`
+      )
     }
   }
   switch (action.kind) {
@@ -1978,142 +2083,353 @@ async function applyOrderAction (control: TriggerControl, tx: TxCreateDoc<OrderA
       state = 'cancelled'
       for (const item of stages) {
         if (item.todo !== undefined) {
-          results.push(control.txFactory.createTxUpdateDoc(orderTodoClass, orderTodoSpace, item.todo, { doneOn: now } as any))
+          results.push(
+            control.txFactory.createTxUpdateDoc(orderTodoClass, orderTodoSpace, item.todo, { doneOn: now } as any)
+          )
           delete item.todo
         }
       }
       const running = stages[order.current]
       const people = [order.salesOwner, ...(running?.assignee !== undefined ? [running.assignee] : [])]
-      await notifyOrder(control, results, tx, order, people, departments.string.OrderCancelledNotice,
-        `${title}\nThe order was cancelled${reason}`)
-      results.unshift(control.txFactory.createTxUpdateDoc(departments.class.Order, order.space, order._id, { stages, state }))
+      await notifyOrder(
+        control,
+        results,
+        tx,
+        order,
+        people,
+        departments.string.OrderCancelledNotice,
+        `${title}\nThe order was cancelled${reason}`
+      )
+      results.unshift(
+        control.txFactory.createTxUpdateDoc(departments.class.Order, order.space, order._id, { stages, state })
+      )
       return results
     }
     case 'paid': {
       if (index !== 0 || order.paidOn !== undefined || order.state === 'cancelled') return []
-      results.push(control.txFactory.createTxUpdateDoc(departments.class.Order, order.space, order._id, {
-        paidOn: now,
-        paidBy: action.actor,
-        paidAmount: action.paidAmount?.trim() ?? '',
-        paidNote: action.paidNote?.trim() ?? ''
-      }))
+      const percent = action.paidPercent ?? 100
+      const paidNote = action.paidNote === undefined ? {} : { paidNote: action.paidNote.trim() }
+      if (percent < 100) {
+        // Only the share is kept here, never the amount: everyone who sees the order reads this.
+        results.push(
+          control.txFactory.createTxUpdateDoc(departments.class.Order, order.space, order._id, {
+            paidPercent: percent,
+            paidBy: action.actor,
+            ...paidNote,
+            ...(action.release === true ? { paymentReleased: true } : {})
+          })
+        )
+        const next = stages[current]
+        if (
+          action.release !== true ||
+          order.state !== 'active' ||
+          current === 0 ||
+          next?.status !== 'waiting' ||
+          !(next.waitForPayment ?? current === 1)
+        ) {
+          return results
+        }
+        await activateNext(next, stages[current - 1])
+        break
+      }
+      results.push(
+        control.txFactory.createTxUpdateDoc(departments.class.Order, order.space, order._id, {
+          paidOn: now,
+          paidBy: action.actor,
+          ...paidNote,
+          $unset: { paidPercent: true }
+        })
+      )
       if (order.state === 'active' && current === 0 && stage.status === 'active') {
-        for (const step of stage.steps) step.done = true
-        results.push(control.txFactory.createTxCreateDoc(departments.class.OrderAction, tx.objectSpace, {
-          order: order._id, kind: 'complete', stage: stage.id, actor: systemAccountUuid as AccountUuid, auto: true
-        }))
+        for (const step of stage.steps) {
+          step.done = true
+          step.doneOn ??= now
+        }
+        results.push(
+          control.txFactory.createTxCreateDoc(departments.class.OrderAction, tx.objectSpace, {
+            order: order._id,
+            kind: 'complete',
+            stage: stage.id,
+            actor: systemAccountUuid,
+            auto: true
+          })
+        )
         await finishStage(true)
       } else if (order.state === 'active' && current > 0) {
         const next = stages[current]
-        if (next?.status === 'waiting' && (next.waitForPayment ?? (current === 1))) await activateNext(next, stages[current - 1])
+        if (next?.status === 'waiting' && (next.waitForPayment ?? current === 1)) {
+          await activateNext(next, stages[current - 1])
+        }
       }
       break
     }
+    case 'payNote':
+      if (index !== 0 || action.paidNote === undefined) return []
+      return [
+        control.txFactory.createTxUpdateDoc(departments.class.Order, order.space, order._id, {
+          paidNote: action.paidNote.trim()
+        })
+      ]
     case 'unpaid': {
-      if (index !== 0 || order.paidOn === undefined || order.state === 'cancelled' || !action.reason?.trim()) return []
-      results.push(control.txFactory.createTxUpdateDoc(departments.class.Order, order.space, order._id, {
-        $unset: { paidOn: true, paidBy: true, paidAmount: true, paidNote: true }
-      }))
+      if (
+        index !== 0 ||
+        (order.paidOn === undefined && order.paidPercent === undefined) ||
+        order.state === 'cancelled' ||
+        (action.reason?.trim() ?? '') === ''
+      ) {
+        return []
+      }
+      results.push(
+        control.txFactory.createTxUpdateDoc(departments.class.Order, order.space, order._id, {
+          $unset: {
+            paidOn: true,
+            paidBy: true,
+            paidAmount: true,
+            paidNote: true,
+            paidPercent: true,
+            paymentReleased: true
+          }
+        })
+      )
       const next = stages[index + 1]
-      if (order.state !== 'active' || next?.startedOn === undefined || next.assignee === undefined ||
-        (next.status !== 'active' && next.status !== 'approval')) return results
-      const [employee] = await control.findAll(control.ctx, contact.mixin.Employee, { active: true, personUuid: next.assignee }, { limit: 1 })
+      if (
+        order.state !== 'active' ||
+        next?.startedOn === undefined ||
+        next.assignee === undefined ||
+        (next.status !== 'active' && next.status !== 'approval')
+      ) {
+        return results
+      }
+      const [employee] = await control.findAll(
+        control.ctx,
+        contact.mixin.Employee,
+        { active: true, personUuid: next.assignee },
+        { limit: 1 }
+      )
       if (employee === undefined) return results
       const prompt = 'Payment reversed. Please confirm whether to continue'
-      await notifyOrder(control, results, tx, order, [next.assignee], departments.string.OrderPaymentContinues,
-        title + '\nPayment reversed. ' + next.name + ' remains active. Please confirm whether to continue.')
-      results.push(control.txFactory.createTxCreateDoc(orderTodoClass, orderTodoSpace, {
-        attachedTo: order._id, attachedToClass: order._class, attachedSpace: order.space, collection: 'paymentFollowUps',
-        user: employee._id, title: order.number + ' · ' + prompt, description: '', workslots: 0, priority: 3,
-        visibility: 'private', doneOn: null, dueDate: addWorkdays(now, 1), rank: '0|hzzzzz:'
-      } as any, ('payment-reversal:' + tx.objectId) as Ref<Doc>))
-      results.push(control.txFactory.createTxCreateDoc(departments.class.OrderAction, order.space, {
-        order: order._id, kind: 'paymentContinues', stage: next.id, actor: systemAccountUuid, assignee: next.assignee, auto: true
-      }, ('payment-reversal-history:' + tx.objectId) as Ref<OrderAction>))
+      await notifyOrder(
+        control,
+        results,
+        tx,
+        order,
+        [next.assignee],
+        departments.string.OrderPaymentContinues,
+        title + '\nPayment reversed. ' + next.name + ' remains active. Please confirm whether to continue.'
+      )
+      results.push(
+        control.txFactory.createTxCreateDoc(
+          orderTodoClass,
+          orderTodoSpace,
+          {
+            attachedTo: order._id,
+            attachedToClass: order._class,
+            attachedSpace: order.space,
+            collection: 'paymentFollowUps',
+            user: employee._id,
+            title: order.number + ' · ' + prompt,
+            description: '',
+            workslots: 0,
+            priority: 3,
+            visibility: 'private',
+            doneOn: null,
+            dueDate: addWorkdays(now, 1),
+            rank: '0|hzzzzz:'
+          } as any,
+          ('payment-reversal:' + tx.objectId) as Ref<Doc>
+        )
+      )
+      results.push(
+        control.txFactory.createTxCreateDoc(
+          departments.class.OrderAction,
+          order.space,
+          {
+            order: order._id,
+            kind: 'paymentContinues',
+            stage: next.id,
+            actor: systemAccountUuid,
+            assignee: next.assignee,
+            auto: true
+          },
+          ('payment-reversal-history:' + tx.objectId) as Ref<OrderAction>
+        )
+      )
       return results
     }
     case 'start': {
-      if (order.state !== 'pending' || index !== 0 ||
-        (stage.waitForPayment === true && order.paidOn === undefined)) return []
+      if (order.state !== 'pending' || index !== 0 || (stage.waitForPayment === true && !paymentCleared(order))) {
+        return []
+      }
       stage.status = 'active'
       stage.startedOn = now
+      await startSteps(control, results, tx, order, stage)
       current = 0
       state = 'active'
       if (stage.assignee === undefined) {
         const picked = await autoAssignee(control, stage.department)
         if (picked !== undefined) {
           stage.assignee = picked
-          results.push(control.txFactory.createTxCreateDoc(departments.class.OrderAction, tx.objectSpace, {
-            order: order._id,
-            kind: 'assign',
-            stage: stage.id,
-            actor: systemAccountUuid as AccountUuid,
-            assignee: picked,
-            auto: true
-          }))
+          results.push(
+            control.txFactory.createTxCreateDoc(departments.class.OrderAction, tx.objectSpace, {
+              order: order._id,
+              kind: 'assign',
+              stage: stage.id,
+              actor: systemAccountUuid,
+              assignee: picked,
+              auto: true
+            })
+          )
         }
       }
       if (stage.assignee !== undefined) {
-        await notifyOrder(control, results, tx, order, [stage.assignee], departments.string.OrderAssigned,
-          `${title}\n${stage.name}: you are in charge (the order has started)`)
+        await notifyOrder(
+          control,
+          results,
+          tx,
+          order,
+          [stage.assignee],
+          departments.string.OrderAssigned,
+          `${title}\n${stage.name}: you are in charge (the order has started)`
+        )
       }
-      await notifyOrder(control, results, tx, order, [order.salesOwner], departments.string.OrderHandedOver,
-        `${title}\nThe order has started`)
+      await notifyOrder(
+        control,
+        results,
+        tx,
+        order,
+        [order.salesOwner],
+        departments.string.OrderHandedOver,
+        `${title}\nThe order has started`
+      )
       break
     }
     case 'assign':
       stage.assignee = action.assignee
       if (action.assignee !== undefined) {
-        await notifyOrder(control, results, tx, order, [action.assignee], departments.string.OrderAssigned, `${title}\n${stage.name}: you are in charge`)
+        await notifyOrder(
+          control,
+          results,
+          tx,
+          order,
+          [action.assignee],
+          departments.string.OrderAssigned,
+          `${title}\n${stage.name}: you are in charge`
+        )
       }
       break
+    case 'stepAdd':
+    case 'stepEdit':
+    case 'stepRemove':
     case 'step': {
-      const step = stage.steps[action.step ?? -1]
-      if (step !== undefined) step.done = !step.done
+      const position =
+        action.stepId === undefined ? (action.step ?? -1) : stage.steps.findIndex((it) => it.id === action.stepId)
+      const previous = action.kind === 'stepAdd' ? undefined : stage.steps[position]
+      if (action.kind !== 'stepAdd' && previous === undefined) return []
+      if (action.kind === 'step' && previous !== undefined) {
+        previous.done = !previous.done
+        if (previous.done) previous.doneOn = now
+        else delete previous.doneOn
+      } else if (action.kind === 'stepRemove') {
+        stage.steps.splice(position, 1)
+      } else {
+        const step: OrderStage['steps'][number] = previous ?? { id: tx.objectId, name: '', done: false }
+        if (step.assignee !== action.assignee) delete step.notified
+        if (
+          stage.status !== 'waiting' &&
+          (previous === undefined || (step.estimateDays === undefined && action.estimateDays !== undefined))
+        ) {
+          step.startedOn = now
+        }
+        step.name = action.name?.trim() ?? ''
+        step.assignee = action.assignee
+        step.estimateDays = action.estimateDays
+        if (previous === undefined) stage.steps.push(step)
+        await notifyStep(control, results, tx, order, stage, step)
+      }
       break
     }
     case 'reject':
       if (stage.status !== 'approval') return []
       stage.status = 'active'
       if (stage.assignee !== undefined) {
-        await notifyOrder(control, results, tx, order, [stage.assignee], departments.string.OrderReturned,
-          `${title}\n${stage.name}: approval rejected${reason}`)
+        await notifyOrder(
+          control,
+          results,
+          tx,
+          order,
+          [stage.assignee],
+          departments.string.OrderReturned,
+          `${title}\n${stage.name}: approval rejected${reason}`
+        )
       }
       break
     case 'approve':
     case 'complete': {
       if (index !== order.current || stage.status !== (action.kind === 'approve' ? 'approval' : 'active')) return []
-      if (control.ctx.contextData.account.role === AccountRole.Owner &&
-        control.ctx.contextData.account.uuid === action.actor && stage.assignee !== action.actor) {
-        results.push(control.txFactory.createTxCreateDoc(departments.class.OrderAction, tx.objectSpace, {
-          order: order._id, kind: 'takeover', stage: stage.id, actor: action.actor,
-          previousAssignee: stage.assignee, auto: true
-        }))
+      if (
+        control.ctx.contextData.account.role === AccountRole.Owner &&
+        control.ctx.contextData.account.uuid === action.actor &&
+        stage.assignee !== action.actor
+      ) {
+        results.push(
+          control.txFactory.createTxCreateDoc(departments.class.OrderAction, tx.objectSpace, {
+            order: order._id,
+            kind: 'takeover',
+            stage: stage.id,
+            actor: action.actor,
+            previousAssignee: stage.assignee,
+            auto: true
+          })
+        )
         stage.assignee = action.actor
       }
       if (action.kind === 'complete' && stage.approval !== undefined) {
         stage.status = 'approval'
-        const [department] = stage.department === undefined ? [] :
-          await control.findAll(control.ctx, hr.class.Department, { _id: stage.department }, { limit: 1 })
-        const admins = department === undefined ? [] :
-          control.hierarchy.asIf(department, departments.mixin.DepartmentAccess)?.administrators ?? []
+        const [department] =
+          stage.department === undefined
+            ? []
+            : await control.findAll(control.ctx, hr.class.Department, { _id: stage.department }, { limit: 1 })
+        const admins =
+          department === undefined
+            ? []
+            : (control.hierarchy.asIf(department, departments.mixin.DepartmentAccess)?.administrators ?? [])
         const people = stage.approval.by === 'person' ? [stage.approval.person] : admins
-        await notifyOrder(control, results, tx, order, people, departments.string.OrderHandedOver,
-          `${title}\n${stage.name}: waiting for approval`)
+        await notifyOrder(
+          control,
+          results,
+          tx,
+          order,
+          people,
+          departments.string.OrderHandedOver,
+          `${title}\n${stage.name}: waiting for approval`
+        )
         break
       }
-      await finishStage(order.paidOn !== undefined)
+      await finishStage(paymentCleared(order))
       break
     }
     case 'escalate': {
       const leads = await departmentLeads(control, stage.department)
-      await notifyOrder(control, results, tx, order, leads, departments.string.OrderEscalated, `${title}\n${stage.name}: raised to the supervisors${reason}`)
+      await notifyOrder(
+        control,
+        results,
+        tx,
+        order,
+        leads,
+        departments.string.OrderEscalated,
+        `${title}\n${stage.name}: raised to the supervisors${reason}`
+      )
       break
     }
     case 'return': {
       const target = stages.findIndex((it) => it.id === action.target)
-      if (target < 0 || target >= index ||
-        ((stages[target].waitForPayment ?? (target === 1)) && order.paidOn === undefined)) return []
+      if (
+        target < 0 ||
+        target >= index ||
+        ((stages[target].waitForPayment ?? target === 1) && !paymentCleared(order))
+      ) {
+        return []
+      }
       for (let k = target + 1; k <= index; k++) {
         stages[k].status = 'waiting'
         stages[k].doneOn = undefined
@@ -2121,32 +2437,97 @@ async function applyOrderAction (control: TriggerControl, tx: TxCreateDoc<OrderA
       const back = stages[target]
       back.status = 'active'
       back.startedOn = now
+      await startSteps(control, results, tx, order, back)
       delete back.remindedOn
       back.doneOn = undefined
       if (action.assignee !== undefined) back.assignee = action.assignee
       current = target
       const people = [order.salesOwner, ...(back.assignee !== undefined ? [back.assignee] : [])]
-      await notifyOrder(control, results, tx, order, people, departments.string.OrderReturned, `${title}\n${stage.name}: sent back to ${back.name}${reason}`)
+      await notifyOrder(
+        control,
+        results,
+        tx,
+        order,
+        people,
+        departments.string.OrderReturned,
+        `${title}\n${stage.name}: sent back to ${back.name}${reason}`
+      )
       break
     }
     case 'reorder': {
       const waiting = new Map(stages.slice(index + 1).map((item) => [item.id, item]))
       const reordered = (action.stageOrder ?? []).map((id) => waiting.get(id))
-      if (reordered.length !== waiting.size || new Set(reordered).size !== waiting.size ||
-        reordered.some((item) => item?.status !== 'waiting')) return []
+      if (
+        reordered.length !== waiting.size ||
+        new Set(reordered).size !== waiting.size ||
+        reordered.some((item) => item?.status !== 'waiting')
+      ) {
+        return []
+      }
       stages.splice(index + 1, waiting.size, ...(reordered as OrderStage[]))
+      break
+    }
+    case 'stageRemove': {
+      if (index <= order.current || stage.status !== 'waiting') return []
+      const waits = (i: number): boolean => stages[i].waitForPayment ?? i === 1
+      // What had to wait for the payment still has to.
+      if (index + 1 < stages.length) stages[index + 1].waitForPayment = waits(index) || waits(index + 1)
+      stages.splice(index, 1)
+      break
+    }
+    case 'stageEdit': {
+      const name = (action.name ?? '').trim()
+      if (name === '') return []
+      stage.name = name
+      if (action.department !== undefined && action.department !== stage.department) {
+        if (stage.status !== 'waiting' && stage.status !== 'active') return []
+        stage.department = action.department
+        // People who do not work in the new department are no longer in charge.
+        const staff = await departmentStaff(control, action.department)
+        if (stage.assignee !== undefined && !staff.has(stage.assignee)) delete stage.assignee
+        for (const step of stage.steps) {
+          if (!step.done && step.assignee !== undefined && !staff.has(step.assignee)) {
+            delete step.assignee
+            delete step.notified
+          }
+        }
+        await notifyOrder(
+          control,
+          results,
+          tx,
+          order,
+          await departmentLeads(control, action.department),
+          departments.string.OrderHandedOver,
+          `${title}\n${name}: moved to your department${stage.assignee === undefined ? ' (please assign someone)' : ''}`
+        )
+      }
       break
     }
     case 'insert': {
       // Only this order changes; the default flow stays as it is.
       const name = (action.name ?? '').trim()
       if (name === '') return []
-      const added: OrderStage = { id: `extra-${tx.objectId}`, name, department: action.department, status: 'waiting', steps: [] }
+      const added: OrderStage = {
+        id: `extra-${tx.objectId}`,
+        name,
+        department: action.department,
+        status: 'waiting',
+        waitForPayment: false,
+        steps: []
+      }
       const position = action.position ?? index + 1
       if (position <= index || position > stages.length) return []
       stages.splice(position, 0, added)
       const leads = await departmentLeads(control, added.department)
-      await notifyOrder(control, results, tx, order, [order.salesOwner, ...leads], departments.string.OrderHandedOver, `${title}\nStage added after ${stage.name}: ${name}${reason}`)
+      await notifyOrder(
+        control,
+        results,
+        tx,
+        order,
+        [order.salesOwner, ...leads],
+        departments.string.OrderHandedOver,
+        `${title}\nStage added after ${stage.name}: ${name}${reason}`
+      )
       break
     }
   }
@@ -2160,16 +2541,20 @@ async function applyOrderAction (control: TriggerControl, tx: TxCreateDoc<OrderA
     control.txFactory.createTxUpdateDoc(departments.class.Order, order.space, order._id, { stages, current, state })
   )
   // Automation rules react to what this action changed.
-  const after = { ...order, stages, current, state } as Order
+  const after = { ...order, stages, current, state } as unknown as Order
   const events: RuleEvent[] = []
   stages.forEach((item, i) => {
     const before = order.stages.find((original) => original.id === item.id)
-    if (item.status === 'done' && before?.status !== 'done') events.push(orderRuleEvent('stageDone', after, i, tx.objectId))
+    if (item.status === 'done' && before?.status !== 'done') {
+      events.push(orderRuleEvent('stageDone', after, i, tx.objectId))
+    }
     if (item.status === 'active' && before?.status !== 'active' && before?.status !== 'approval') {
       events.push(orderRuleEvent('stageStart', after, i, tx.objectId))
     }
   })
-  if (action.kind === 'paid' && order.paidOn === undefined) events.push(orderRuleEvent('paid', after, 0, tx.objectId))
+  if (action.kind === 'paid' && order.paidOn === undefined && (action.paidPercent ?? 100) === 100) {
+    events.push(orderRuleEvent('paid', after, 0, tx.objectId))
+  }
   await runRules(control, results, tx, events)
   return results
 }
@@ -2186,20 +2571,29 @@ async function runRules (control: TriggerControl, results: Tx[], tx: TxCUD<Doc>,
     for (const rule of rules) {
       if (!ruleApplies(rule, event).ok) continue
       const id = ruleRunId(rule._id, event.key) as Ref<RuleRun>
-      if ((await control.findAll(control.ctx, departments.class.RuleRun, { _id: id }, { limit: 1 })).length > 0) continue
-      results.push(...await ruleActionTxes(control, tx, rule, event, teams, id))
+      if ((await control.findAll(control.ctx, departments.class.RuleRun, { _id: id }, { limit: 1 })).length > 0) {
+        continue
+      }
+      results.push(...(await ruleActionTxes(control, tx, rule, event, teams, id)))
     }
   }
 }
 
 async function ruleTeams (control: TriggerControl): Promise<DepartmentAccess[]> {
   const docs = await control.findAll(control.ctx, hr.class.Department, {})
-  return docs.filter((doc) => control.hierarchy.hasMixin(doc, departments.mixin.DepartmentAccess))
-    .map((doc) => control.hierarchy.as(doc, departments.mixin.DepartmentAccess)).filter((doc) => !doc.archived)
+  return docs
+    .filter((doc) => control.hierarchy.hasMixin(doc, departments.mixin.DepartmentAccess))
+    .map((doc) => control.hierarchy.as(doc, departments.mixin.DepartmentAccess))
+    .filter((doc) => !doc.archived)
 }
 
 async function ruleActionTxes (
-  control: TriggerControl, tx: TxCUD<Doc>, rule: OrderRule, event: RuleEvent, teams: DepartmentAccess[], id: Ref<RuleRun>
+  control: TriggerControl,
+  tx: TxCUD<Doc>,
+  rule: OrderRule,
+  event: RuleEvent,
+  teams: DepartmentAccess[],
+  id: Ref<RuleRun>
 ): Promise<Tx[]> {
   const results: Tx[] = []
   const now = tx.modifiedOn
@@ -2219,30 +2613,48 @@ async function ruleActionTxes (
     run.result = 'skipped'
     run.reason = 'Nobody to notify'
   } else if (rule.action.kind === 'todo') {
-    const employees = await control.findAll(control.ctx, contact.mixin.Employee, { personUuid: { $in: people }, active: true })
+    const employees = await control.findAll(control.ctx, contact.mixin.Employee, {
+      personUuid: { $in: people },
+      active: true
+    })
     for (const employee of employees) {
-      results.push(control.txFactory.createTxCreateDoc(orderTodoClass, orderTodoSpace, {
-        attachedTo: event.target._id,
-        attachedToClass: event.target._class,
-        attachedSpace: event.target.space,
-        collection: 'ruleTodos',
-        user: employee._id,
-        title: text,
-        description: '',
-        workslots: 0,
-        priority: 3,
-        visibility: 'private',
-        doneOn: null,
-        dueDate: addWorkdays(now, rule.action.dueDays ?? 1),
-        rank: '0|hzzzzz:'
-      } as any, generateId()))
+      results.push(
+        control.txFactory.createTxCreateDoc(
+          orderTodoClass,
+          orderTodoSpace,
+          {
+            attachedTo: event.target._id,
+            attachedToClass: event.target._class,
+            attachedSpace: event.target.space,
+            collection: 'ruleTodos',
+            user: employee._id,
+            title: text,
+            description: '',
+            workslots: 0,
+            priority: 3,
+            visibility: 'private',
+            doneOn: null,
+            dueDate: addWorkdays(now, rule.action.dueDays ?? 1),
+            rank: '0|hzzzzz:'
+          } as any,
+          generateId()
+        )
+      )
     }
     if (employees.length === 0) {
       run.result = 'skipped'
       run.reason = 'These people have no employee account'
     }
   } else if (rule.action.kind === 'notify') {
-    await notifyOrder(control, results, tx, event.target as any, people, departments.string.OrderRules, `${text}\n${event.label}`)
+    await notifyOrder(
+      control,
+      results,
+      tx,
+      event.target as any,
+      people,
+      departments.string.OrderRules,
+      `${text}\n${event.label}`
+    )
   } else {
     // The mail service sends it on its next check (it holds the company mailbox settings).
     run.mail = { to: people, subject: 'Auraplex · ' + text, text: `${text}\n${event.label}` }
@@ -2266,11 +2678,15 @@ export async function OnApplicationRule (txes: Tx[], control: TriggerControl): P
     let kind: 'appApproved' | 'appRejected' | undefined
     let cardId: Ref<Doc> | undefined
     if (update.objectClass === requestClass && operations.approved === false) {
-      const request = (await control.findAll(control.ctx, requestClass, { _id: update.objectId }, { limit: 1 }))[0] as any
+      const request = (
+        await control.findAll(control.ctx, requestClass, { _id: update.objectId }, { limit: 1 })
+      )[0] as any
       kind = 'appRejected'
       cardId = request?.card
     } else if (update.objectClass === ('process:class:Execution' as Ref<Class<Doc>>) && operations.status === 'done') {
-      const requests = (await control.findAll(control.ctx, requestClass, { execution: update.objectId } as any)) as any[]
+      const requests = (await control.findAll(control.ctx, requestClass, {
+        execution: update.objectId
+      } as any)) as any[]
       if (requests.length === 0 || requests.some((it) => it.approved === false)) continue
       kind = 'appApproved'
       cardId = requests[0].card
@@ -2278,16 +2694,21 @@ export async function OnApplicationRule (txes: Tx[], control: TriggerControl): P
     if (kind === undefined || cardId === undefined) continue
     const rules = await control.findAll(control.ctx, departments.class.OrderRule, { enabled: true })
     if (!rules.some((rule) => rule.trigger.kind === kind)) continue
-    const card = (await control.findAll(control.ctx, 'card:class:Card' as Ref<Class<Doc>>, { _id: cardId }, { limit: 1 }))[0] as any
+    const card = (
+      await control.findAll(control.ctx, 'card:class:Card' as Ref<Class<Doc>>, { _id: cardId }, { limit: 1 })
+    )[0] as any
     if (card === undefined) continue
-    const applicant = card.createdBy === undefined ? undefined : (await getAccountBySocialId(control, card.createdBy)) ?? undefined
+    const applicant =
+      card.createdBy === undefined ? undefined : ((await getAccountBySocialId(control, card.createdBy)) ?? undefined)
     const teams = await ruleTeams(control)
     const event = applicationRuleEvent(kind, card, applicant, memberDepartments(teams, applicant), update.objectId)
     for (const rule of rules) {
       if (!ruleApplies(rule, event).ok) continue
       const id = ruleRunId(rule._id, event.key) as Ref<RuleRun>
-      if ((await control.findAll(control.ctx, departments.class.RuleRun, { _id: id }, { limit: 1 })).length > 0) continue
-      results.push(...await ruleActionTxes(control, update, rule, event, teams, id))
+      if ((await control.findAll(control.ctx, departments.class.RuleRun, { _id: id }, { limit: 1 })).length > 0) {
+        continue
+      }
+      results.push(...(await ruleActionTxes(control, update, rule, event, teams, id)))
     }
   }
   return results
@@ -2307,7 +2728,9 @@ export async function OnApplicationCancelled (txes: Tx[], control: TriggerContro
     const requestClass = 'process:class:ApproveRequest' as Ref<Class<Doc>>
     const requests = (await control.findAll(control.ctx, requestClass, { execution: update.objectId } as any)) as any[]
     if (requests.length === 0) continue
-    const card = (await control.findAll(control.ctx, 'card:class:Card' as Ref<Class<Doc>>, { _id: requests[0].card }, { limit: 1 }))[0] as any
+    const card = (
+      await control.findAll(control.ctx, 'card:class:Card' as Ref<Class<Doc>>, { _id: requests[0].card }, { limit: 1 })
+    )[0] as any
     if (card === undefined) continue
     const now = update.modifiedOn
     for (const req of requests) {
@@ -2316,15 +2739,29 @@ export async function OnApplicationCancelled (txes: Tx[], control: TriggerContro
       }
     }
     const approved = requests.some((it) => it.approved === true)
-    const persons = await control.findAll(control.ctx, contact.class.Person, { _id: { $in: requests.map((it) => it.user) } })
+    const persons = await control.findAll(control.ctx, contact.class.Person, {
+      _id: { $in: requests.map((it) => it.user) }
+    })
     const accounts = persons
       .map((it) => it.personUuid as AccountUuid | undefined)
       .filter((it): it is AccountUuid => it !== undefined && it !== control.ctx.contextData.account.uuid)
-    const reason = typeof operations.cancelReason === 'string' && operations.cancelReason.trim() !== '' ? operations.cancelReason.trim() : undefined
-    const what = approved ? 'The applicant cancelled this approved application' : 'The applicant withdrew this application'
+    const reason =
+      typeof operations.cancelReason === 'string' && operations.cancelReason.trim() !== ''
+        ? operations.cancelReason.trim()
+        : undefined
+    const what = approved
+      ? 'The applicant cancelled this approved application'
+      : 'The applicant withdrew this application'
     const text = `${card.title}\n${what}${reason !== undefined ? ': ' + reason : ''}`
-    await notifyOrder(control, results, update, card, accounts,
-      approved ? departments.string.ApplicationCancelled : departments.string.ApplicationWithdrawn, text)
+    await notifyOrder(
+      control,
+      results,
+      update,
+      card,
+      accounts,
+      approved ? departments.string.ApplicationCancelled : departments.string.ApplicationWithdrawn,
+      text
+    )
   }
   return results
 }
@@ -2344,11 +2781,24 @@ export async function OnProblem (txes: Tx[], control: TriggerControl): Promise<T
       problem = (await control.findAll(control.ctx, departments.class.Problem, { _id: tx.objectId }, { limit: 1 }))[0]
     }
     if (problem === undefined || event === undefined) continue
-    const reporter = (await control.findAll(control.ctx, contact.class.Person, { personUuid: problem.reporter }, { limit: 1 }))[0]
-    const body = problemNoticeText(problem, event, reporter === undefined ? String(problem.reporter) : formatName(reporter.name))
-    const targets = new Set([...event.recipients, ...(event.notifyOwners === true ? await workspaceOwners(control) : [])])
-    const header = event.kind === 'report' ? departments.string.ProblemNotice
-      : event.kind === 'resolve' ? departments.string.ProblemResolved : departments.string.ProblemTransferred
+    const reporter = (
+      await control.findAll(control.ctx, contact.class.Person, { personUuid: problem.reporter }, { limit: 1 })
+    )[0]
+    const body = problemNoticeText(
+      problem,
+      event,
+      reporter === undefined ? String(problem.reporter) : formatName(reporter.name)
+    )
+    const targets = new Set([
+      ...event.recipients,
+      ...(event.notifyOwners === true ? await workspaceOwners(control) : [])
+    ])
+    const header =
+      event.kind === 'report'
+        ? departments.string.ProblemNotice
+        : event.kind === 'resolve'
+          ? departments.string.ProblemResolved
+          : departments.string.ProblemTransferred
     await notifyOrder(control, results, tx, problem, [...targets], header, body)
     const informed = event.informed?.filter((person) => !targets.has(person)) ?? []
     if (informed.length > 0) {
@@ -2381,7 +2831,12 @@ const LOGIN_MERGE_MS = 30 * 60 * 1000
 
 async function trackingSettings (control: TriggerControl): Promise<TrackingSettings & { exists: boolean }> {
   const found = (
-    await control.findAll(control.ctx, departments.class.TrackingSettings, { _id: departments.ids.TrackingSettings }, { limit: 1 })
+    await control.findAll(
+      control.ctx,
+      departments.class.TrackingSettings,
+      { _id: departments.ids.TrackingSettings },
+      { limit: 1 }
+    )
   )[0]
   return found !== undefined
     ? ({ ...found, exists: true } as unknown as TrackingSettings & { exists: boolean })
@@ -2419,7 +2874,9 @@ export async function OnAuditLogin (txes: Tx[], control: TriggerControl): Promis
       )
     )[0]
     if (last !== undefined) {
-      results.push(control.txFactory.createTxUpdateDoc(last._class, last.space, last._id, { count: last.count + 1, lastOn: now }))
+      results.push(
+        control.txFactory.createTxUpdateDoc(last._class, last.space, last._id, { count: last.count + 1, lastOn: now })
+      )
     } else {
       results.push(
         control.txFactory.createTxCreateDoc(departments.class.AuditEvent, core.space.Workspace, {
@@ -2446,7 +2903,9 @@ export async function OnAuditView (txes: Tx[], control: TriggerControl): Promise
       const attrs = (tx as TxCreateDoc<AuditEvent>).attributes
       if (attrs.kind === 'view') actors.add(attrs.actor)
     } else if (tx._class === core.class.TxUpdateDoc) {
-      const event = (await control.findAll(control.ctx, departments.class.AuditEvent, { _id: tx.objectId }, { limit: 1 }))[0]
+      const event = (
+        await control.findAll(control.ctx, departments.class.AuditEvent, { _id: tx.objectId }, { limit: 1 })
+      )[0]
       if (event?.kind === 'view') actors.add(event.actor)
     }
   }
@@ -2511,12 +2970,19 @@ export async function OnAuditView (txes: Tx[], control: TriggerControl): Promise
   // Once a day, drop page-open records older than the retention period.
   if (settings.lastCleanup === undefined || now - settings.lastCleanup > 24 * 60 * 60 * 1000) {
     const cutoff = now - Math.max(1, settings.viewRetentionDays) * 24 * 60 * 60 * 1000
-    const old = await control.findAll(control.ctx, departments.class.AuditEvent, { kind: 'view', lastOn: { $lt: cutoff } }, { limit: 1000 })
+    const old = await control.findAll(
+      control.ctx,
+      departments.class.AuditEvent,
+      { kind: 'view', lastOn: { $lt: cutoff } },
+      { limit: 1000 }
+    )
     for (const it of old) results.push(control.txFactory.createTxRemoveDoc(it._class, it.space, it._id))
     const { exists, ...values } = settings
     if (exists) {
       results.push(
-        control.txFactory.createTxUpdateDoc(departments.class.TrackingSettings, settings.space, settings._id, { lastCleanup: now })
+        control.txFactory.createTxUpdateDoc(departments.class.TrackingSettings, settings.space, settings._id, {
+          lastCleanup: now
+        })
       )
     } else {
       results.push(

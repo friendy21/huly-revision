@@ -59,7 +59,7 @@
   // Svelte 5 calls an action's update() only when its argument reads changed state, and a new closure
   // reads nothing. Listing the values the closure uses keeps Svelte 4's behaviour: lazyObserver re-arms
   // when a row moves (sorting, live reorder).
-  const withDeps = <T>(cb: T, ...deps: unknown[]): T => {
+  const withDeps = <T,>(cb: T, ...deps: unknown[]): T => {
     void deps
     return cb
   }
@@ -484,11 +484,15 @@
             on:focus={() => {}}
             bind:this={refs[row]}
             on:contextmenu={contextHandler(object, row)}
-            use:lazyObserver={withDeps((val) => {
-              if (val && row >= rowLimit) {
-                rowLimit = row + 10
-              }
-            }, row, rowLimit)}
+            use:lazyObserver={withDeps(
+              (val) => {
+                if (val && row >= rowLimit) {
+                  rowLimit = row + 10
+                }
+              },
+              row,
+              rowLimit
+            )}
           >
             {#if enableChecking || showNotification}
               <td class="relative">

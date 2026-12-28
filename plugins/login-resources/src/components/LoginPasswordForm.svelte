@@ -13,7 +13,7 @@
 // limitations under the License.
 -->
 <script lang="ts">
-  import { type IntlString, OK, Severity, Status } from '@hcengineering/platform'
+  import platform, { type IntlString, OK, Severity, Status } from '@hcengineering/platform'
   import { type LoginInfo } from '@hcengineering/account-client'
 
   import { doLogin, doLoginNavigate } from '../utils'
@@ -29,7 +29,7 @@
   export let onLogin: ((loginInfo: LoginInfo | null, status: Status) => void | Promise<void>) | undefined = undefined
 
   $: fields = [
-    { id: 'email', name: 'username', i18n: login.string.Email, disabled: email !== undefined && email !== '' },
+    { id: 'email', name: 'username', i18n: login.string.LoginName, disabled: email !== undefined && email !== '' },
     {
       id: 'current-password',
       name: 'password',
@@ -57,10 +57,14 @@
       try {
         status = new Status(Severity.INFO, login.status.ConnectingToServer, {})
         const [loginStatus, result] = await doLogin(object.username, object.password)
-        status = loginStatus
+        // Auraplex: the server does not tell a locked sign-in name from a wrong one, so say what helps in both cases.
+        status =
+          loginStatus.code === platform.status.AccountNotFound && !object.username.includes('@')
+            ? new Status(Severity.ERROR, login.status.WrongSignInName, {})
+            : loginStatus
 
         if (onLogin !== undefined) {
-          void onLogin(result, status)
+          void onLogin(result, loginStatus)
         } else {
           await doLoginNavigate(
             result,

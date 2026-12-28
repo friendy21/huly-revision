@@ -30,7 +30,13 @@ test('counts this week and month and groups empty fields', () => {
       industry: '',
       status: 'new'
     }),
-    prospect({ createdOn: new Date(2026, 10, 1).getTime(), source: 'Trade fair', country: '', industry: '', status: 'sent' })
+    prospect({
+      createdOn: new Date(2026, 10, 1).getTime(),
+      source: 'Trade fair',
+      country: '',
+      industry: '',
+      status: 'sent'
+    })
   ]
   const stats = prospectStats(records, now)
   expect([stats.total, stats.week, stats.month]).toEqual([2, 1, 2])

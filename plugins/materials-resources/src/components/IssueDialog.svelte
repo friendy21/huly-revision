@@ -123,7 +123,13 @@
         <div class="table-wrap">
           <table>
             <thead
-              ><tr><th><Label label={materials.string.PageCode} /></th><th><Label label={materials.string.PageName} /></th><th><Label label={materials.string.PageShortLocation} /></th><th><Label label={materials.string.PageIssueQuantity} /></th><th><Label label={materials.string.PageCurrentStock} /></th><th><Label label={materials.string.PageStockAfter} /></th></tr
+              ><tr
+                ><th><Label label={materials.string.PageCode} /></th><th><Label label={materials.string.PageName} /></th
+                ><th><Label label={materials.string.PageShortLocation} /></th><th
+                  ><Label label={materials.string.PageIssueQuantity} /></th
+                ><th><Label label={materials.string.PageCurrentStock} /></th><th
+                  ><Label label={materials.string.PageStockAfter} /></th
+                ></tr
               ></thead
             ><tbody>
               {#each plan.items as item}<tr
@@ -142,14 +148,16 @@
       {#if plan.skipped.length > 0}<h3><Label label={materials.string.PageSkipped} /></h3>
         <ul>
           {#each plan.skipped as item}<li>
-              {item.row.code !== '' ? item.row.code : $t('无编号')} · {item.row.name}{$chinese ? '：' : ': '}{item.reasons
-                .map((reason) => $t(reason)).join($chinese ? '；' : '; ')}
+              {item.row.code !== '' ? item.row.code : $t('无编号')} · {item.row.name}{$chinese
+                ? '：'
+                : ': '}{item.reasons.map((reason) => $t(reason)).join($chinese ? '；' : '; ')}
             </li>{/each}
         </ul>{/if}
       {#if error !== ''}<p class="error" role="alert">{error}</p>{/if}
     {/if}
     <div class="actions">
-      <button on:click={close} disabled={busy}><Label label={materials.string.PageClose} /></button>{#if !completed}<button
+      <button on:click={close} disabled={busy}><Label label={materials.string.PageClose} /></button
+      >{#if !completed}<button
           class="primary"
           on:click={submit}
           disabled={busy || locked || plan.blocked.length > 0 || plan.items.length === 0}

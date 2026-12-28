@@ -112,6 +112,44 @@ export async function print (ctx: MeasureContext, url: string, options?: PrintOp
   return res !== undefined ? Buffer.from(res) : undefined
 }
 
+/**
+ * Turns a finished HTML page into a PDF. Scripts do not run and nothing is loaded from the network,
+ * so the text in it cannot reach other services.
+ */
+export async function printHtml (html: string): Promise<Buffer> {
+  const browser = await puppeteer.launch({
+    headless: true,
+    args: [
+      '--no-sandbox',
+      '--disable-gpu',
+      '--disable-dev-shm-usage',
+      '--disable-extensions',
+      '--disable-setuid-sandbox',
+      ...config.PuppeteerArgs
+    ]
+  })
+  try {
+    const page = await browser.newPage()
+    await page.setJavaScriptEnabled(false)
+    await page.setRequestInterception(true)
+    page.on('request', (request) => {
+      const allowed = request.url().startsWith('data:') || request.url() === 'about:blank'
+      void (allowed ? request.continue() : request.abort()).catch(() => {})
+    })
+    await page.setContent(html, { waitUntil: 'load', timeout: 20000 })
+    return Buffer.from(
+      await page.pdf({
+        format: 'A4',
+        printBackground: true,
+        timeout: 20000,
+        margin: { top: '1.2cm', right: '1cm', bottom: '1.2cm', left: '1cm' }
+      })
+    )
+  } finally {
+    await browser.close()
+  }
+}
+
 async function scrollThrough (page: Page): Promise<void> {
   const MAX_SCROLLS = 10
   const TIMEOUT_BETWEEN_SCROLLS_MS = 400

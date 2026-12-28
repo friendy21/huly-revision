@@ -18,7 +18,13 @@ const SINGLE_SESSION = /only.{0,60}(default|one session)|core.{0,60}(default|ses
 const SCREENSHOT_LIMIT = 4 * 1024 * 1024
 
 export function sessionName (workspace: string, owner: string): string {
-  return 'huly-' + createHash('sha256').update(JSON.stringify([workspace, owner])).digest('hex').slice(0, 32)
+  return (
+    'huly-' +
+    createHash('sha256')
+      .update(JSON.stringify([workspace, owner]))
+      .digest('hex')
+      .slice(0, 32)
+  )
 }
 
 export function verifyWahaSignature (raw: Buffer, signature: string, secret: string): boolean {
@@ -29,7 +35,10 @@ export function verifyWahaSignature (raw: Buffer, signature: string, secret: str
 
 /** WAHA refused the key (HTTP 401/403). The message names the status and the path, never the key. */
 export class WahaKeyRejected extends Error {
-  constructor (message = 'WAHA rejected the API key', readonly status?: number) {
+  constructor (
+    message = 'WAHA rejected the API key',
+    readonly status?: number
+  ) {
     super(message)
     this.name = 'WahaKeyRejected'
   }
@@ -38,8 +47,21 @@ export class WahaKeyRejected extends Error {
 /** WAHA answered with an unexpected HTTP status. */
 export class WahaHttpError extends Error {
   readonly path: string
-  constructor (readonly status: number, path: string, method = 'GET', detail?: string) {
-    super('WAHA ' + method + ' ' + safePath(path) + ' answered HTTP ' + String(status) + (detail !== undefined ? ' ' + detail : ''))
+  constructor (
+    readonly status: number,
+    path: string,
+    method = 'GET',
+    detail?: string
+  ) {
+    super(
+      'WAHA ' +
+        method +
+        ' ' +
+        safePath(path) +
+        ' answered HTTP ' +
+        String(status) +
+        (detail !== undefined ? ' ' + detail : '')
+    )
     this.name = 'WahaHttpError'
     this.path = safePath(path)
   }
@@ -59,7 +81,10 @@ export class WahaUnreachable extends Error {
 
 /** The request path for messages: no query string, no key id, and phone or chat numbers masked. */
 function safePath (path: string): string {
-  return path.split('?')[0].replace(/^\/api\/keys\/[^/]+/, '/api/keys/:id').replace(/\d{5,}(\d{4})/g, '••••$1')
+  return path
+    .split('?')[0]
+    .replace(/^\/api\/keys\/[^/]+/, '/api/keys/:id')
+    .replace(/\d{5,}(\d{4})/g, '••••$1')
 }
 
 function networkCause (err: unknown, timeoutMs: number): string {
@@ -80,18 +105,24 @@ function validImageBytes (mime: string, bytes: Buffer): boolean {
 }
 
 export class WahaClient implements WhatsAppProvider<string, string, WahaSession | undefined, void> {
-  constructor (private readonly config: Config, private readonly request: typeof fetch = fetch) {}
+  constructor (
+    private readonly config: Config,
+    private readonly request: typeof fetch = fetch
+  ) {}
 
   private async call (path: string, method = 'GET', body?: unknown, accept = 'application/json'): Promise<Response> {
-    if (!this.config.wahaUrl || !this.config.wahaApiKey) throw new SendError('UNCONFIGURED', 'WhatsApp is not configured. Contact an administrator.')
+    const { wahaUrl, wahaApiKey } = this.config
+    if (wahaUrl === undefined || wahaUrl === '' || wahaApiKey === undefined || wahaApiKey === '') {
+      throw new SendError('UNCONFIGURED', 'WhatsApp is not configured. Contact an administrator.')
+    }
     const timeout = this.config.wahaTimeoutMs ?? 10000
     let response: Response
     try {
-      response = await this.request(new URL(path, this.config.wahaUrl), {
+      response = await this.request(new URL(path, wahaUrl), {
         method,
         redirect: 'error',
         signal: AbortSignal.timeout(timeout),
-        headers: { 'X-Api-Key': this.config.wahaApiKey, 'Content-Type': 'application/json', Accept: accept },
+        headers: { 'X-Api-Key': wahaApiKey, 'Content-Type': 'application/json', Accept: accept },
         body: body === undefined ? undefined : JSON.stringify(body)
       })
     } catch (err) {
@@ -99,7 +130,10 @@ export class WahaClient implements WhatsAppProvider<string, string, WahaSession 
       throw new WahaUnreachable(method, path, err, timeout)
     }
     if ([401, 403].includes(response.status)) {
-      throw new WahaKeyRejected('WAHA rejected the API key: ' + method + ' ' + safePath(path) + ' answered HTTP ' + String(response.status), response.status)
+      throw new WahaKeyRejected(
+        'WAHA rejected the API key: ' + method + ' ' + safePath(path) + ' answered HTTP ' + String(response.status),
+        response.status
+      )
     }
     return response
   }
@@ -108,23 +142,32 @@ export class WahaClient implements WhatsAppProvider<string, string, WahaSession 
   async serverVersion (): Promise<{ version?: string, engine?: string, tier?: string }> {
     const res = await this.call('/api/server/version')
     if (!res.ok) throw new WahaHttpError(res.status, '/api/server/version')
-    const value = await res.json().catch(() => undefined) as Record<string, unknown> | null | undefined
-    const text = (field: unknown): string | undefined => typeof field === 'string' && /^[\w.+-]{1,40}$/.test(field) ? field : undefined
+    const value = (await res.json().catch(() => undefined)) as Record<string, unknown> | null | undefined
+    const text = (field: unknown): string | undefined =>
+      typeof field === 'string' && /^[\w.+-]{1,40}$/.test(field) ? field : undefined
     const version = text(value?.version)
     // Only a WAHA answer names its version; anything else must not be reported as "key accepted".
-    if (version === undefined) throw new WahaHttpError(res.status, '/api/server/version', 'GET', 'without a WAHA version (is this WAHA?)')
+    if (version === undefined) {
+      throw new WahaHttpError(res.status, '/api/server/version', 'GET', 'without a WAHA version (is this WAHA?)')
+    }
     return { version, engine: text(value?.engine), tier: text(value?.tier) }
   }
 
-  async feature<T = unknown> (path: string, method = 'GET', body?: unknown, missingUnsupported = false): Promise<T> {
+  async feature<T = unknown>(path: string, method = 'GET', body?: unknown, missingUnsupported = false): Promise<T> {
     const response = await this.call(path, method, body)
-    if (response.status === 501 || response.status === 405 || (missingUnsupported && response.status === 404)) throw new FeatureError(422, 'Unsupported')
-    if (!response.ok) throw new FeatureError(response.status === 429 ? 429 : 409, response.status === 429 ? 'TooFast' : 'Failed')
-    return await response.json().catch(() => ({})) as T
+    if (response.status === 501 || response.status === 405 || (missingUnsupported && response.status === 404)) {
+      throw new FeatureError(422, 'Unsupported')
+    }
+    if (!response.ok) {
+      throw new FeatureError(response.status === 429 ? 429 : 409, response.status === 429 ? 'TooFast' : 'Failed')
+    }
+    return (await response.json().catch(() => ({}))) as T
   }
 
-  async optionalFeature<T> (path: string): Promise<T | undefined> {
-    try { return await this.feature<T>(path, 'GET', undefined, true) } catch (err) {
+  async optionalFeature<T>(path: string): Promise<T | undefined> {
+    try {
+      return await this.feature<T>(path, 'GET', undefined, true)
+    } catch (err) {
       if (err instanceof FeatureError && err.code === 'Unsupported') return undefined
       throw err
     }
@@ -132,10 +175,19 @@ export class WahaClient implements WhatsAppProvider<string, string, WahaSession 
 
   async screenshot (session: string): Promise<string> {
     // WAHA answers JSON instead of the image when the client asks for application/json.
-    const response = await this.call('/api/screenshot?' + new URLSearchParams({ session }), 'GET', undefined, 'image/jpeg, image/png')
+    const response = await this.call(
+      '/api/screenshot?' + new URLSearchParams({ session }).toString(),
+      'GET',
+      undefined,
+      'image/jpeg, image/png'
+    )
     if ([404, 405, 501].includes(response.status)) throw new FeatureError(422, 'Unsupported')
     const mime = response.headers.get('content-type')?.split(';')[0]?.trim().toLowerCase()
-    if (!response.ok || response.body === null || !['image/png', 'image/jpeg', 'application/json'].includes(mime ?? '')) {
+    if (
+      !response.ok ||
+      response.body === null ||
+      !['image/png', 'image/jpeg', 'application/json'].includes(mime ?? '')
+    ) {
       await response.body?.cancel()
       throw new FeatureError(409, 'Failed')
     }
@@ -152,15 +204,23 @@ export class WahaClient implements WhatsAppProvider<string, string, WahaSession 
         if (size > limit) throw new FeatureError(413, 'Failed')
         chunks.push(value)
       }
-    } finally { await reader.cancel().catch(() => {}) }
+    } finally {
+      await reader.cancel().catch(() => {})
+    }
     let type = mime ?? ''
     let bytes = Buffer.concat(chunks)
     if (type === 'application/json') {
       let file: { mimetype?: unknown, data?: unknown } | null = null
-      try { file = JSON.parse(bytes.toString('utf8')) } catch { throw new FeatureError(409, 'Failed') }
+      try {
+        file = JSON.parse(bytes.toString('utf8'))
+      } catch {
+        throw new FeatureError(409, 'Failed')
+      }
       const fileType = file?.mimetype
       const data = file?.data
-      if ((fileType !== 'image/png' && fileType !== 'image/jpeg') || typeof data !== 'string') throw new FeatureError(409, 'Failed')
+      if ((fileType !== 'image/png' && fileType !== 'image/jpeg') || typeof data !== 'string') {
+        throw new FeatureError(409, 'Failed')
+      }
       type = fileType
       bytes = Buffer.from(data, 'base64')
       if (bytes.length > SCREENSHOT_LIMIT) throw new FeatureError(413, 'Failed')
@@ -171,13 +231,24 @@ export class WahaClient implements WhatsAppProvider<string, string, WahaSession 
 
   async createSessionKey (session: string, controlOnly = false): Promise<{ id: string, key: string }> {
     const result = await this.call('/api/keys', 'POST', {
-      session, isAdmin: false, isActive: true,
-      actions: { read: !controlOnly, send: !controlOnly, control: controlOnly, setting: false, app: false, delete: false }
+      session,
+      isAdmin: false,
+      isActive: true,
+      actions: {
+        read: !controlOnly,
+        send: !controlOnly,
+        control: controlOnly,
+        setting: false,
+        app: false,
+        delete: false
+      }
     })
     // HTTP 404/405 here means a WAHA without per-session keys (needs 2026.6.1 or later).
     if (!result.ok) throw new WahaHttpError(result.status, '/api/keys', 'POST')
-    const key = await result.json() as { id?: unknown, key?: unknown }
-    if (typeof key.id !== 'string' || typeof key.key !== 'string' || key.id === '' || key.key === '') throw new Error('Invalid WAHA key')
+    const key = (await result.json()) as { id?: unknown, key?: unknown }
+    if (typeof key.id !== 'string' || typeof key.key !== 'string' || key.id === '' || key.key === '') {
+      throw new Error('Invalid WAHA key')
+    }
     return { id: key.id, key: key.key }
   }
 
@@ -196,12 +267,14 @@ export class WahaClient implements WhatsAppProvider<string, string, WahaSession 
       throw new WahaHttpError(res.status, path)
     }
     // Something other than WAHA (another app or a proxy page) can answer on the configured address.
-    return await res.json().catch(() => { throw new WahaHttpError(res.status, path, 'GET', 'that is not JSON (is this WAHA?)') }) as WahaSession
+    return (await res.json().catch(() => {
+      throw new WahaHttpError(res.status, path, 'GET', 'that is not JSON (is this WAHA?)')
+    })) as WahaSession
   }
 
   async me (session: string): Promise<{ id?: string, jid?: string } | undefined> {
     const res = await this.call('/api/sessions/' + session + '/me')
-    return res.ok ? (await res.json() as { id?: string, jid?: string } | null) ?? undefined : undefined
+    return res.ok ? (((await res.json()) as { id?: string, jid?: string } | null) ?? undefined) : undefined
   }
 
   async resolveLid (session: string, lid: string): Promise<string | undefined> {
@@ -209,7 +282,7 @@ export class WahaClient implements WhatsAppProvider<string, string, WahaSession 
     try {
       const res = await this.call('/api/' + session + '/lids/' + encodeURIComponent(lid))
       if (!res.ok) return undefined
-      const { pn } = await res.json() as { pn?: string }
+      const { pn } = (await res.json()) as { pn?: string }
       return typeof pn === 'string' && /^\d+@c\.us$/.test(pn) ? pn : undefined
     } catch (err) {
       if (err instanceof WahaKeyRejected) throw err
@@ -222,12 +295,14 @@ export class WahaClient implements WhatsAppProvider<string, string, WahaSession 
     return {
       ...existing,
       webjs: { ...webjs, tagsEventsOn: true },
-      webhooks: [{
-        url: this.config.wahaWebhookUrl ?? this.config.publicUrl + '/webhook/waha',
-        events: ['message.any', 'message.ack', 'session.status', 'call.received', 'poll.vote'],
-        retries: { policy: 'linear', delaySeconds: 2, attempts: 12 },
-        hmac: { key: this.config.wahaWebhookSecret }
-      }]
+      webhooks: [
+        {
+          url: this.config.wahaWebhookUrl ?? this.config.publicUrl + '/webhook/waha',
+          events: ['message.any', 'message.ack', 'session.status', 'call.received', 'poll.vote'],
+          retries: { policy: 'linear', delaySeconds: 2, attempts: 12 },
+          hmac: { key: this.config.wahaWebhookSecret }
+        }
+      ]
     }
   }
 
@@ -243,14 +318,22 @@ export class WahaClient implements WhatsAppProvider<string, string, WahaSession 
     const existing = await this.status(session)
     if (existing === undefined) return
     const result = await this.call('/api/sessions/' + session, 'PUT', {
-      name: session, config: this.sessionConfig(existing.config)
+      name: session,
+      config: this.sessionConfig(existing.config)
     })
     if (!result.ok) throw new WahaHttpError(result.status, '/api/sessions/' + session, 'PUT')
   }
 
   async messageMedia (session: string, chatId: string, id: string): Promise<unknown> {
-    const result = await this.call('/api/' + session + '/chats/' + encodeURIComponent(chatId) + '/messages/' +
-      encodeURIComponent(id) + '?downloadMedia=true')
+    const result = await this.call(
+      '/api/' +
+        session +
+        '/chats/' +
+        encodeURIComponent(chatId) +
+        '/messages/' +
+        encodeURIComponent(id) +
+        '?downloadMedia=true'
+    )
     if (!result.ok) return undefined
     return ((await result.json()) as { media?: unknown }).media
   }
@@ -279,8 +362,12 @@ export class WahaClient implements WhatsAppProvider<string, string, WahaSession 
   }
 
   async pairCode (session: string, phoneNumber: string): Promise<string> {
-    const result = await this.feature<{ code?: unknown }>('/api/' + session + '/auth/request-code', 'POST', { phoneNumber })
-    if (typeof result.code !== 'string' || !/^[A-Z0-9]{4}-?[A-Z0-9]{4}$/i.test(result.code)) throw new FeatureError(409, 'Failed')
+    const result = await this.feature<{ code?: unknown }>('/api/' + session + '/auth/request-code', 'POST', {
+      phoneNumber
+    })
+    if (typeof result.code !== 'string' || !/^[A-Z0-9]{4}-?[A-Z0-9]{4}$/i.test(result.code)) {
+      throw new FeatureError(409, 'Failed')
+    }
     return result.code.replace('-', '').toUpperCase()
   }
 
@@ -290,7 +377,7 @@ export class WahaClient implements WhatsAppProvider<string, string, WahaSession 
     const mime = res.headers.get('content-type')?.split(';')[0]
     if (mime === 'image/png') return Buffer.from(await res.arrayBuffer()).toString('base64')
     if (mime !== 'application/json') return undefined
-    const { data, mimetype } = await res.json() as { data?: string, mimetype?: string }
+    const { data, mimetype } = (await res.json()) as { data?: string, mimetype?: string }
     return mimetype === 'image/png' && typeof data === 'string' ? data : undefined
   }
 
@@ -303,17 +390,34 @@ export class WahaClient implements WhatsAppProvider<string, string, WahaSession 
     if (!remove.ok && remove.status !== 404) throw new WahaHttpError(remove.status, path, 'DELETE')
   }
 
-  async sendMedia (session: string, phone: string, bytes: Buffer, mime: string, filename: string, caption: string): Promise<string> {
-    const method = mime === 'image/jpeg' ? 'sendImage' : mime.startsWith('video/') ? 'sendVideo'
-      : mime.startsWith('audio/') ? 'sendVoice' : 'sendFile'
+  async sendMedia (
+    session: string,
+    phone: string,
+    bytes: Buffer,
+    mime: string,
+    filename: string,
+    caption: string
+  ): Promise<string> {
+    const method =
+      mime === 'image/jpeg'
+        ? 'sendImage'
+        : mime.startsWith('video/')
+          ? 'sendVideo'
+          : mime.startsWith('audio/')
+            ? 'sendVoice'
+            : 'sendFile'
     const response = await this.call('/api/' + method, 'POST', {
-      session, chatId: phone.endsWith('@g.us') ? phone : phone + '@c.us', caption,
+      session,
+      chatId: phone.endsWith('@g.us') ? phone : phone + '@c.us',
+      caption,
       file: { data: bytes.toString('base64'), mimetype: mime, filename },
       ...(method === 'sendVideo' || method === 'sendVoice' ? { convert: true } : {})
     })
     if (!response.ok) throw new SendError('WAHA_SEND', 'The attachment could not be sent. Check the connection.')
-    const { id } = await response.json() as { id?: string }
-    if (typeof id !== 'string' || id === '') throw new SendError('WAHA_SEND', 'The attachment send status could not be confirmed.')
+    const { id } = (await response.json()) as { id?: string }
+    if (typeof id !== 'string' || id === '') {
+      throw new SendError('WAHA_SEND', 'The attachment send status could not be confirmed.')
+    }
     return id
   }
 
@@ -325,15 +429,21 @@ export class WahaClient implements WhatsAppProvider<string, string, WahaSession 
     // same rows, so stop as soon as a page adds nothing new.
     for (let offset = 0; offset < 1000; offset += pageSize) {
       const path = '/api/' + session + '/groups'
-      const result = await this.call(path + '?' + new URLSearchParams({ limit: String(pageSize), offset: String(offset), exclude: 'participants' }))
+      const result = await this.call(
+        path +
+          '?' +
+          new URLSearchParams({ limit: String(pageSize), offset: String(offset), exclude: 'participants' }).toString()
+      )
       if (!result.ok) throw new WahaHttpError(result.status, path)
-      const response = await result.json() as Row[] | Record<string, Row> | null
+      const response = (await result.json()) as Row[] | Record<string, Row> | null
       const rows = response !== null && typeof response === 'object' ? Object.values(response) : []
       const before = found.size
       for (const group of rows) {
         // WEBJS: id._serialized; NOWEB: id; GOWS: JID and Name.
-        const id = typeof group?.id === 'string' ? group.id
-          : (group?.id as { _serialized?: unknown } | undefined)?._serialized ?? group?.JID
+        const id =
+          typeof group?.id === 'string'
+            ? group.id
+            : ((group?.id as { _serialized?: unknown } | undefined)?._serialized ?? group?.JID)
         if (typeof id !== 'string' || !/^[0-9-]{5,40}@g\.us$/.test(id) || found.has(id)) continue
         found.set(id, String(group?.name ?? group?.subject ?? group?.Name ?? id).slice(0, 160))
       }
@@ -345,8 +455,16 @@ export class WahaClient implements WhatsAppProvider<string, string, WahaSession 
   async historyChats (session: string, offset: number, limit: number): Promise<Array<{ id?: string, at?: number }>> {
     const path = '/api/' + session + '/chats'
     // WAHA sorts chats only by conversationTimestamp, id or name; anything else is a 400.
-    const res = await this.call(path + '?' +
-      new URLSearchParams({ offset: String(offset), limit: String(limit), sortBy: 'conversationTimestamp', sortOrder: 'desc' }))
+    const res = await this.call(
+      path +
+        '?' +
+        new URLSearchParams({
+          offset: String(offset),
+          limit: String(limit),
+          sortBy: 'conversationTimestamp',
+          sortOrder: 'desc'
+        }).toString()
+    )
     if (!res.ok) throw new WahaHttpError(res.status, path)
     const rows: unknown = await res.json()
     if (!Array.isArray(rows)) throw new Error('Invalid WAHA chats')
@@ -355,7 +473,9 @@ export class WahaClient implements WhatsAppProvider<string, string, WahaSession 
     const activity = (row: Record<string, unknown> | null): number | undefined => {
       const last = row?.lastMessage as { timestamp?: unknown } | undefined
       for (const value of [row?.conversationTimestamp, row?.timestamp, last?.timestamp]) {
-        if (typeof value === 'number' && Number.isFinite(value) && value > 0) return value > 1e11 ? Math.floor(value / 1000) : value
+        if (typeof value === 'number' && Number.isFinite(value) && value > 0) {
+          return value > 1e11 ? Math.floor(value / 1000) : value
+        }
       }
       return undefined
     }
@@ -366,14 +486,25 @@ export class WahaClient implements WhatsAppProvider<string, string, WahaSession 
   }
 
   async historyMessages (
-    session: string, chat: string, after: number, before: number, offset: number, limit: number
+    session: string,
+    chat: string,
+    after: number,
+    before: number,
+    offset: number,
+    limit: number
   ): Promise<Array<Record<string, unknown>>> {
     const path = '/api/' + session + '/chats/' + encodeURIComponent(chat) + '/messages'
-    const res = await this.call(path + '?' +
-      new URLSearchParams({
-        offset: String(offset), limit: String(limit), downloadMedia: 'false',
-        'filter.timestamp.gte': String(after), 'filter.timestamp.lte': String(before)
-      }))
+    const res = await this.call(
+      path +
+        '?' +
+        new URLSearchParams({
+          offset: String(offset),
+          limit: String(limit),
+          downloadMedia: 'false',
+          'filter.timestamp.gte': String(after),
+          'filter.timestamp.lte': String(before)
+        }).toString()
+    )
     if (!res.ok) throw new WahaHttpError(res.status, path)
     const rows: unknown = await res.json()
     if (!Array.isArray(rows)) throw new Error('Invalid WAHA history')
@@ -381,36 +512,67 @@ export class WahaClient implements WhatsAppProvider<string, string, WahaSession 
   }
 
   async send (session: string, phone: string, text: string): Promise<string> {
-    const res = await this.call('/api/sendText', 'POST', { session, chatId: phone.endsWith('@g.us') ? phone : phone + '@c.us', text, linkPreview: false })
-    if (!res.ok) throw new SendError('WAHA_SEND', 'Sending failed. Check the number or scan the QR code again to reconnect.')
-    const { id } = await res.json() as { id?: string }
-    if (typeof id !== 'string' || id === '') throw new SendError('WAHA_SEND', 'The send status could not be confirmed. Check the phone.')
+    const res = await this.call('/api/sendText', 'POST', {
+      session,
+      chatId: phone.endsWith('@g.us') ? phone : phone + '@c.us',
+      text,
+      linkPreview: false
+    })
+    if (!res.ok) {
+      throw new SendError('WAHA_SEND', 'Sending failed. Check the number or scan the QR code again to reconnect.')
+    }
+    const { id } = (await res.json()) as { id?: string }
+    if (typeof id !== 'string' || id === '') {
+      throw new SendError('WAHA_SEND', 'The send status could not be confirmed. Check the phone.')
+    }
     return id
   }
 }
 
 export function parseWahaEvent (
-  event: string, session: string, ownPhone: string, payload: Record<string, unknown>
+  event: string,
+  session: string,
+  ownPhone: string,
+  payload: Record<string, unknown>
 ): WebhookBatch {
   const result: WebhookBatch = { messages: [], statuses: [] }
   if (typeof payload.id !== 'string' || payload.id === '') return result
   const outgoing = payload.fromMe === true
   const peer = payload.chatId ?? (outgoing && payload.to != null ? payload.to : payload.from)
-  const phone = typeof peer === 'string' ? peer.match(/^(\d+)@c\.us$/)?.[1] ?? (/^\d+@lid$/.test(peer) ? peer : undefined) : undefined
+  const phone =
+    typeof peer === 'string'
+      ? (peer.match(/^(\d+)@c\.us$/)?.[1] ?? (/^\d+@lid$/.test(peer) ? peer : undefined))
+      : undefined
   if (phone === undefined || phone === ownPhone) return result
   if (event === 'message.ack') {
     const names: Record<string, 'sent' | 'delivered' | 'read' | 'failed'> = {
-      SERVER: 'sent', DEVICE: 'delivered', READ: 'read', PLAYED: 'read', ERROR: 'failed'
+      SERVER: 'sent',
+      DEVICE: 'delivered',
+      READ: 'read',
+      PLAYED: 'read',
+      ERROR: 'failed'
     }
-    const status = names[String(payload.ackName)] ?? ({ 1: 'sent', 2: 'delivered', 3: 'read', 4: 'read' } as const)[Number(payload.ack) as 1 | 2 | 3 | 4]
-    if (outgoing && status !== undefined) result.statuses.push({ session, phoneNumberId: ownPhone, wamid: payload.id, status })
+    const status =
+      names[String(payload.ackName)] ??
+      ({ 1: 'sent', 2: 'delivered', 3: 'read', 4: 'read' } as const)[Number(payload.ack) as 1 | 2 | 3 | 4]
+    if (outgoing && status !== undefined) {
+      result.statuses.push({ session, phoneNumberId: ownPhone, wamid: payload.id, status })
+    }
     return result
   }
   if (event === 'call.received' && !outgoing && payload.isGroup !== true) {
     const timestamp = Number(payload.timestamp) * 1000
     if (Number.isFinite(timestamp) && timestamp > 0) {
-      result.messages.push({ session, outgoing: false, phoneNumberId: ownPhone, wamid: 'call:' + payload.id, phone,
-        name: phone, content: '[Incoming WhatsApp call]', timestamp })
+      result.messages.push({
+        session,
+        outgoing: false,
+        phoneNumberId: ownPhone,
+        wamid: 'call:' + payload.id,
+        phone,
+        name: phone,
+        content: '[Incoming WhatsApp call]',
+        timestamp
+      })
     }
     return result
   }
@@ -421,7 +583,17 @@ export function parseWahaEvent (
   const content = payload.hasMedia === true ? [body, placeholder].filter(Boolean).join(' ') : body
   const timestamp = Number(payload.timestamp) * 1000
   if (content === '' || !Number.isFinite(timestamp) || timestamp <= 0) return result
-  result.messages.push({ session, outgoing, phoneNumberId: ownPhone, wamid: payload.id, phone, name: phone.endsWith('@lid') ? 'WhatsApp · ' + phone.slice(-8, -4) : phone, content, timestamp, ...readWahaDisplay(payload) })
+  result.messages.push({
+    session,
+    outgoing,
+    phoneNumberId: ownPhone,
+    wamid: payload.id,
+    phone,
+    name: phone.endsWith('@lid') ? 'WhatsApp · ' + phone.slice(-8, -4) : phone,
+    content,
+    timestamp,
+    ...readWahaDisplay(payload)
+  })
   return result
 }
 

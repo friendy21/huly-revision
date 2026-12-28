@@ -284,9 +284,18 @@ function configureI18n (): void {
   )
   addStringsLoader(loveId, async (lang: string) => await import(`@hcengineering/love-assets/lang/${lang}.json`))
   addStringsLoader(printId, async (lang: string) => await import(`@hcengineering/print-assets/lang/${lang}.json`))
-  addStringsLoader(materialsId, async (lang: string) => await import(`@hcengineering/materials-assets/lang/${lang}.json`))
-  addStringsLoader(prospectsId, async (lang: string) => await import(`@hcengineering/prospects-assets/lang/${lang}.json`))
-  addStringsLoader(departmentsId, async (lang: string) => await import(`@hcengineering/departments-assets/lang/${lang}.json`))
+  addStringsLoader(
+    materialsId,
+    async (lang: string) => await import(`@hcengineering/materials-assets/lang/${lang}.json`)
+  )
+  addStringsLoader(
+    prospectsId,
+    async (lang: string) => await import(`@hcengineering/prospects-assets/lang/${lang}.json`)
+  )
+  addStringsLoader(
+    departmentsId,
+    async (lang: string) => await import(`@hcengineering/departments-assets/lang/${lang}.json`)
+  )
   addStringsLoader(shareId, async (lang: string) => await import(`@hcengineering/share-assets/lang/${lang}.json`))
   addStringsLoader(whatsappId, async (lang: string) => await import(`@hcengineering/whatsapp-assets/lang/${lang}.json`))
   addStringsLoader(exportId, async (lang: string) => await import(`@hcengineering/export-assets/lang/${lang}.json`))
@@ -376,7 +385,10 @@ export async function configurePlatform (onWorkbenchConnect?: () => Promise<void
   setMetadata(presentation.metadata.HulylakeUrl, config.HULYLAKE_URL ?? '')
   setMetadata(presentation.metadata.PulseUrl, config.PULSE_URL ?? '')
 
-  const disabledFeatures = (config.DISABLED_FEATURES ?? '').split(',').map(it => it.trim()).filter(it => it.length > 0)
+  const disabledFeatures = (config.DISABLED_FEATURES ?? '')
+    .split(',')
+    .map((it) => it.trim())
+    .filter((it) => it.length > 0)
   setMetadata(presentation.metadata.DisabledFeatures, new Set(disabledFeatures))
 
   setMetadata(textEditor.metadata.Collaborator, config.COLLABORATOR ?? '')
@@ -508,9 +520,18 @@ export async function configurePlatform (onWorkbenchConnect?: () => Promise<void
   )
   addLocation(loveId, () => import(/* webpackChunkName: "love" */ '@hcengineering/love-resources'))
   addLocation(printId, () => import(/* webpackChunkName: "print" */ '@hcengineering/print-resources'))
-  addLocation(materialsId, async () => await import(/* webpackChunkName: "materials" */ '@hcengineering/materials-resources'))
-  addLocation(prospectsId, async () => await import(/* webpackChunkName: "prospects" */ '@hcengineering/prospects-resources'))
-  addLocation(departmentsId, async () => await import(/* webpackChunkName: "departments" */ '@hcengineering/departments-resources'))
+  addLocation(
+    materialsId,
+    async () => await import(/* webpackChunkName: "materials" */ '@hcengineering/materials-resources')
+  )
+  addLocation(
+    prospectsId,
+    async () => await import(/* webpackChunkName: "prospects" */ '@hcengineering/prospects-resources')
+  )
+  addLocation(
+    departmentsId,
+    async () => await import(/* webpackChunkName: "departments" */ '@hcengineering/departments-resources')
+  )
   addLocation(shareId, () => import(/* webpackChunkName: "share" */ '@hcengineering/share-resources'))
   addLocation(whatsappId, () => import(/* webpackChunkName: "whatsapp" */ '@hcengineering/whatsapp-resources'))
   addLocation(exportId, () => import(/* webpackChunkName: "export" */ '@hcengineering/export-resources'))

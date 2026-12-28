@@ -97,9 +97,12 @@ it('rejects a WAHA number already reserved by a different connection', async () 
   const updateIntegration = jest.fn().mockResolvedValue(undefined)
   const store = new ConnectionStore({ listIntegrations: async () => entries, updateIntegration } as any)
   await expect(store.updateWaha('new', 'WORKING', '15550100001')).rejects.toThrow('Conflict')
-  expect(updateIntegration).toHaveBeenCalledWith(expect.objectContaining({
-    socialId: 'owner', data: expect.objectContaining({ wahaStatus: 'CONFLICT' })
-  }))
+  expect(updateIntegration).toHaveBeenCalledWith(
+    expect.objectContaining({
+      socialId: 'owner',
+      data: expect.objectContaining({ wahaStatus: 'CONFLICT' })
+    })
+  )
 })
 
 it('replaces a rejected scoped key once and revokes the persisted key on unlink', async () => {
@@ -107,13 +110,19 @@ it('replaces a rejected scoped key once and revokes the persisted key on unlink'
   const second = randomBytes(16).toString('hex')
   const allocator = randomBytes(16).toString('hex')
   const name = sessionName('fake', 'fake-social')
-  const entry = { workspaceUuid: 'fake', socialId: 'fake-social', data: { wahaSession: name, wahaStatus: 'WORKING' } } as any
+  const entry = {
+    workspaceUuid: 'fake',
+    socialId: 'fake-social',
+    data: { wahaSession: name, wahaStatus: 'WORKING' }
+  } as any
   let saved = { secret: JSON.stringify({ id: 'old-id', key: first }) }
   const drop = jest.fn()
   const account = {
     listIntegrations: async () => [entry],
     getIntegrationSecret: async () => saved,
-    updateIntegrationSecret: async (value: typeof saved) => { saved = value },
+    updateIntegrationSecret: async (value: typeof saved) => {
+      saved = value
+    },
     deleteIntegrationSecret: drop
   }
   const requests = jest.fn(async (url: URL, init: RequestInit) => {
@@ -127,12 +136,27 @@ it('replaces a rejected scoped key once and revokes the persisted key on unlink'
     }
     throw new Error('Unexpected synthetic request')
   })
-  const config = { port: 0, accountsUrl: '', publicUrl: '', secret: '', graphVersion: '',
-    graphUrl: '', allowedOrigins: [], wahaUrl: 'http://127.0.0.1:1', wahaApiKey: allocator }
+  const config = {
+    port: 0,
+    accountsUrl: '',
+    publicUrl: '',
+    secret: '',
+    graphVersion: '',
+    graphUrl: '',
+    allowedOrigins: [],
+    wahaUrl: 'http://127.0.0.1:1',
+    wahaApiKey: allocator
+  }
   const request = requests as unknown as typeof fetch
   const store = new ConnectionStore(account as any)
-  expect(await store.wahaRequest(entry, config, request,
-    async (scoped) => await new WahaClient(scoped, request).send(name, '15550100001', 'synthetic'))).toBe('sent')
+  expect(
+    await store.wahaRequest(
+      entry,
+      config,
+      request,
+      async (scoped) => await new WahaClient(scoped, request).send(name, '15550100001', 'synthetic')
+    )
+  ).toBe('sent')
   expect(requests.mock.calls.filter(([url]) => url.pathname === '/api/keys')).toHaveLength(1)
   expect(requests.mock.calls.filter(([url]) => url.pathname === '/api/sendText')).toHaveLength(2)
   await store.revokeWahaKey(entry, new WahaClient(config, request))
@@ -145,18 +169,36 @@ it('forgets the stored WAHA key on unlink even when WAHA cannot delete it', asyn
     getIntegrationSecret: async () => ({ secret: JSON.stringify({ id: 'fake-id', key: 'fake-key' }) }),
     deleteIntegrationSecret: drop
   }
-  const config = { port: 0, accountsUrl: '', publicUrl: '', secret: '', graphVersion: '',
-    graphUrl: '', allowedOrigins: [], wahaUrl: 'http://127.0.0.1:1', wahaApiKey: 'fake-admin' }
+  const config = {
+    port: 0,
+    accountsUrl: '',
+    publicUrl: '',
+    secret: '',
+    graphVersion: '',
+    graphUrl: '',
+    allowedOrigins: [],
+    wahaUrl: 'http://127.0.0.1:1',
+    wahaApiKey: 'fake-admin'
+  }
   const failing = (async () => new Response('', { status: 500 })) as unknown as typeof fetch
   const entry = { workspaceUuid: 'fake', socialId: 'fake-social', data: {} } as any
-  await expect(new ConnectionStore(account as any).revokeWahaKey(entry, new WahaClient(config, failing)))
-    .rejects.toThrow('answered HTTP 500')
+  await expect(
+    new ConnectionStore(account as any).revokeWahaKey(entry, new WahaClient(config, failing))
+  ).rejects.toThrow('answered HTTP 500')
   expect(drop).toHaveBeenCalledTimes(1)
 })
 
 it('forgets the own number of a session WAHA no longer has, so it reserves nothing', async () => {
-  const entries = [{ workspaceUuid: 'ws', socialId: 'owner', data: { wahaSession: 'gone', wahaStatus: 'WORKING', wahaPhone: '15550100001', wahaDisplayPhone: '•••• 0001' } }]
-  const updateIntegration = jest.fn(async (value: any) => { entries[0] = value })
+  const entries = [
+    {
+      workspaceUuid: 'ws',
+      socialId: 'owner',
+      data: { wahaSession: 'gone', wahaStatus: 'WORKING', wahaPhone: '15550100001', wahaDisplayPhone: '•••• 0001' }
+    }
+  ]
+  const updateIntegration = jest.fn(async (value: any) => {
+    entries[0] = value
+  })
   const store = new ConnectionStore({ listIntegrations: async () => entries, updateIntegration } as any)
   const updated = await store.updateWaha('gone', 'STOPPED', undefined, true)
   expect(updated?.data).toMatchObject({ wahaSession: 'gone', wahaStatus: 'STOPPED' })

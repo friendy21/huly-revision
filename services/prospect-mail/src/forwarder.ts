@@ -21,12 +21,19 @@ export class Forwarder {
       attachedTo: person._id,
       type: SocialIdType.EMAIL
     })
-    const available = ids.filter((it) => it.isDeleted !== true)
-    const id = available.find((it) => it.verifiedOn != null && it.verifiedOn > 0) ?? (requireVerified ? undefined : available[0])
+    const available = ids.filter((it) => it.isDeleted !== true && it.value.includes('@'))
+    const id =
+      available.find((it) => it.verifiedOn != null && it.verifiedOn > 0) ?? (requireVerified ? undefined : available[0])
     return id?.value
   }
 
-  async forward (actor: AccountUuid, prospectId: string, replyId: string, requestId: string, automaticRecipient?: AccountUuid): Promise<void> {
+  async forward (
+    actor: AccountUuid,
+    prospectId: string,
+    replyId: string,
+    requestId: string,
+    automaticRecipient?: AccountUuid
+  ): Promise<void> {
     const id = stableMailId('fwd', requestId)
     const existing = await this.client.findOne(prospects.class.ProspectMail, { _id: id })
     if (existing !== undefined) {
@@ -43,7 +50,7 @@ export class Forwarder {
     const recipient = automaticRecipient ?? prospect.owner
     if (recipient === undefined) throw new MailUserError('Please choose an owner first')
     const to = await this.ownerEmail(recipient, automaticRecipient !== undefined)
-    if (to === undefined || !/^[^\s@,<>]+@[^\s@,<>]+\.[^\s@,<>]+$/.test(to)) throw new MailUserError('The owner has no email address')
+    if (to === undefined || !/^[^\s@,<>]+@[^\s@,<>]+\.[^\s@,<>]+$/.test(to)) { throw new MailUserError('The owner has no email address') }
     const subject = `Fwd: ${reply.subject}`.slice(0, 200)
     const body = [
       `Customer ${prospect.name} (${prospect.company}, ${prospect.email}) replied by email. Auraplex forwarded it to you.`,

@@ -118,6 +118,11 @@
     input:not(:placeholder-shown) + .label {
       top: 0.5rem;
     }
+    // Auraplex: a login filled in by the browser hides its value from the page until the first click.
+    // Kept apart, because browsers drop a whole rule with a selector they do not know.
+    input:-webkit-autofill + .label {
+      top: 0.5rem;
+    }
   }
   .error {
     border: 1px solid var(--system-error-60-color);

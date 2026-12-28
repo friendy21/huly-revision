@@ -69,8 +69,12 @@
     const from = formatQuantity(item.existing.stock)
     const to = formatQuantity(item.stock)
     return override
-      ? ($chinese ? ` 将用 Excel 覆盖库存：${from} → ${to}（记一条盘点）` : ` stock will be replaced by Excel: ${from} → ${to} (one count record)`)
-      : ($chinese ? ` 已有流水，保留现有库存（系统 ${from}，Excel ${to}）` : ` has movements; current stock kept (system ${from}, Excel ${to})`)
+      ? $chinese
+        ? ` 将用 Excel 覆盖库存：${from} → ${to}（记一条盘点）`
+        : ` stock will be replaced by Excel: ${from} → ${to} (one count record)`
+      : $chinese
+        ? ` 已有流水，保留现有库存（系统 ${from}，Excel ${to}）`
+        : ` has movements; current stock kept (system ${from}, Excel ${to})`
   }
   function exportReport (): void {
     if (report === undefined) return
@@ -93,7 +97,17 @@
       createWorkbook([
         {
           name: $t('库存不一致'),
-          rows: [[$t('编号'), $t('名称'), $t('位置（货架 / 层）'), $t('系统库存'), $t('Excel 库存'), $t('差（Excel − 系统）')], ...diffRows]
+          rows: [
+            [
+              $t('编号'),
+              $t('名称'),
+              $t('位置（货架 / 层）'),
+              $t('系统库存'),
+              $t('Excel 库存'),
+              $t('差（Excel − 系统）')
+            ],
+            ...diffRows
+          ]
         },
         {
           name: $t('这次没有更新到'),
@@ -152,7 +166,9 @@
       const matched = existing.filter((material) => codes.has(material.normalizedCode))
       const found = new Set<Ref<Material>>()
       for (let i = 0; i < matched.length; i += 20) {
-        progress = ($chinese ? `正在检查现有流水 ${Math.min(i + 20, matched.length)} / ${matched.length}` : `Checking movements ${Math.min(i + 20, matched.length)} / ${matched.length}`)
+        progress = $chinese
+          ? `正在检查现有流水 ${Math.min(i + 20, matched.length)} / ${matched.length}`
+          : `Checking movements ${Math.min(i + 20, matched.length)} / ${matched.length}`
         await tick()
         const batch = matched.slice(i, i + 20)
         const checks = await Promise.all(
@@ -231,7 +247,9 @@
     try {
       if (archive === undefined) throw new Error($t('请重新选择文件'))
       for (const entry of chosen) {
-        progress = ($chinese ? `正在处理物料 ${done + 1} / ${chosen.length}，已保存 ${done} 行，新增照片 ${photosDone} 张` : `Saving material ${done + 1} / ${chosen.length}; ${done} rows saved, ${photosDone} photos added`)
+        progress = $chinese
+          ? `正在处理物料 ${done + 1} / ${chosen.length}，已保存 ${done} 行，新增照片 ${photosDone} 张`
+          : `Saving material ${done + 1} / ${chosen.length}; ${done} rows saved, ${photosDone} photos added`
         await tick()
         const row = entry.row
         const code = row.code.trim()
@@ -242,10 +260,16 @@
           (current?._id ?? '') !== (entry.existing?._id ?? '') ||
           (current !== undefined && current.modifiedOn !== entry.existing?.modifiedOn)
         ) {
-          throw new Error(($chinese ? `第 ${row.row} 行的物料已变化，请重新预览。` : `The material in row ${row.row} changed; please preview again.`))
+          throw new Error(
+            $chinese
+              ? `第 ${row.row} 行的物料已变化，请重新预览。`
+              : `The material in row ${row.row} changed; please preview again.`
+          )
         }
         const stock = entry.stock
-        if (stock === undefined) throw new Error(($chinese ? `第 ${row.row} 行库存无效。` : `Row ${row.row}: invalid stock.`))
+        if (stock === undefined) {
+          throw new Error($chinese ? `第 ${row.row} 行库存无效。` : `Row ${row.row}: invalid stock.`)
+        }
         const fields = {
           code,
           normalizedCode,
@@ -322,7 +346,11 @@
             overrode = true
           } else diffs.push({ material: current, excel: stock })
         }
-        if (!(await ops.commit()).result) throw new Error(($chinese ? `第 ${row.row} 行保存冲突，请重新预览。` : `Row ${row.row}: save conflict; please preview again.`))
+        if (!(await ops.commit()).result) {
+          throw new Error(
+            $chinese ? `第 ${row.row} 行保存冲突，请重新预览。` : `Row ${row.row}: save conflict; please preview again.`
+          )
+        }
         done++
         saved.add(id)
         if (current === undefined) created++
@@ -339,7 +367,9 @@
           }
         }
       }
-      message = ($chinese ? `已保存 ${done} 行，新增照片 ${photosDone} 张，跳过问题或编号变更照片 ${skippedPhotos} 张。请重新选择文件查看最新预览。` : `${done} rows saved, ${photosDone} photos added, ${skippedPhotos} photos skipped (problem or changed code). Choose the file again to see the latest preview.`)
+      message = $chinese
+        ? `已保存 ${done} 行，新增照片 ${photosDone} 张，跳过问题或编号变更照片 ${skippedPhotos} 张。请重新选择文件查看最新预览。`
+        : `${done} rows saved, ${photosDone} photos added, ${skippedPhotos} photos skipped (problem or changed code). Choose the file again to see the latest preview.`
       report = {
         at: importedAt,
         created,
@@ -350,7 +380,9 @@
       }
       loaded = false
     } catch (e) {
-      error = ($chinese ? `已保存 ${done} 行、新增照片 ${photosDone} 张。${e instanceof Error ? e.message : '保存失败'} 请重新选择同一文件继续。` : `${done} rows saved, ${photosDone} photos added. ${e instanceof Error ? e.message : 'Could not save'} Choose the same file again to continue.`)
+      error = $chinese
+        ? `已保存 ${done} 行、新增照片 ${photosDone} 张。${e instanceof Error ? e.message : '保存失败'} 请重新选择同一文件继续。`
+        : `${done} rows saved, ${photosDone} photos added. ${e instanceof Error ? e.message : 'Could not save'} Choose the same file again to continue.`
       loaded = false
     } finally {
       busy = false
@@ -377,13 +409,15 @@
             .replace('{time}', formatDateTime(report.at) ?? '')
             .replace('{created}', String(report.created))
             .replace('{updated}', String(report.updated))}{report.overridden > 0
-            ? ($chinese ? `，用 Excel 覆盖库存 ${report.overridden} 条` : `, ${report.overridden} stock values replaced by Excel`)
-            : ''}{$chinese ? '。' : '.'}
+              ? $chinese
+                ? `，用 Excel 覆盖库存 ${report.overridden} 条`
+                : `, ${report.overridden} stock values replaced by Excel`
+              : ''}{$chinese ? '。' : '.'}
         </p>
         <p>
-          {$t('库存和 Excel 不一致、没有覆盖：')}<b>{report.diffs.length}</b> {$t('条；系统里有、这次没有更新到的物料：')}<b
-            >{report.missing.length}</b
-          > {$t('条（Excel 里没有，或那一行有问题 / 没勾选）。物料目录里也可以用“导入情况”筛选查看。')}
+          {$t('库存和 Excel 不一致、没有覆盖：')}<b>{report.diffs.length}</b>
+          {$t('条；系统里有、这次没有更新到的物料：')}<b>{report.missing.length}</b>
+          {$t('条（Excel 里没有，或那一行有问题 / 没勾选）。物料目录里也可以用“导入情况”筛选查看。')}
         </p>
         <button disabled={report.diffs.length + report.missing.length === 0} on:click={exportReport}
           >{$t('导出核对清单 Excel')}</button
@@ -399,27 +433,36 @@
           .replace('{problems}', String(preview.filter((x) => x.issues.length > 0).length))}
       </p>
       <p>
-        {$t('图片总数：{total}；无对应物料行或编号的图片：{unmatched}；关联错误：{errors}。编号修改后不会猜测照片归属。')
+        {$t(
+          '图片总数：{total}；无对应物料行或编号的图片：{unmatched}；关联错误：{errors}。编号修改后不会猜测照片归属。'
+        )
           .replace('{total}', String(pictures.length))
           .replace('{unmatched}', String(pictures.filter((p) => (originalCodes.get(p.row) ?? '') === '').length))
           .replace('{errors}', String(pictures.filter((p) => p.problem !== undefined).length))}
       </p>
       {#each pictures.filter((p) => p.problem !== undefined || (originalCodes.get(p.row) ?? '') === '') as picture}
-        <p>{$t('第 {row} 行图片').replace('{row}', String(picture.row))}{$chinese ? '：' : ': '}{picture.problem ?? $t('没有对应物料编号')}</p>
+        <p>
+          {$t('第 {row} 行图片').replace('{row}', String(picture.row))}{$chinese ? '：' : ': '}{picture.problem ??
+            $t('没有对应物料编号')}
+        </p>
       {/each}
       <label class="override"
         ><input type="checkbox" bind:checked={overrideStock} disabled={busy} />
         <span
-          >{$t('用 Excel 库存覆盖系统库存（已有流水的物料也覆盖，每个变化记一条盘点记录，原因“{reason}”）。正式改在 Flow Workspace 里做出入库后，不要再勾选。')
-            .replace('{reason}', OVERRIDE_REASON)}</span
+          >{$t(
+            '用 Excel 库存覆盖系统库存（已有流水的物料也覆盖，每个变化记一条盘点记录，原因“{reason}”）。正式改在 Flow Workspace 里做出入库后，不要再勾选。'
+          ).replace('{reason}', OVERRIDE_REASON)}</span
         ></label
       >
       <div class="table">
         <table>
           <thead
             ><tr
-              ><th><Label label={materials.string.PageImport} /></th><th>{$t('行')}</th><th><Label label={materials.string.PageCode} /></th><th><Label label={materials.string.PageName} /></th><th>{$t('Excel 库存')}</th><th>{$t('现有库存')}</th><th>{$t('最低库存')}</th
-              ><th><Label label={materials.string.PagePhotos} /></th><th>{$t('资料变化')}</th><th>{$t('问题 / 库存差别')}</th></tr
+              ><th><Label label={materials.string.PageImport} /></th><th>{$t('行')}</th><th
+                ><Label label={materials.string.PageCode} /></th
+              ><th><Label label={materials.string.PageName} /></th><th>{$t('Excel 库存')}</th><th>{$t('现有库存')}</th
+              ><th>{$t('最低库存')}</th><th><Label label={materials.string.PagePhotos} /></th><th>{$t('资料变化')}</th
+              ><th>{$t('问题 / 库存差别')}</th></tr
             ></thead
           ><tbody>
             {#each preview as item (item.row.row)}
@@ -472,15 +515,22 @@
                     }}
                   /></td
                 ><td
-                  >{$t('{count} 张').replace('{count}', String((picturesByRow.get(item.row.row) ?? []).length))}{originalCodes.get(item.row.row) !==
-                  normalizeCode(item.row.code)
+                  >{$t('{count} 张').replace(
+                    '{count}',
+                    String((picturesByRow.get(item.row.row) ?? []).length)
+                  )}{originalCodes.get(item.row.row) !== normalizeCode(item.row.code)
                     ? $t('（编号已变，不导入）')
                     : ''}</td
                 ><td>
                   {#each importFieldChanges(item.row, item.existing) as change}<div>
                       {$t(change.label)}: {change.before} → {change.after}
                     </div>{/each}
-                </td><td>{item.issues.map((issue) => names[issue]).join($chinese ? '、' : ', ')}{stockNote(item, overrideStock)}</td></tr
+                </td><td
+                  >{item.issues.map((issue) => names[issue]).join($chinese ? '、' : ', ')}{stockNote(
+                    item,
+                    overrideStock
+                  )}</td
+                ></tr
               >
             {/each}
           </tbody>

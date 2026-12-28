@@ -23,9 +23,11 @@
       {#if $allowGuestSignUpStore}
         <Button label={view.string.ReadOnlyJoinWorkspace} stopPropagation={false} on:click={joinWorkspace} />
       {/if}
-      <a href={getMetadata(presentation.metadata.SignupUrl)} target="_blank">
-        <Button label={view.string.ReadOnlySignUp} stopPropagation={false} kind="primary" />
-      </a>
+      {#if (getMetadata(presentation.metadata.SignupUrl) ?? '') !== ''}
+        <a href={getMetadata(presentation.metadata.SignupUrl)} target="_blank">
+          <Button label={view.string.ReadOnlySignUp} stopPropagation={false} kind="primary" />
+        </a>
+      {/if}
     </div>
   </svelte:fragment>
 </NotificationToast>

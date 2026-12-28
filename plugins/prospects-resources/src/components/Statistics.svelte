@@ -1,18 +1,23 @@
 <script lang="ts">
   import { translate, translateCB, type IntlString } from '@hcengineering/platform'
-  import { languageStore } from '@hcengineering/ui'
-  import { Label } from '@hcengineering/ui'
+  import { languageStore, Label, getCurrentLocation, navigate } from '@hcengineering/ui'
 
-  import prospects, { prospectStats, visibleProspectFields, type Prospect, type ProspectTemplate } from '@hcengineering/prospects'
+  import prospects, {
+    prospectStats,
+    visibleProspectFields,
+    type Prospect,
+    type ProspectTemplate
+  } from '@hcengineering/prospects'
   import { createQuery } from '@hcengineering/presentation'
-  import { getCurrentLocation, navigate } from '@hcengineering/ui'
   import type { ProspectFilterField } from '../filter'
   import { prospectFieldLabel, watchProspectTemplate } from '../templateFields'
   import { chinese } from '../trStore'
 
   const query = createQuery()
   let template: ProspectTemplate | undefined
-  watchProspectTemplate((value) => { template = value })
+  watchProspectTemplate((value) => {
+    template = value
+  })
   let records: Prospect[] = []
   query.query(prospects.class.Prospect, {}, (items) => {
     records = items
@@ -20,13 +25,17 @@
   $: stats = prospectStats(records, new Date())
   function open (field?: ProspectFilterField, value?: string): void {
     const loc = getCurrentLocation()
-    navigate({ path: [...loc.path.slice(0, 3), 'directory'],
-      query: field !== undefined && value !== undefined ? { statsField: field, statsValue: value } : undefined })
+    navigate({
+      path: [...loc.path.slice(0, 3), 'directory'],
+      query: field !== undefined && value !== undefined ? { statsField: field, statsValue: value } : undefined
+    })
   }
   function localizer (language: string): (id: IntlString) => string {
     return (id) => {
       let value = ''
-      translateCB(id, {}, language, (text) => { value = text })
+      translateCB(id, {}, language, (text) => {
+        value = text
+      })
       return value
     }
   }
@@ -78,7 +87,10 @@
       {#each Object.entries(stats[group.key]) as [key, count]}<button
           on:click={() => {
             open(group.key, key)
-          }}>{key === '' ? local(prospects.string.PageMissing) : statuses[key] ?? key}{$chinese ? '：' : ': '}{count}</button
+          }}
+          >{key === '' ? local(prospects.string.PageMissing) : (statuses[key] ?? key)}{$chinese
+            ? '：'
+            : ': '}{count}</button
         >{/each}
     </div>
   {/each}
@@ -104,6 +116,11 @@
     cursor: pointer;
   }
 
-  .summary button { padding: var(--theme-card-padding); border: 1px solid var(--theme-line); border-radius: var(--theme-card-radius); background: var(--theme-surface); box-shadow: var(--theme-card-shadow); }
-
+  .summary button {
+    padding: var(--theme-card-padding);
+    border: 1px solid var(--theme-line);
+    border-radius: var(--theme-card-radius);
+    background: var(--theme-surface);
+    box-shadow: var(--theme-card-shadow);
+  }
 </style>

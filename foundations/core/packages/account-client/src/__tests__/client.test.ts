@@ -13,6 +13,7 @@
 // limitations under the License.
 //
 
+import { AccountRole, type AccountUuid } from '@hcengineering/core'
 import platform, { PlatformError, Severity, Status } from '@hcengineering/platform'
 import { getClient } from '../client'
 
@@ -37,6 +38,24 @@ describe('AccountClient response handling', () => {
     }
     throw new Error('Expected promise to reject')
   }
+
+  it('never sends a workspace identifier with join request calls', async () => {
+    fetchMock.mockImplementation(async () => new Response(JSON.stringify({ result: {} }), { status: 200 }))
+    const client = getClient('http://account')
+    const accountUuid = 'applicant' as AccountUuid
+    await client.getJoinRequestStatus()
+    await client.requestJoin()
+    await client.listJoinRequests()
+    await client.approveJoinRequest(accountUuid, AccountRole.Maintainer)
+    await client.rejectJoinRequest(accountUuid)
+    expect(fetchMock.mock.calls.map(([, options]) => JSON.parse(options.body))).toEqual([
+      { method: 'getJoinRequestStatus', params: {} },
+      { method: 'requestJoin', params: {} },
+      { method: 'listJoinRequests', params: {} },
+      { method: 'approveJoinRequest', params: { accountUuid, role: AccountRole.Maintainer } },
+      { method: 'rejectJoinRequest', params: { accountUuid } }
+    ])
+  })
 
   it('should return the rpc result for a successful response', async () => {
     fetchMock.mockResolvedValue(new Response(JSON.stringify({ result: { account: 'a1' } }), { status: 200 }))

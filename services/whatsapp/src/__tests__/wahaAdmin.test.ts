@@ -1,4 +1,5 @@
 // Copyright © 2026 Auraplex. Licensed under the Eclipse Public License, Version 2.0.
+/* eslint-disable @typescript-eslint/explicit-function-return-type, @typescript-eslint/consistent-type-assertions */
 import express from 'express'
 import { once } from 'node:events'
 import { AccountRole, type WorkspaceUuid } from '@hcengineering/core'
@@ -14,15 +15,24 @@ it('rejects non-owners, returns only this workspace, and stops only a scoped ses
   const workspace = 'test-demo-workspace' as WorkspaceUuid
   const socialId = 'demo-owner'
   const session = sessionName(workspace, socialId)
-  const own = { workspaceUuid: workspace, socialId, data: { wahaSession: session, wahaStatus: 'WORKING', wahaPhone: '15550100001' } }
-  const foreign = { ...own, workspaceUuid: 'other-workspace',
-    data: { ...own.data, wahaSession: sessionName('other-workspace', socialId), wahaPhone: '15550100002' } }
+  const own = {
+    workspaceUuid: workspace,
+    socialId,
+    data: { wahaSession: session, wahaStatus: 'WORKING', wahaPhone: '15550100001' }
+  }
+  const foreign = {
+    ...own,
+    workspaceUuid: 'other-workspace',
+    data: { ...own.data, wahaSession: sessionName('other-workspace', socialId), wahaPhone: '15550100002' }
+  }
   const updateWaha = jest.fn(async () => {})
   const store = { list: async () => [own, foreign], get: async () => own, updateWaha } as unknown as ConnectionStore
   const moves: Array<{ path: string, key: string | null }> = []
   const provider: typeof fetch = async (input, init) => {
     const path = new URL(String(input)).pathname
-    if (path === '/api/server/version') return Response.json({ engine: 'MOCK', version: 'mock', environment: 'test-only' })
+    if (path === '/api/server/version') {
+      return Response.json({ engine: 'MOCK', version: 'mock', environment: 'test-only' })
+    }
     if (path === '/health') return Response.json({ status: 'ok' })
     if (path === '/api/server/status') return Response.json({ uptime: 100 })
     if (path === '/api/keys') return Response.json({ id: 'test-key-id', key: 'session-only' })
@@ -40,17 +50,25 @@ it('rejects non-owners, returns only this workspace, and stops only a scoped ses
     next()
   })
   const audit = jest.fn(async () => {})
-  registerWahaAdmin({ app, store, request: provider, employeeName: async () => 'Fake employee', audit,
-    workspaceConfig: async () => ({ wahaUrl: 'https://example.test', wahaApiKey: 'test-only' }) as Config })
+  registerWahaAdmin({
+    app,
+    store,
+    request: provider,
+    employeeName: async () => 'Fake employee',
+    audit,
+    workspaceConfig: async () => ({ wahaUrl: 'https://example.test', wahaApiKey: 'test-only' }) as Config
+  })
   const server = app.listen(0, '127.0.0.1')
   await once(server, 'listening')
   try {
     const address = server.address()
     if (address == null || typeof address === 'string') throw new Error('Missing test server')
-    const send = async (path: string, owner: boolean, body?: object): Promise<Response> => await fetch(
-      'http://127.0.0.1:' + address.port + '/api/' + path,
-      { method: body ? 'POST' : 'GET', headers: { 'X-Test-Owner': owner ? '1' : '0', 'Content-Type': 'application/json' },
-        body: body && JSON.stringify(body) })
+    const send = async (path: string, owner: boolean, body?: object): Promise<Response> =>
+      await fetch('http://127.0.0.1:' + address.port + '/api/' + path, {
+        method: body != null ? 'POST' : 'GET',
+        headers: { 'X-Test-Owner': owner ? '1' : '0', 'Content-Type': 'application/json' },
+        body: body === undefined ? undefined : JSON.stringify(body)
+      })
     expect((await send('waha-service-status', false)).status).toBe(403)
     expect((await send('waha-sessions-bulk', false, { action: 'stop', count: 1 })).status).toBe(403)
     const status = await (await send('waha-service-status', true)).json()
@@ -62,11 +80,16 @@ it('rejects non-owners, returns only this workspace, and stops only a scoped ses
     expect(job).toMatchObject({ count: 1, job: { done: true, results: [{ phone: '•••• 0001', outcome: 'ok' }] } })
     expect(moves).toEqual([{ path: '/api/sessions/' + session + '/stop', key: 'session-only' }])
     expect(updateWaha).toHaveBeenCalledWith(session, 'STOPPED')
-  } finally { server.close(); server.closeAllConnections() }
+  } finally {
+    server.close()
+    server.closeAllConnections()
+  }
 })
 
 it('validates a company template and expands employee placeholders literally', async () => {
-  expect(() => profileTemplate({ name: 'Demo', about: 'Info', picture: { mimetype: 'image/png', data: 'aW52YWxpZA==' } })).toThrow()
+  expect(() =>
+    profileTemplate({ name: 'Demo', about: 'Info', picture: { mimetype: 'image/png', data: 'aW52YWxpZA==' } })
+  ).toThrow()
   const template = profileTemplate({ name: 'Demo - {employee} / {员工名}', about: 'Info', picture: 'remove' })
   const feature = jest.fn(async () => ({}))
   await applyProfile({ feature } as unknown as WahaClient, 'fake', template, 'Test $&')
@@ -92,21 +115,38 @@ it('answers each WAHA failure with its own code and logs the cause without secre
     const result = { status: 0, body: undefined as unknown }
     const res = {
       req: { method: 'GET', path: '/api/screenshot' },
-      status (code: number) { result.status = code; return this },
-      json (body: unknown) { result.body = body; return this }
+      status (code: number) {
+        result.status = code
+        return this
+      },
+      json (body: unknown) {
+        result.body = body
+        return this
+      }
     }
     wahaFailure(res as unknown as ExpressResponse, err)
     return result
   }
   const network = new TypeError('fetch failed', { cause: new Error('connect ECONNREFUSED 192.0.2.1:3200') })
-  const unreachable = new WahaUnreachable('GET', '/api/sessions/fake', new Error('connect ECONNREFUSED 192.0.2.1:3200'), 10000)
+  const unreachable = new WahaUnreachable(
+    'GET',
+    '/api/sessions/fake',
+    new Error('connect ECONNREFUSED 192.0.2.1:3200'),
+    10000
+  )
   try {
     expect(answer(new WahaKeyRejected())).toEqual({ status: 503, body: { code: 'WahaKeyRejected' } })
     // A raw fetch failure can come from the account service, so it is not reported as a WAHA failure.
     expect(answer(network)).toEqual({ status: 503, body: { code: 'Unavailable' } })
     expect(answer(unreachable)).toEqual({ status: 503, body: { code: 'WahaUnreachable' } })
-    expect(answer(new DOMException('The operation was aborted due to timeout', 'TimeoutError'))).toEqual({ status: 503, body: { code: 'Unavailable' } })
-    expect(answer(new WahaHttpError(500, '/api/sessions/fake'))).toEqual({ status: 503, body: { code: 'WahaUnreachable' } })
+    expect(answer(new DOMException('The operation was aborted due to timeout', 'TimeoutError'))).toEqual({
+      status: 503,
+      body: { code: 'Unavailable' }
+    })
+    expect(answer(new WahaHttpError(500, '/api/sessions/fake'))).toEqual({
+      status: 503,
+      body: { code: 'WahaUnreachable' }
+    })
     expect(answer(new Error('SingleSession'))).toEqual({ status: 409, body: { code: 'SingleSession' } })
     expect(answer(new Error('account service failed'))).toEqual({ status: 503, body: { code: 'Unavailable' } })
     expect(answer(new FeatureError(409, 'NotReady'))).toEqual({ status: 409, body: { code: 'NotReady' } })
@@ -117,7 +157,12 @@ it('answers each WAHA failure with its own code and logs the cause without secre
   } finally {
     error.mockRestore()
   }
-  expect(failureCause(new TypeError('Request cannot be constructed from a URL that includes credentials: http://admin:test-only@example.test/api')))
-    .not.toContain('test-only')
+  expect(
+    failureCause(
+      new TypeError(
+        'Request cannot be constructed from a URL that includes credentials: http://admin:test-only@example.test/api'
+      )
+    )
+  ).not.toContain('test-only')
   expect(failureCause(new Error('chat 6588880001@c.us failed'))).toBe('Error: chat ••••0001@c.us failed')
 })

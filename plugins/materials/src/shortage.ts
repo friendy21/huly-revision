@@ -56,7 +56,7 @@ export function calculateShortages (products: CalculationProduct[], materials: S
   { code: string, name: string, invalidCode: boolean, invalidQuantity: boolean, total: Decimal, uses: ShortageUse[] }
   >()
   for (const product of products) {
-    if (!Number.isSafeInteger(product.count) || product.count <= 0) throw new Error('Units must be a whole number above 0')
+    if (!Number.isSafeInteger(product.count) || product.count <= 0) { throw new Error('Units must be a whole number above 0') }
     if (product.lines.length === 0) throw new Error(`Product ${product.name} has no BOM lines`)
     for (const [index, line] of product.lines.entries()) {
       const code = normalizeCode(line.code)

@@ -25,6 +25,7 @@ import EnumSetting from './components/EnumSetting.svelte'
 import Integrations from './components/integrations/Integrations.svelte'
 import General from './components/General.svelte'
 import Backup from './components/Backup.svelte'
+import JoinRequestBadge from './components/JoinRequestBadge.svelte'
 import Members from './components/Members.svelte'
 import Password from './components/Password.svelte'
 import Privacy from './components/Privacy.svelte'
@@ -122,6 +123,7 @@ async function DeleteMixin (object: Mixin<Class<Doc>>): Promise<void> {
 
 export default async (): Promise<Resources> => ({
   component: {
+    JoinRequestBadge,
     Settings,
     Spaces,
     Profile,

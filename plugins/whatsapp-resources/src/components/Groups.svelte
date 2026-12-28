@@ -2,7 +2,7 @@
 <script lang="ts">
   import WahaLinkPreview from './WahaLinkPreview.svelte'
   import { firstLink, type LinkDraft } from '../linkDraft'
-  import { ConnectionError as FeatureConnectionError } from '../api'
+  import { ConnectionError as FeatureConnectionError, request, sendWahaAttachment } from '../api'
   import WahaControls from './WahaControls.svelte'
   import whatsapp, { type WhatsappMessageDisplay } from '@hcengineering/whatsapp'
   import type { IntlString } from '@hcengineering/platform'
@@ -16,7 +16,6 @@
   import WahaSendMenu from './WahaSendMenu.svelte'
   import WahaAttachment from './WahaAttachment.svelte'
   import VoiceInput from './VoiceInput.svelte'
-  import { request, sendWahaAttachment } from '../api'
 
   export let supervisor = false
   export let standalone = false
@@ -24,17 +23,34 @@
   export let expanded = false
   let employees: Array<{ id: string, name: string }> = []
   let groups: Array<{ id: string, name: string }> = []
-  let messages: Array<WhatsappMessageDisplay & { id: string, timestamp: number, fromMe: boolean, sender: string, body: string, hasMedia: boolean }> = []
+  let messages: Array<
+  WhatsappMessageDisplay & {
+    id: string
+    timestamp: number
+    fromMe: boolean
+    sender: string
+    body: string
+    hasMedia: boolean
+  }
+  > = []
   let group = ''
   let employee = ''
   let open = standalone || expanded
   let engine = ''
   let now = Date.now()
   onMount(() => {
-    const timer = setInterval(() => { now = Date.now() }, 30_000)
+    const timer = setInterval(() => {
+      now = Date.now()
+    }, 30_000)
     if (open) void loadGroups()
-    void request<{ engine: string }>('workspace-feature', 'POST', { op: 'capabilities' }).then((value) => { engine = value.engine }).catch(() => {})
-    return () => clearInterval(timer)
+    void request<{ engine: string }>('workspace-feature', 'POST', { op: 'capabilities' })
+      .then((value) => {
+        engine = value.engine
+      })
+      .catch(() => {})
+    return () => {
+      clearInterval(timer)
+    }
   })
   let busy = false
   // Label of the last failure, so the real cause (not connected, WAHA unreachable, …) is shown.
@@ -79,8 +95,8 @@
     editingPrevious = ''
   }
   const s = whatsapp.string
-  const failureLabel = (err: unknown): IntlString => err instanceof FeatureConnectionError ? err.label : s.Failed
-  const scope = (): { employee?: string } => employee === '' ? {} : { employee }
+  const failureLabel = (err: unknown): IntlString => (err instanceof FeatureConnectionError ? err.label : s.Failed)
+  const scope = (): { employee?: string } => (employee === '' ? {} : { employee })
   let groupVersion = 0
   async function loadGroups (reset = true): Promise<void> {
     const version = ++groupVersion
@@ -103,7 +119,9 @@
         messages = []
         group = ''
       }
-    } catch (err) { if (version === groupVersion) error = failureLabel(err) }
+    } catch (err) {
+      if (version === groupVersion) error = failureLabel(err)
+    }
   }
   async function loadMessages (): Promise<void> {
     const target = group
@@ -113,7 +131,9 @@
     try {
       const result = await request<{ messages: typeof messages }>('groups', 'POST', { group: target, ...scope() })
       if (version === messageVersion && group === target) messages = result.messages
-    } catch (err) { error = failureLabel(err) }
+    } catch (err) {
+      error = failureLabel(err)
+    }
   }
   async function send (file?: File): Promise<void> {
     if (busy || group === '' || employee !== '') return
@@ -124,7 +144,12 @@
       if (linkEnabled && activeMessage === undefined) {
         if (!linkReady || linkPreview === undefined || file !== undefined) return
         try {
-          await request('workspace-feature', 'POST', { ...{ group: target }, op: 'customPreview', text, ...linkPreview })
+          await request('workspace-feature', 'POST', {
+            ...{ group: target },
+            op: 'customPreview',
+            text,
+            ...linkPreview
+          })
           text = ''
           linkEnabled = false
           linkPreview = undefined
@@ -154,8 +179,13 @@
         if (text.trim() === '') return
         await request('groups', 'POST', { group: target, text })
       }
-      if (group === target) { text = ''; await loadMessages() }
-    } catch (err) { error = failureLabel(err) } finally {
+      if (group === target) {
+        text = ''
+        await loadMessages()
+      }
+    } catch (err) {
+      error = failureLabel(err)
+    } finally {
       busy = false
       sendingFile = undefined
     }
@@ -164,110 +194,261 @@
 </script>
 
 <WorkSurface>
-<WahaControls>
-<section class="groups">
-  {#if !standalone && !expanded}<button class="work-surface-button" aria-expanded={open} on:click={() => { open = !open; if (open) void loadGroups() }}><Label label={s.AuraplexGroups} /></button>{/if}
-  {#if open}
-    {#if employees.length > 0}
-      <select class="waha-field" bind:value={employee} on:change={() => loadGroups()}>
-        <option value=""><Label label={s.AuraplexMyGroups} /></option>
-        {#each employees as item (item.id)}<option value={item.id}>{item.name}</option>{/each}
-      </select>
-    {/if}
-    <select class="waha-field" bind:value={group} on:change={() => { cancelCompose(); messages = []; void loadMessages() }}>
-      <option value=""><Label label={s.AuraplexChooseGroup} /></option>
-      {#each groups as item (item.id)}<option value={item.id}>{item.name}</option>{/each}
-    </select>
-    {#if standalone && employee === ''}
-      <WahaInvite {engine} on:joined={async (event) => {
-        await loadGroups(false)
-        if (event.detail !== undefined && employee === '' && groups.some((item) => item.id === event.detail)) {
-          cancelCompose()
-          group = event.detail
-          messages = []
-          await loadMessages()
-        }
-      }} />
-    {/if}
-    {#if standalone && employee === ''}<WahaGroupManagement {group} on:listChanged={() => loadGroups(false)}
-      on:renamed={(event) => {
-        const { id, name } = event.detail
-        groups = groups.map((item) => item.id === id ? { id, name } : item)
-      }} />{/if}
-    <button class="work-surface-button" on:click={loadMessages}><Label label={s.AuraplexRefreshGroup} /></button>
-    {#if error !== undefined}<p role="alert"><Label label={error} /></p>{/if}
-    {#if sendingFile !== undefined}
-      <p class="sending" role="status">
-        <Spinner size="small" />
-        <span>{$languageStore === 'zh' ? '正在发送文件' : 'Sending file'}{sendingFile !== '' ? ' ' + sendingFile : ''}…</span>
-      </p>
-    {/if}
-    {#if pinned}
-    <div class="pinned"><strong>{$languageStore === 'zh' ? '置顶消息' : 'Pinned message'}</strong>
-      <span>{quotePreview(pinned.body) || '📎'}</span>
-    </div>
-  {/if}
-    <ol>{#each messages as message (message.id)}
-      <li><strong>{message.sender || '—'}</strong> · {new Date(message.timestamp * 1000).toLocaleString()}<WahaMessageDetails {message} show="quote" />
-        <p>{message.revoked || isRevokedPlaceholder(message.body) ? ($languageStore === 'zh' ? '消息已撤回' : 'Message revoked') : message.body}</p>
-        {#if message.hasMedia && !message.revoked}<WahaAttachment sticker={message.sticker ?? false} mediaId={message.id} scope={{ group, ...scope() }} deferred />{/if}
-        {#if standalone && employee === ''}<WahaMessageTrigger scope={{ group }} id={message.id} content={message.body} outgoing={message.fromMe}
-          sentOn={message.timestamp * 1000} poll={message.poll} revoked={message.revoked} {engine} on:compose={(event) => compose(event.detail)} on:applied={loadMessages} />{/if}
-        <WahaMessageDetails {message} show="badges" />
-      </li>
-    {/each}</ol>
-    {#if group && employee === ''}
-      <form on:submit|preventDefault={() => send()}>
-        {#if activeMessage}
-        <div class="compose-context">
-          <span>{activeMessage.action === 'edit' ? ($languageStore === 'zh' ? '编辑消息' : 'Edit message') :
-            ($languageStore === 'zh' ? '回复' : 'Reply') + ' · ' + quotePreview(activeMessage.text)}</span>
-          <button class="work-surface-button waha-icon" type="button" disabled={busy}
-            aria-label={$languageStore === 'zh' ? '取消' : 'Cancel'} on:click={cancelCompose}>×</button>
-        </div>
+  <WahaControls>
+    <section class="groups">
+      {#if !standalone && !expanded}<button
+          class="work-surface-button"
+          aria-expanded={open}
+          on:click={() => {
+            open = !open
+            if (open) void loadGroups()
+          }}><Label label={s.AuraplexGroups} /></button
+        >{/if}
+      {#if open}
+        {#if employees.length > 0}
+          <select class="waha-field" bind:value={employee} on:change={() => loadGroups()}>
+            <option value=""><Label label={s.AuraplexMyGroups} /></option>
+            {#each employees as item (item.id)}<option value={item.id}>{item.name}</option>{/each}
+          </select>
+        {/if}
+        <select
+          class="waha-field"
+          bind:value={group}
+          on:change={() => {
+            cancelCompose()
+            messages = []
+            void loadMessages()
+          }}
+        >
+          <option value=""><Label label={s.AuraplexChooseGroup} /></option>
+          {#each groups as item (item.id)}<option value={item.id}>{item.name}</option>{/each}
+        </select>
+        {#if standalone && employee === ''}
+          <WahaInvite
+            {engine}
+            on:joined={async (event) => {
+              await loadGroups(false)
+              if (event.detail !== undefined && employee === '' && groups.some((item) => item.id === event.detail)) {
+                cancelCompose()
+                group = event.detail
+                messages = []
+                await loadMessages()
+              }
+            }}
+          />
+        {/if}
+        {#if standalone && employee === ''}<WahaGroupManagement
+            {group}
+            on:listChanged={() => loadGroups(false)}
+            on:renamed={(event) => {
+              const { id, name } = event.detail
+              groups = groups.map((item) => (item.id === id ? { id, name } : item))
+            }}
+          />{/if}
+        <button class="work-surface-button" on:click={loadMessages}><Label label={s.AuraplexRefreshGroup} /></button>
+        {#if error !== undefined}<p role="alert"><Label label={error} /></p>{/if}
+        {#if sendingFile !== undefined}
+          <p class="sending" role="status">
+            <Spinner size="small" />
+            <span
+              >{$languageStore === 'zh' ? '正在发送文件' : 'Sending file'}{sendingFile !== ''
+                ? ' ' + sendingFile
+                : ''}…</span
+            >
+          </p>
+        {/if}
+        {#if pinned}
+          <div class="pinned">
+            <strong>{$languageStore === 'zh' ? '置顶消息' : 'Pinned message'}</strong>
+            <span>{quotePreview(pinned.body) || '📎'}</span>
+          </div>
+        {/if}
+        <ol>
+          {#each messages as message (message.id)}
+            <li>
+              <strong>{message.sender || '—'}</strong> · {new Date(
+                message.timestamp * 1000
+              ).toLocaleString()}<WahaMessageDetails {message} show="quote" />
+              <p>
+                {message.revoked || isRevokedPlaceholder(message.body)
+                  ? $languageStore === 'zh'
+                    ? '消息已撤回'
+                    : 'Message revoked'
+                  : message.body}
+              </p>
+              {#if message.hasMedia && !message.revoked}<WahaAttachment
+                  sticker={message.sticker ?? false}
+                  mediaId={message.id}
+                  scope={{ group, ...scope() }}
+                  deferred
+                />{/if}
+              {#if standalone && employee === ''}<WahaMessageTrigger
+                  scope={{ group }}
+                  id={message.id}
+                  content={message.body}
+                  outgoing={message.fromMe}
+                  sentOn={message.timestamp * 1000}
+                  poll={message.poll}
+                  revoked={message.revoked}
+                  {engine}
+                  on:compose={(event) => compose(event.detail)}
+                  on:applied={loadMessages}
+                />{/if}
+              <WahaMessageDetails {message} show="badges" />
+            </li>
+          {/each}
+        </ol>
+        {#if group && employee === ''}
+          <form on:submit|preventDefault={() => send()}>
+            {#if activeMessage}
+              <div class="compose-context">
+                <span
+                  >{activeMessage.action === 'edit'
+                    ? $languageStore === 'zh'
+                      ? '编辑消息'
+                      : 'Edit message'
+                    : ($languageStore === 'zh' ? '回复' : 'Reply') + ' · ' + quotePreview(activeMessage.text)}</span
+                >
+                <button
+                  class="work-surface-button waha-icon"
+                  type="button"
+                  disabled={busy}
+                  aria-label={$languageStore === 'zh' ? '取消' : 'Cancel'}
+                  on:click={cancelCompose}>×</button
+                >
+              </div>
+            {/if}
+            <label for="waha-group-composer"><Label label={s.Reply} /></label>
+            {#if standalone && linkUrl && activeMessage === undefined}
+              {#key linkUrl}
+                <WahaLinkPreview
+                  url={linkUrl}
+                  {engine}
+                  bind:preview={linkPreview}
+                  bind:enabled={linkEnabled}
+                  bind:unsupported={linkUnsupported}
+                />
+              {/key}
+            {/if}
+            <div class="compose-row">
+              {#if activeMessage === undefined}
+                <input
+                  type="file"
+                  hidden
+                  bind:this={fileInput}
+                  on:change={(event) => {
+                    const file = event.currentTarget.files?.[0]
+                    event.currentTarget.value = ''
+                    if (file !== undefined) void send(file)
+                  }}
+                />
+                <button
+                  type="button"
+                  class="work-surface-button waha-icon"
+                  disabled={busy}
+                  on:click={() => {
+                    fileInput?.click()
+                  }}
+                >
+                  <IconAttachment size="small" /><span class="waha-sr-only"><Label label={s.AddWahaAttachment} /></span>
+                </button>
+                <VoiceInput disabled={busy} on:file={(event) => send(event.detail)} />
+              {/if}
+              <textarea
+                id="waha-group-composer"
+                class="waha-field"
+                bind:this={composerInput}
+                bind:value={text}
+                maxlength="4096"
+                disabled={busy}
+              />
+            </div>
+            <div class="group-compose-actions">
+              {#if standalone && activeMessage === undefined}<WahaSendMenu
+                  scope={{ group }}
+                  {engine}
+                  on:applied={loadMessages}
+                />{/if}
+              <button class="work-surface-button work-surface-primary" disabled={busy || !linkReady || !text.trim()}
+                ><Label label={activeMessage?.action === 'edit' ? s.Save : s.Send} /></button
+              >
+            </div>
+          </form>
+        {/if}
       {/if}
-        <label for="waha-group-composer"><Label label={s.Reply} /></label>
-      {#if standalone && linkUrl && activeMessage === undefined}
-        {#key linkUrl}
-          <WahaLinkPreview url={linkUrl} {engine} bind:preview={linkPreview} bind:enabled={linkEnabled} bind:unsupported={linkUnsupported} />
-        {/key}
-      {/if}
-        <div class="compose-row">
-          {#if activeMessage === undefined}
-            <input type="file" hidden bind:this={fileInput} on:change={(event) => {
-              const file = event.currentTarget.files?.[0]
-              event.currentTarget.value = ''
-              if (file !== undefined) void send(file)
-            }} />
-            <button type="button" class="work-surface-button waha-icon" disabled={busy} on:click={() => fileInput?.click()}>
-              <IconAttachment size="small" /><span class="waha-sr-only"><Label label={s.AddWahaAttachment} /></span>
-            </button>
-            <VoiceInput disabled={busy} on:file={(event) => send(event.detail)} />
-          {/if}
-          <textarea id="waha-group-composer" class="waha-field" bind:this={composerInput} bind:value={text} maxlength="4096" disabled={busy} />
-        </div>
-        <div class="group-compose-actions">
-          {#if standalone && activeMessage === undefined}<WahaSendMenu scope={{ group }} {engine} on:applied={loadMessages} />{/if}
-          <button class="work-surface-button work-surface-primary" disabled={busy || !linkReady || !text.trim()}><Label label={activeMessage?.action === 'edit' ? s.Save : s.Send} /></button>
-        </div>
-      </form>
-    {/if}
-  {/if}
-</section>
-</WahaControls>
+    </section>
+  </WahaControls>
 </WorkSurface>
+
 <style>
-  .groups { padding: .6rem 1.4rem; color: var(--theme-caption-color); }
-  ol { max-height: 24rem; overflow: auto; }
-  form, label { display: grid; gap: .4rem; }
-  .compose-row { display: flex; align-items: center; gap: .45rem; }
-  .compose-row textarea { flex: 1; min-width: 0; resize: vertical; }
-  .groups > select { margin-inline-end: .35rem; }
-  .group-compose-actions { display: flex; flex-wrap: wrap; justify-content: end; gap: .5rem; }
-  .compose-context { display: flex; justify-content: space-between; align-items: center; gap: .5rem; padding: .35rem .55rem; background: var(--theme-active-surface); border-radius: var(--theme-card-radius); color: var(--theme-text); }
-  .compose-context span { overflow-wrap: anywhere; }
-  .sending { display: flex; align-items: center; gap: .5rem; color: var(--theme-dark-color); overflow-wrap: anywhere; }
-  .pinned { display: flex; align-items: center; gap: .5rem; flex-shrink: 0; padding: .5rem .75rem; background: var(--theme-active-surface); border-radius: var(--theme-card-radius); color: var(--theme-text); }
-  .pinned strong { flex: none; }
-  .pinned span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  .groups {
+    padding: 0.6rem 1.4rem;
+    color: var(--theme-caption-color);
+  }
+  ol {
+    max-height: 24rem;
+    overflow: auto;
+  }
+  form,
+  label {
+    display: grid;
+    gap: 0.4rem;
+  }
+  .compose-row {
+    display: flex;
+    align-items: center;
+    gap: 0.45rem;
+  }
+  .compose-row textarea {
+    flex: 1;
+    min-width: 0;
+    resize: vertical;
+  }
+  .groups > select {
+    margin-inline-end: 0.35rem;
+  }
+  .group-compose-actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: end;
+    gap: 0.5rem;
+  }
+  .compose-context {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.35rem 0.55rem;
+    background: var(--theme-active-surface);
+    border-radius: var(--theme-card-radius);
+    color: var(--theme-text);
+  }
+  .compose-context span {
+    overflow-wrap: anywhere;
+  }
+  .sending {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    color: var(--theme-dark-color);
+    overflow-wrap: anywhere;
+  }
+  .pinned {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    flex-shrink: 0;
+    padding: 0.5rem 0.75rem;
+    background: var(--theme-active-surface);
+    border-radius: var(--theme-card-radius);
+    color: var(--theme-text);
+  }
+  .pinned strong {
+    flex: none;
+  }
+  .pinned span {
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
 </style>

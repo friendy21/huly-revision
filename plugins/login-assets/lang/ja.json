@@ -3,9 +3,17 @@
     "RequiredField": "必須フィールド {field}",
     "FieldsDoNotMatch": "{field} が {field2} と一致しません",
     "ConnectingToServer": "サーバーに接続中....",
-    "IncorrectValue": "不正な値 {field}"
+    "IncorrectValue": "不正な値 {field}",
+    "WrongSignInName": "Account not found or the provided credentials are incorrect. After 5 wrong tries, wait 15 minutes or ask a super admin for a new password."
   },
   "string": {
+    "JoinWaiting": "Request submitted. Waiting for administrator approval.",
+    "JoinDenied": "Your request was declined. Please contact your company administrator.",
+    "JoinRetry": "Apply again",
+    "JoinOffline": "Connection failed. Retrying…",
+    "JoinLogout": "Sign out",
+    "JoinChecking": "Checking your request…",
+    "JoinUnconfirmed": "Verify your email or contact your company administrator.",
     "LogIn": "ログイン",
     "SignUp": "サインアップ",
     "CreateWorkspace": "ワークスペースを作成",
@@ -15,6 +23,7 @@
     "Join": "参加",
     "JoinWorkspace": "{workspaceName} に参加",
     "Email": "メールアドレス",
+    "LoginName": "アカウント名またはメールアドレス",
     "Password": "パスワード",
     "Workspace": "ワークスペース名",
     "DoNotHaveAnAccount": "アカウントをお持ちではありませんか？",

@@ -16,7 +16,15 @@
 import { defaultWhatsappHours, validWhatsappHours } from '@hcengineering/core'
 import express, { type Request, type Response, type NextFunction } from 'express'
 import cors from 'cors'
-import { AccountRole, TxOperations, type Class, type WorkspaceUuid, type AccountUuid, type OperationDomain, type Ref } from '@hcengineering/core'
+import {
+  AccountRole,
+  TxOperations,
+  type Class,
+  type WorkspaceUuid,
+  type AccountUuid,
+  type OperationDomain,
+  type Ref
+} from '@hcengineering/core'
 import { getClient, isWorkspaceLoginInfo } from '@hcengineering/account-client'
 import platform, { PlatformError } from '@hcengineering/platform'
 import { createClient, getTransactorEndpoint } from '@hcengineering/server-client'
@@ -29,7 +37,16 @@ import { TokenEncryption } from './security'
 import { MetaProvider, SendError, listTemplates } from './graph'
 import { publicSettings, runtimeConfig } from './serviceSettings'
 import { WahaMedia, WahaMediaTooLarge } from './wahaMedia'
-import { WahaClient, WahaHttpError, WahaKeyRejected, WahaUnreachable, mediaPlaceholder, parseWahaEvent, sessionName, verifyWahaSignature } from './waha'
+import {
+  WahaClient,
+  WahaHttpError,
+  WahaKeyRejected,
+  WahaUnreachable,
+  mediaPlaceholder,
+  parseWahaEvent,
+  sessionName,
+  verifyWahaSignature
+} from './waha'
 import { readWahaDisplay, type GroupMessageDisplay } from './wahaDisplay'
 import { canScreenshot, registerWahaAdmin } from './wahaAdmin'
 import { withWahaControlKey } from './wahaProfile'
@@ -44,7 +61,17 @@ export function createApp (
   inbox?: { enqueue: (batch: WebhookBatch) => Promise<void> },
   request: typeof fetch = fetch,
   notifyDisconnected?: (integration: Awaited<ReturnType<ConnectionStore['findWaha']>>) => Promise<void>,
-  receiver?: Pick<WorkspaceReceiver, 'auditAccess' | 'supervisionEmployees' | 'supervisionMessages' | 'ownsIntegration' | 'attachmentRecipient' | 'mediaPhone' | 'getClient' | 'receive'>,
+  receiver?: Pick<
+  WorkspaceReceiver,
+  | 'auditAccess'
+  | 'supervisionEmployees'
+  | 'supervisionMessages'
+  | 'ownsIntegration'
+  | 'attachmentRecipient'
+  | 'mediaPhone'
+  | 'getClient'
+  | 'receive'
+  >,
   onWorking?: () => void
 ): express.Express {
   const app = express()
@@ -53,8 +80,14 @@ export function createApp (
   // Which WAHA address and admin key a request used: the deployment's or a workspace override.
   // Only the host and the origin of each value are named, never the values.
   const wahaSource = (settings: Config): string => {
-    const host = ((): string => { try { return new URL(settings.wahaUrl ?? '').host } catch { return 'an invalid address' } })()
-    const origin = (used: unknown, server: unknown): string => used === server ? 'server env' : 'workspace settings'
+    const host = ((): string => {
+      try {
+        return new URL(settings.wahaUrl ?? '').host
+      } catch {
+        return 'an invalid address'
+      }
+    })()
+    const origin = (used: unknown, server: unknown): string => (used === server ? 'server env' : 'workspace settings')
     return ` [WAHA at ${host} (${origin(settings.wahaUrl, config.wahaUrl)}), admin key from ${origin(settings.wahaApiKey, config.wahaApiKey)}]`
   }
   // The API answers failures with a bare code, so log the cause (WAHA unreachable, key rejected,
@@ -62,9 +95,13 @@ export function createApp (
   // error can quote its input (stored settings hold keys), so only its type is logged, and URL
   // credentials quoted by fetch errors are dropped.
   const logFailure = (where: string, err: unknown, settings?: Config): void => {
-    const describe = (value: unknown): string => value instanceof SyntaxError
-      ? 'SyntaxError: invalid JSON'
-      : (value instanceof Error ? `${value.name}: ${value.message}` : String(value)).replace(/([a-z][a-z0-9+.-]*:\/\/)[^\s/@]*@/gi, '$1')
+    const describe = (value: unknown): string =>
+      value instanceof SyntaxError
+        ? 'SyntaxError: invalid JSON'
+        : (value instanceof Error ? `${value.name}: ${value.message}` : String(value)).replace(
+            /([a-z][a-z0-9+.-]*:\/\/)[^\s/@]*@/gi,
+            '$1'
+          )
     const inner = (err as { cause?: unknown } | undefined)?.cause
     const cause = describe(err) + (inner instanceof Error ? ` (${describe(inner)})` : '')
     console.error(`whatsapp ${where} failed: ${cause}${settings === undefined ? '' : wahaSource(settings)}`)
@@ -84,8 +121,9 @@ export function createApp (
     if (err instanceof WahaKeyRejected) res.status(503).json({ code: 'WahaKeyRejected' })
     else if (fromWaha) res.status(503).json({ code: 'WahaUnreachable' })
     else if (err instanceof Error && err.message === 'SingleSession') res.status(409).json({ code: 'SingleSession' })
-    else if (err instanceof Error && err.message === 'WAHA session is not connected') res.status(409).json({ code: 'NotConnected' })
-    else res.status(503).json({ code: 'Unavailable' })
+    else if (err instanceof Error && err.message === 'WAHA session is not connected') {
+      res.status(409).json({ code: 'NotConnected' })
+    } else res.status(503).json({ code: 'Unavailable' })
   }
   const workspaceConfig = async (workspace: string): Promise<Config> =>
     runtimeConfig(config, await store.serviceSettings(workspace as Parameters<ConnectionStore['serviceSettings']>[0]))
@@ -121,7 +159,8 @@ export function createApp (
 
   app.get('/webhook', (req, res) => {
     if (
-      waha !== undefined || !verifyChallenge(req.query['hub.mode'], req.query['hub.verify_token'], config.verifyToken ?? '') ||
+      waha !== undefined ||
+      !verifyChallenge(req.query['hub.mode'], req.query['hub.verify_token'], config.verifyToken ?? '') ||
       typeof req.query['hub.challenge'] !== 'string'
     ) {
       res.sendStatus(403)
@@ -131,7 +170,11 @@ export function createApp (
   })
   app.post('/webhook', (req, res) => {
     const raw = (req as Request & { rawBody?: Buffer }).rawBody
-    if (waha !== undefined || raw === undefined || !verifySignature(raw, req.get('X-Hub-Signature-256'), config.appSecret ?? '')) {
+    if (
+      waha !== undefined ||
+      raw === undefined ||
+      !verifySignature(raw, req.get('X-Hub-Signature-256'), config.appSecret ?? '')
+    ) {
       res.sendStatus(401)
       return
     }
@@ -173,20 +216,35 @@ export function createApp (
     const current = await store.findWaha(session)
     if (current?.data?.wahaStatus === 'CONFLICT') {
       // The cleanup already ran when the conflict was found: retry it, but never fail the read on it.
-      await waha.disconnect(session).catch((err) => { logFailure('WAHA conflict cleanup', err) })
+      await waha.disconnect(session).catch((err) => {
+        logFailure('WAHA conflict cleanup', err)
+      })
       return { status: 'CONFLICT' }
     }
     const remote = await waha.status(session)
     // A session WAHA no longer has (404) reads as STOPPED, so Connect creates it again.
     const status = remote?.status ?? 'STOPPED'
     const hooks = remote?.config?.webhooks
-    if (status === 'WORKING' && Array.isArray(hooks) && hooks.length > 0 &&
-      !hooks.some((hook) => Array.isArray(hook?.events) && hook.events.includes('call.received') && hook.events.includes('poll.vote'))) {
-      await waha.refreshWebhook(session).catch((err) => { logFailure('WAHA webhook refresh', err) })
+    if (
+      status === 'WORKING' &&
+      Array.isArray(hooks) &&
+      hooks.length > 0 &&
+      !hooks.some(
+        (hook) =>
+          Array.isArray(hook?.events) &&
+          hook.events.includes('call.received') === true &&
+          hook.events.includes('poll.vote') === true
+      )
+    ) {
+      await waha.refreshWebhook(session).catch((err) => {
+        logFailure('WAHA webhook refresh', err)
+      })
     }
-    const own = status === 'WORKING' ? remote?.me ?? await waha.me(session) : undefined
+    const own = status === 'WORKING' ? (remote?.me ?? (await waha.me(session))) : undefined
     let phone = ownNumber(own?.id) ?? ownNumber(own?.jid)
-    if (phone === undefined && own?.id?.endsWith('@lid') === true) phone = ownNumber(await waha.resolveLid(session, own.id))
+    if (phone === undefined && own?.id?.endsWith('@lid') === true) {
+      phone = ownNumber(await waha.resolveLid(session, own.id))
+    }
     try {
       if (status === 'WORKING' && phone === undefined) {
         warnUnreadableNumber(session, own?.id)
@@ -197,20 +255,27 @@ export function createApp (
       // must not keep the record at WORKING, which made every later read fail the same way.
       const updated = await store.updateWaha(session, status, phone, remote === undefined)
       if (dropped) {
-        void (async () => { await notifyDisconnected?.(current) })()
-          .catch((err) => { logFailure('WAHA disconnect notification', err) })
+        void (async () => {
+          await notifyDisconnected?.(current)
+        })().catch((err) => {
+          logFailure('WAHA disconnect notification', err)
+        })
       }
       if (status === 'WORKING' && current?.data?.wahaStatus !== 'WORKING' && updated?.workspaceUuid != null) {
         const workspace = updated.workspaceUuid
         await (async () => {
           await store.wahaRequest(updated, await workspaceConfig(workspace), request, async () => {})
-        })().catch((err) => { logFailure('WAHA session key warm-up', err) })
+        })().catch((err) => {
+          logFailure('WAHA session key warm-up', err)
+        })
         onWorking?.()
       }
       return { status, phone }
     } catch (err) {
       if (!(err instanceof Error) || err.message !== 'Conflict') throw err
-      await waha.disconnect(session).catch((cleanup) => { logFailure('WAHA conflict cleanup', cleanup) })
+      await waha.disconnect(session).catch((cleanup) => {
+        logFailure('WAHA conflict cleanup', cleanup)
+      })
       return { status: 'CONFLICT' }
     }
   }
@@ -224,7 +289,8 @@ export function createApp (
     if (waha !== undefined && (webhookRejections.get(reason) ?? 0) <= now) {
       if (webhookRejections.size >= 100) webhookRejections.clear()
       webhookRejections.set(reason, now + 60_000)
-      const name = typeof session === 'string' && /^huly-[a-f0-9]{32}$/.test(session) ? ' (session ' + session + ')' : ''
+      const name =
+        typeof session === 'string' && /^huly-[a-f0-9]{32}$/.test(session) ? ' (session ' + session + ')' : ''
       console.warn('whatsapp WAHA webhook rejected: ' + reason + name)
     }
     res.sendStatus(401)
@@ -238,15 +304,23 @@ export function createApp (
     void (async () => {
       const body = req.body
       const now = Date.now()
-      const fresh = (value: unknown): boolean => Number.isFinite(Number(value)) && Math.abs(now - Number(value)) <= 300_000
+      const fresh = (value: unknown): boolean =>
+        Number.isFinite(Number(value)) && Math.abs(now - Number(value)) <= 300_000
       const requestId = req.get('X-Webhook-Request-Id')
-      if (!fresh(req.get('X-Webhook-Timestamp')) || !fresh(body?.timestamp) || !requestId ||
-        req.get('X-Webhook-Hmac-Algorithm')?.toLowerCase() !== 'sha512') {
+      if (
+        !fresh(req.get('X-Webhook-Timestamp')) ||
+        !fresh(body?.timestamp) ||
+        (requestId ?? '') === '' ||
+        req.get('X-Webhook-Hmac-Algorithm')?.toLowerCase() !== 'sha512'
+      ) {
         rejectWebhook(res, 'stale timestamp, missing request id or HMAC algorithm other than sha512', body?.session)
         return
       }
       const unique = JSON.stringify([body?.session, body?.id ?? requestId, req.get('X-Webhook-Hmac')])
-      if ((wahaRequests.get(unique) ?? 0) > now) { res.sendStatus(200); return }
+      if ((wahaRequests.get(unique) ?? 0) > now) {
+        res.sendStatus(200)
+        return
+      }
       const accepted = (): void => {
         if (wahaRequests.size >= 10_000) {
           for (const [id, expiry] of wahaRequests) if (expiry <= now) wahaRequests.delete(id)
@@ -255,13 +329,21 @@ export function createApp (
         wahaRequests.set(unique, now + 300_000)
         res.sendStatus(200)
       }
-      if (typeof body?.session !== 'string' || !/^huly-[a-f0-9]{32}$/.test(body.session) ||
-        typeof body.event !== 'string' || body.payload == null || typeof body.payload !== 'object') {
+      if (
+        typeof body?.session !== 'string' ||
+        !/^huly-[a-f0-9]{32}$/.test(body.session) ||
+        typeof body.event !== 'string' ||
+        body.payload == null ||
+        typeof body.payload !== 'object'
+      ) {
         rejectWebhook(res, 'not a session of this service, or a malformed event')
         return
       }
       const integration = await store.findWaha(body.session)
-      if (integration?.workspaceUuid == null || sessionName(integration.workspaceUuid, integration.socialId) !== body.session) {
+      if (
+        integration?.workspaceUuid == null ||
+        sessionName(integration.workspaceUuid, integration.socialId) !== body.session
+      ) {
         rejectWebhook(res, 'session is not linked to any user', body.session)
         return
       }
@@ -271,36 +353,71 @@ export function createApp (
         return
       }
       const waha = new WahaClient(settings, request)
-      if (body.event === 'poll.vote') { await acceptPollVote(store, integration, body.payload); accepted(); return }
+      if (body.event === 'poll.vote') {
+        await acceptPollVote(store, integration, body.payload)
+        accepted()
+        return
+      }
       if (body.event === 'session.status') {
         await refreshWaha(body.session, waha)
         accepted()
         return
       }
       const phone = integration.data?.wahaPhone
-      if (integration.data?.wahaStatus !== 'WORKING' || typeof phone !== 'string') { res.sendStatus(200); return }
-      const peer = body.payload.chatId ?? (body.payload.fromMe === true ? body.payload.to ?? body.payload.from : body.payload.from)
-      const mapped = typeof peer === 'string' && peer.endsWith('@lid')
-        ? await store.wahaRequest(integration, settings, request,
-          async (scoped) => await new WahaClient(scoped, request).resolveLid(body.session, peer)).catch(() => undefined)
-        : undefined
-      const batch = parseWahaEvent(body.event, body.session, phone, { ...body.payload, ...(mapped === undefined ? {} : { chatId: mapped }) })
+      if (integration.data?.wahaStatus !== 'WORKING' || typeof phone !== 'string') {
+        res.sendStatus(200)
+        return
+      }
+      const peer =
+        body.payload.chatId ??
+        (body.payload.fromMe === true ? (body.payload.to ?? body.payload.from) : body.payload.from)
+      const mapped =
+        typeof peer === 'string' && peer.endsWith('@lid')
+          ? await store
+            .wahaRequest(
+              integration,
+              settings,
+              request,
+              async (scoped) => await new WahaClient(scoped, request).resolveLid(body.session, peer)
+            )
+            .catch(() => undefined)
+          : undefined
+      const batch = parseWahaEvent(body.event, body.session, phone, {
+        ...body.payload,
+        ...(mapped === undefined ? {} : { chatId: mapped })
+      })
       if (batch.messages.length + batch.statuses.length > 0) {
-        if (inbox === undefined) { res.sendStatus(503); return }
+        if (inbox === undefined) {
+          res.sendStatus(503)
+          return
+        }
         for (const message of batch.messages) {
-          if (body.payload.hasMedia === true) message.mediaAvailable = await store.wahaRequest(integration, settings, request,
-            async (scoped) => await new WahaMedia(scoped, request).save(body.session, message.wamid, body.payload.media)).catch((err) => {
-              if (err instanceof WahaMediaTooLarge) {
-                const name = body.payload.media?.filename
-                message.content = '[File too large, not downloaded]' + (typeof name === 'string' ? ' ' + name.slice(0, 160) : '')
-              }
-              return false
-            })
+          if (body.payload.hasMedia === true) {
+            message.mediaAvailable = await store
+              .wahaRequest(
+                integration,
+                settings,
+                request,
+                async (scoped) =>
+                  await new WahaMedia(scoped, request).save(body.session, message.wamid, body.payload.media)
+              )
+              .catch((err) => {
+                if (err instanceof WahaMediaTooLarge) {
+                  const name = body.payload.media?.filename
+                  message.content =
+                    '[File too large, not downloaded]' + (typeof name === 'string' ? ' ' + name.slice(0, 160) : '')
+                }
+                return false
+              })
+          }
         }
         await inbox.enqueue(batch)
       }
       accepted()
-    })().catch((err) => { logFailure(res.req.method + ' ' + res.req.path, err); res.sendStatus(503) })
+    })().catch((err) => {
+      logFailure(res.req.method + ' ' + res.req.path, err)
+      res.sendStatus(503)
+    })
   })
 
   app.use('/api', (req, res, next) => {
@@ -318,7 +435,11 @@ export function createApp (
         // A refused token stays a 401. No answer, or an unreadable answer, from the account service
         // is an outage: log the cause (never the token) instead of answering a silent 401.
         const code = err instanceof PlatformError ? err.status.code : undefined
-        if (code !== undefined && code !== platform.status.UnknownError && code !== platform.status.InternalServerError) {
+        if (
+          code !== undefined &&
+          code !== platform.status.UnknownError &&
+          code !== platform.status.InternalServerError
+        ) {
           res.sendStatus(401)
           return
         }
@@ -357,27 +478,48 @@ export function createApp (
 
   const employeeName = async (workspace: WorkspaceUuid, socialId: string): Promise<string> => {
     const client = await receiver?.getClient(workspace)
-    const identity = await client?.findOne(contact.class.SocialIdentity, { _id: socialId as import('@hcengineering/contact').SocialIdentity['_id'] })
-    const employee = identity === undefined ? undefined : await client?.findOne(contact.class.Person, { _id: identity.attachedTo })
+    const identity = await client?.findOne(contact.class.SocialIdentity, {
+      _id: socialId as import('@hcengineering/contact').SocialIdentity['_id']
+    })
+    const employee =
+      identity === undefined ? undefined : await client?.findOne(contact.class.Person, { _id: identity.attachedTo })
     return employee === undefined ? 'WhatsApp' : formatName(employee.name)
   }
-  registerWahaAdmin({ app, store, request, workspaceConfig, employeeName,
-    audit: async (res, action) => await receiver?.auditAccess(res.locals.workspace, res.locals.actor, action) })
+  registerWahaAdmin({
+    app,
+    store,
+    request,
+    workspaceConfig,
+    employeeName,
+    audit: async (res, action) => await receiver?.auditAccess(res.locals.workspace, res.locals.actor, action)
+  })
 
   // Auraplex: account-service secrets are never read using the browser's credentials.
   app.get('/api/service-settings', (_req, res) => {
-    if (res.locals.role !== AccountRole.Owner) { res.sendStatus(403); return }
+    if (res.locals.role !== AccountRole.Owner) {
+      res.sendStatus(403)
+      return
+    }
     void Promise.all([
       store.serviceSettings(res.locals.workspace),
       store.serviceSettings(res.locals.workspace, 'recognizer-settings'),
       store.serviceSettings(res.locals.workspace, 'mail-settings'),
       res.locals.account.getWorkspaceMembers()
-    ]).then(([settings, ai, mail, members]) => res.json({ ...publicSettings({ ...settings, ...ai, ...mail }, config), members }))
-      .catch((err) => { logFailure(res.req.method + ' ' + res.req.path, err); res.sendStatus(503) })
+    ])
+      .then(([settings, ai, mail, members]) =>
+        res.json({ ...publicSettings({ ...settings, ...ai, ...mail }, config), members })
+      )
+      .catch((err) => {
+        logFailure(res.req.method + ' ' + res.req.path, err)
+        res.sendStatus(503)
+      })
   })
 
   app.post('/api/service-settings', (req, res) => {
-    if (res.locals.role !== AccountRole.Owner) { res.sendStatus(403); return }
+    if (res.locals.role !== AccountRole.Owner) {
+      res.sendStatus(403)
+      return
+    }
     void (async () => {
       if (typeof req.body?.wahaUrl === 'string') {
         const origins = (process.env.WHATSAPP_WAHA_ALLOWED_ORIGINS ?? config.wahaUrl ?? '').split(',').filter(Boolean)
@@ -387,42 +529,92 @@ export function createApp (
         }
       }
       if (typeof req.body?.aiUrl === 'string') {
-        const allowed = (process.env.PROSPECTS_AI_ALLOWED_ORIGINS ?? process.env.PROSPECTS_AI_URL ?? '').split(',').filter(Boolean)
+        const allowed = (process.env.PROSPECTS_AI_ALLOWED_ORIGINS ?? process.env.PROSPECTS_AI_URL ?? '')
+          .split(',')
+          .filter(Boolean)
         const url = new URL(req.body.aiUrl)
-        if (!['http:', 'https:'].includes(url.protocol) || url.username || url.password || url.search || url.hash ||
-          !allowed.some((origin) => new URL(origin).origin === url.origin)) { res.sendStatus(400); return }
+        if (
+          !['http:', 'https:'].includes(url.protocol) ||
+          url.username !== '' ||
+          url.password !== '' ||
+          url.search !== '' ||
+          url.hash !== '' ||
+          !allowed.some((origin) => new URL(origin).origin === url.origin)
+        ) {
+          res.sendStatus(400)
+          return
+        }
       }
       for (const name of ['mailSmtpHost', 'mailImapHost'] as const) {
         const host = req.body?.[name]
-        const allowed = name === 'mailSmtpHost'
-          ? (process.env.MAIL_ALLOWED_SMTP_HOSTS ?? process.env.MAIL_SMTP_HOST ?? 'smtp.gmail.com')
-          : (process.env.MAIL_ALLOWED_IMAP_HOSTS ?? process.env.MAIL_IMAP_HOST ?? 'imap.gmail.com')
-        if (typeof host === 'string' && !allowed.split(',').map((item) => item.trim()).includes(host)) {
-          res.sendStatus(400); return
+        const allowed =
+          name === 'mailSmtpHost'
+            ? (process.env.MAIL_ALLOWED_SMTP_HOSTS ?? process.env.MAIL_SMTP_HOST ?? 'smtp.gmail.com')
+            : (process.env.MAIL_ALLOWED_IMAP_HOSTS ?? process.env.MAIL_IMAP_HOST ?? 'imap.gmail.com')
+        if (
+          typeof host === 'string' &&
+          !allowed
+            .split(',')
+            .map((item) => item.trim())
+            .includes(host)
+        ) {
+          res.sendStatus(400)
+          return
         }
       }
-      const sections = new Set(Object.keys(req.body ?? {}).map((name) => name.startsWith('ai') ? 'recognizer-settings' :
-        name.startsWith('mail') ? 'mail-settings' : 'settings'))
-      if (sections.size !== 1) { res.sendStatus(400); return }
-      const members = await res.locals.account.getWorkspaceMembers() as Array<{ person: string }>
-      if (sections.has('settings') && (req.body.wahaUrl || req.body.wahaApiKey) && !config.wahaWebhookSecret &&
-        !(await store.serviceSettings(res.locals.workspace)).webhookSecret) req.body.regenerateWebhook = true
-      const result = await store.saveServiceSettings(res.locals.workspace, req.body, new Set(members.map((item) => item.person)), [...sections][0])
+      const sections = new Set(
+        Object.keys(req.body ?? {}).map((name) =>
+          name.startsWith('ai') ? 'recognizer-settings' : name.startsWith('mail') ? 'mail-settings' : 'settings'
+        )
+      )
+      if (sections.size !== 1) {
+        res.sendStatus(400)
+        return
+      }
+      const members = (await res.locals.account.getWorkspaceMembers()) as Array<{ person: string }>
+      if (
+        sections.has('settings') &&
+        [req.body.wahaUrl, req.body.wahaApiKey].some(Boolean) &&
+        (config.wahaWebhookSecret ?? '') === '' &&
+        ((await store.serviceSettings(res.locals.workspace)).webhookSecret ?? '') === ''
+      ) {
+        req.body.regenerateWebhook = true
+      }
+      const result = await store.saveServiceSettings(
+        res.locals.workspace,
+        req.body,
+        new Set(members.map((item) => item.person)),
+        [...sections][0]
+      )
       await receiver?.auditAccess(res.locals.workspace, res.locals.actor, 'WAHA settings: ' + result.fields.join(', '))
-      const [waha, ai, mail] = await Promise.all(['settings', 'recognizer-settings', 'mail-settings'].map((name) => store.serviceSettings(res.locals.workspace, name)))
+      const [waha, ai, mail] = await Promise.all(
+        ['settings', 'recognizer-settings', 'mail-settings'].map((name) =>
+          store.serviceSettings(res.locals.workspace, name)
+        )
+      )
       let warning = false
-      if (sections.has('settings') && result.fields.some((key) => ['wahaUrl', 'wahaApiKey', 'regenerateWebhook'].includes(key))) {
+      if (
+        sections.has('settings') &&
+        result.fields.some((key) => ['wahaUrl', 'wahaApiKey', 'regenerateWebhook'].includes(key))
+      ) {
         const active = runtimeConfig(config, waha)
         const admin = new WahaClient(active, request)
         // Same check as before (GET /api/server/version answers 2xx), but the cause is logged.
-        warning = await admin.serverVersion().then(() => false, (err) => {
-          logFailure('POST /api/service-settings WAHA check', err, active)
-          return true
-        })
+        warning = await admin.serverVersion().then(
+          () => false,
+          (err) => {
+            logFailure('POST /api/service-settings WAHA check', err, active)
+            return true
+          }
+        )
         if (!warning && result.fields.includes('regenerateWebhook')) {
           for (const entry of await store.list()) {
-            if (entry.workspaceUuid !== res.locals.workspace ||
-              entry.data?.wahaSession !== sessionName(res.locals.workspace, entry.socialId)) continue
+            if (
+              entry.workspaceUuid !== res.locals.workspace ||
+              entry.data?.wahaSession !== sessionName(res.locals.workspace, entry.socialId)
+            ) {
+              continue
+            }
             try {
               await admin.refreshWebhook(entry.data.wahaSession)
             } catch (err) {
@@ -441,27 +633,59 @@ export function createApp (
   })
 
   app.get('/api/automation-hours', (_req, res) => {
-    void store.automationHours(res.locals.workspace)
-      .then((value) => res.json(value ?? defaultWhatsappHours)).catch((err) => { logFailure(res.req.method + ' ' + res.req.path, err); res.sendStatus(503) })
+    void store
+      .automationHours(res.locals.workspace)
+      .then((value) => res.json(value ?? defaultWhatsappHours))
+      .catch((err) => {
+        logFailure(res.req.method + ' ' + res.req.path, err)
+        res.sendStatus(503)
+      })
   })
   app.post('/api/automation-hours', (req, res) => {
-    if (res.locals.role !== AccountRole.Owner) { res.sendStatus(403); return }
-    if (!validWhatsappHours(req.body)) { res.status(400).json({ code: 'InvalidParameters' }); return }
+    if (res.locals.role !== AccountRole.Owner) {
+      res.sendStatus(403)
+      return
+    }
+    if (!validWhatsappHours(req.body)) {
+      res.status(400).json({ code: 'InvalidParameters' })
+      return
+    }
     const { start, end } = req.body
-    void store.saveAutomationSetting(res.locals.workspace, { hours: { start, end } })
-      .then(() => res.json({ start, end })).catch((err) => { logFailure(res.req.method + ' ' + res.req.path, err); res.sendStatus(503) })
+    void store
+      .saveAutomationSetting(res.locals.workspace, { hours: { start, end } })
+      .then(() => res.json({ start, end }))
+      .catch((err) => {
+        logFailure(res.req.method + ' ' + res.req.path, err)
+        res.sendStatus(503)
+      })
   })
   app.get('/api/automatic-reply', (_req, res) => {
-    void store.automaticReply(res.locals.workspace, res.locals.actor)
-      .then((value) => res.json(value ?? { enabled: false, text: '' })).catch((err) => { logFailure(res.req.method + ' ' + res.req.path, err); res.sendStatus(503) })
+    void store
+      .automaticReply(res.locals.workspace, res.locals.actor)
+      .then((value) => res.json(value ?? { enabled: false, text: '' }))
+      .catch((err) => {
+        logFailure(res.req.method + ' ' + res.req.path, err)
+        res.sendStatus(503)
+      })
   })
   app.post('/api/automatic-reply', (req, res) => {
     const { enabled, text } = req.body ?? {}
-    if (typeof enabled !== 'boolean' || typeof text !== 'string' || text.length > 500 || (enabled && !text.trim())) {
-      res.status(400).json({ code: 'InvalidParameters' }); return
+    if (
+      typeof enabled !== 'boolean' ||
+      typeof text !== 'string' ||
+      text.length > 500 ||
+      (enabled && text.trim() === '')
+    ) {
+      res.status(400).json({ code: 'InvalidParameters' })
+      return
     }
-    void store.saveAutomationSetting(res.locals.workspace, { actor: res.locals.actor, reply: { enabled, text: text.trim() } })
-      .then(() => res.json({ enabled, text: text.trim() })).catch((err) => { logFailure(res.req.method + ' ' + res.req.path, err); res.sendStatus(503) })
+    void store
+      .saveAutomationSetting(res.locals.workspace, { actor: res.locals.actor, reply: { enabled, text: text.trim() } })
+      .then(() => res.json({ enabled, text: text.trim() }))
+      .catch((err) => {
+        logFailure(res.req.method + ' ' + res.req.path, err)
+        res.sendStatus(503)
+      })
   })
 
   const supervisorAllowed = async (res: Response): Promise<boolean> => {
@@ -470,31 +694,56 @@ export function createApp (
   }
 
   app.get('/api/supervision', (_req, res) => {
-    void supervisorAllowed(res).then((allowed) => res.json({ allowed })).catch((err) => { logFailure(res.req.method + ' ' + res.req.path, err); res.sendStatus(503) })
+    void supervisorAllowed(res)
+      .then((allowed) => res.json({ allowed }))
+      .catch((err) => {
+        logFailure(res.req.method + ' ' + res.req.path, err)
+        res.sendStatus(503)
+      })
   })
 
   app.get('/api/supervision/employees', (_req, res) => {
     void (async () => {
-      if (!await supervisorAllowed(res)) { res.sendStatus(403); return }
-      if (receiver === undefined) { res.sendStatus(503); return }
+      if (!(await supervisorAllowed(res))) {
+        res.sendStatus(403)
+        return
+      }
+      if (receiver === undefined) {
+        res.sendStatus(503)
+        return
+      }
       res.json(await receiver.supervisionEmployees(res.locals.workspace))
-    })().catch((err) => { logFailure(res.req.method + ' ' + res.req.path, err); res.sendStatus(503) })
+    })().catch((err) => {
+      logFailure(res.req.method + ' ' + res.req.path, err)
+      res.sendStatus(503)
+    })
   })
 
   app.get('/api/supervision/messages', (req, res) => {
     void (async () => {
-      if (!await supervisorAllowed(res)) { res.sendStatus(403); return }
-      if (receiver === undefined) { res.sendStatus(503); return }
+      if (!(await supervisorAllowed(res))) {
+        res.sendStatus(403)
+        return
+      }
+      if (receiver === undefined) {
+        res.sendStatus(503)
+        return
+      }
       const { employee, channel, after, before } = req.query
-      if (typeof employee !== 'string' || typeof channel !== 'string' && channel !== undefined) {
+      if (typeof employee !== 'string' || (typeof channel !== 'string' && channel !== undefined)) {
         res.sendStatus(400)
         return
       }
       const timestamp = (value: unknown): number | undefined =>
         typeof value === 'string' && /^\d{1,15}$/.test(value) ? Number(value) : undefined
       const workspace = res.locals.workspace as WorkspaceUuid
-      const rows = await receiver.supervisionMessages(workspace, employee as AccountUuid, channel as Ref<Channel> | undefined,
-        timestamp(after), timestamp(before))
+      const rows = await receiver.supervisionMessages(
+        workspace,
+        employee as AccountUuid,
+        channel as Ref<Channel> | undefined,
+        timestamp(after),
+        timestamp(before)
+      )
       if (channel !== undefined) {
         await receiver.auditAccess(workspace, res.locals.actor, 'WhatsApp supervision · employee ' + employee, channel)
         res.json(rows)
@@ -504,21 +753,35 @@ export function createApp (
       const summaries = new Map<string, { channel: string, phone: string, name: string, sendOn: number }>()
       for (const { channel, phone, name, sendOn } of rows) summaries.set(channel, { channel, phone, name, sendOn })
       res.json([...summaries.values()].reverse())
-    })().catch((err) => { logFailure(res.req.method + ' ' + res.req.path, err); res.sendStatus(503) })
+    })().catch((err) => {
+      logFailure(res.req.method + ' ' + res.req.path, err)
+      res.sendStatus(503)
+    })
   })
 
   // Scoped WAHA keys and explicit session ownership apply to groups as well as direct chats.
-  const groupSession = async (res: Response, employee: unknown, write = false): Promise<Awaited<ReturnType<typeof store.get>>> => {
+  const groupSession = async (
+    res: Response,
+    employee: unknown,
+    write = false
+  ): Promise<Awaited<ReturnType<typeof store.get>>> => {
     const workspace = res.locals.workspace as WorkspaceUuid
     if (receiver === undefined || waha === undefined) return undefined
     if (employee === undefined || employee === res.locals.actor) {
       const entry = await store.get(workspace, res.locals.socialId)
-      return entry?.data?.wahaStatus === 'WORKING' && await receiver.ownsIntegration(entry, res.locals.actor) ? entry : undefined
+      return entry?.data?.wahaStatus === 'WORKING' && (await receiver.ownsIntegration(entry, res.locals.actor))
+        ? entry
+        : undefined
     }
-    if (write || typeof employee !== 'string' || !await supervisorAllowed(res)) return undefined
+    if (write || typeof employee !== 'string' || !(await supervisorAllowed(res))) return undefined
     for (const entry of await store.list()) {
-      if (entry.workspaceUuid === workspace && entry.data?.wahaStatus === 'WORKING' &&
-        await receiver.ownsIntegration(entry, employee)) return entry
+      if (
+        entry.workspaceUuid === workspace &&
+        entry.data?.wahaStatus === 'WORKING' &&
+        (await receiver.ownsIntegration(entry, employee))
+      ) {
+        return entry
+      }
     }
   }
   registerWahaWorkspace(app, store, request, async (res, write) => {
@@ -528,33 +791,61 @@ export function createApp (
     const endpoint = await getTransactorEndpoint(res.locals.token, 'internal', 5000)
     const client = await createClient(endpoint, res.locals.token, undefined, 5000)
     try {
-      if ((await client.domainRequest('whatsapp-media' as OperationDomain, { read: !write })).value !== true) return denied()
-    } finally { await client.close() }
-    return { entry, workspace, settings: await workspaceConfig(workspace),
+      if ((await client.domainRequest('whatsapp-media' as OperationDomain, { read: !write })).value !== true) {
+        return denied()
+      }
+    } finally {
+      await client.close()
+    }
+    return {
+      entry,
+      workspace,
+      settings: await workspaceConfig(workspace),
       media,
       profileTemplate: (await store.serviceSettings(workspace, 'profile-template')).companyProfile,
       employeeName: async () => await employeeName(workspace, entry.socialId),
-      canBlock: res.locals.role === AccountRole.Owner || (await store.serviceSettings(workspace)).blockPolicy === 'staff',
-      audit: async (action) => await receiver?.auditAccess(workspace, res.locals.actor,
-        'WAHA ' + action + ' · •••• ' + String(entry.data?.wahaPhone ?? '').slice(-4)),
+      canBlock:
+        res.locals.role === AccountRole.Owner || (await store.serviceSettings(workspace)).blockPolicy === 'staff',
+      audit: async (action) =>
+        await receiver?.auditAccess(
+          workspace,
+          res.locals.actor,
+          'WAHA ' + action + ' · •••• ' + String(entry.data?.wahaPhone ?? '').slice(-4)
+        ),
       checkCard: async (id, check) => {
         const endpoint = await getTransactorEndpoint(res.locals.token, 'internal', 5000)
         const client = await createClient(endpoint, res.locals.token, undefined, 5000)
         try {
-          if ((await client.domainRequest('whatsapp-media' as OperationDomain, { checkCard: true })).value !== true) return denied()
+          if ((await client.domainRequest('whatsapp-media' as OperationDomain, { checkCard: true })).value !== true) {
+            return denied()
+          }
           const clazz = 'prospects:class:Prospect' as Ref<Class<CheckableCard>>
           const card = await client.findOne(clazz, { _id: id as Ref<CheckableCard> })
           if (card === undefined) return denied()
-          const exists = await check(phoneNumber(card.mobile || card.phone))
-          await new TxOperations(client, res.locals.socialId).update(card, { whatsappExists: exists, whatsappCheckedOn: Date.now() })
+          const exists = await check(phoneNumber((card.mobile ?? '') !== '' ? card.mobile : card.phone))
+          await new TxOperations(client, res.locals.socialId).update(card, {
+            whatsappExists: exists,
+            whatsappCheckedOn: Date.now()
+          })
           return { exists }
-        } finally { await client.close() }
+        } finally {
+          await client.close()
+        }
       },
       recordSend: async (id, phone, content, display) => {
         const own = entry.data?.wahaPhone
         if (receiver === undefined || typeof own !== 'string' || !/^[\w@.:-]{1,300}$/.test(id)) return
-        await receiver.receive(await receiver.getClient(workspace), entry, { session: sessionName(workspace, entry.socialId),
-          outgoing: true, phoneNumberId: own, phone, wamid: id, name: phone, timestamp: Date.now(), content, ...display })
+        await receiver.receive(await receiver.getClient(workspace), entry, {
+          session: sessionName(workspace, entry.socialId),
+          outgoing: true,
+          phoneNumberId: own,
+          phone,
+          wamid: id,
+          name: phone,
+          timestamp: Date.now(),
+          content,
+          ...display
+        })
       },
       annotate: async (id, display) => {
         const system = await receiver?.getClient(workspace)
@@ -565,35 +856,67 @@ export function createApp (
         const endpoint = await getTransactorEndpoint(res.locals.token, 'internal', 5000)
         const client = await createClient(endpoint, res.locals.token, undefined, 5000)
         try {
-          const ch = await client.findOne(contact.class.Channel, { _id: id as Ref<Channel>, provider: contact.channelProvider.Whatsapp })
+          const ch = await client.findOne(contact.class.Channel, {
+            _id: id as Ref<Channel>,
+            provider: contact.channelProvider.Whatsapp
+          })
           if (ch === undefined) return denied()
           const domain = 'customer-work' as OperationDomain
-          const result = await client.domainRequest<{ labels?: string[] }>(domain, labels === undefined
-            ? { op: 'history', customer: ch.attachedTo } : { op: 'tags', customer: ch.attachedTo, labels })
+          const result = await client.domainRequest<{ labels?: string[] }>(
+            domain,
+            labels === undefined
+              ? { op: 'history', customer: ch.attachedTo }
+              : { op: 'tags', customer: ch.attachedTo, labels }
+          )
           return result.value?.labels ?? []
-        } finally { await client.close() }
+        } finally {
+          await client.close()
+        }
       },
       addressBook: async (id) => {
         const endpoint = await getTransactorEndpoint(res.locals.token, 'internal', 5000)
         const client = await createClient(endpoint, res.locals.token, undefined, 5000)
         try {
           const ch = await client.findOne(contact.class.Channel, { _id: id as Ref<Channel> })
-          if (ch === undefined || ![contact.channelProvider.Phone, contact.channelProvider.Whatsapp].includes(ch.provider)) return undefined
+          if (
+            ch === undefined ||
+            ![contact.channelProvider.Phone, contact.channelProvider.Whatsapp].includes(ch.provider)
+          ) {
+            return undefined
+          }
           const person = await client.findOne(contact.class.Contact, { _id: ch.attachedTo as Ref<Contact> })
-          return person === undefined ? undefined : { name: formatName(person.name).slice(0, 160), phone: phoneNumber(ch.value) }
-        } finally { await client.close() }
-      }, change: async (id, content, revoke) => {
-      const system = await receiver?.getClient(workspace)
-      const doc = await system?.findOne(whatsapp.class.Message, { wamid: id, owner: res.locals.actor, direction: 'outgoing' })
-      if (doc !== undefined) await system?.update(doc, { content, ...(revoke ? { revoked: true, mediaAvailable: false, mediaDeferred: false } : {}) })
-    }, phone: async (id) => {
-      const endpoint = await getTransactorEndpoint(res.locals.token, 'internal', 5000)
-      const client = await createClient(endpoint, res.locals.token, undefined, 5000)
-      try {
-        if (await client.findOne(contact.class.Channel, { _id: id as Ref<Channel> }) === undefined) return undefined
-        return await receiver?.attachmentRecipient(workspace, id as Ref<Channel>)
-      } finally { await client.close() }
-    } }
+          return person === undefined
+            ? undefined
+            : { name: formatName(person.name).slice(0, 160), phone: phoneNumber(ch.value) }
+        } finally {
+          await client.close()
+        }
+      },
+      change: async (id, content, revoke) => {
+        const system = await receiver?.getClient(workspace)
+        const doc = await system?.findOne(whatsapp.class.Message, {
+          wamid: id,
+          owner: res.locals.actor,
+          direction: 'outgoing'
+        })
+        if (doc !== undefined) {
+          await system?.update(doc, {
+            content,
+            ...(revoke ? { revoked: true, mediaAvailable: false, mediaDeferred: false } : {})
+          })
+        }
+      },
+      phone: async (id) => {
+        const endpoint = await getTransactorEndpoint(res.locals.token, 'internal', 5000)
+        const client = await createClient(endpoint, res.locals.token, undefined, 5000)
+        try {
+          if ((await client.findOne(contact.class.Channel, { _id: id as Ref<Channel> })) === undefined) return undefined
+          return await receiver?.attachmentRecipient(workspace, id as Ref<Channel>)
+        } finally {
+          await client.close()
+        }
+      }
+    }
   })
   app.post('/api/groups', (req, res) => {
     const context: { settings?: Config } = {}
@@ -603,7 +926,10 @@ export function createApp (
       const entry = await groupSession(res, employee, write)
       const workspace = res.locals.workspace as WorkspaceUuid
       // No connected WhatsApp session (the status must be WORKING): say so instead of a bare 403.
-      if (entry == null || entry.data?.wahaSession !== sessionName(workspace, entry.socialId)) { res.status(409).json({ code: 'NotConnected' }); return }
+      if (entry == null || entry.data?.wahaSession !== sessionName(workspace, entry.socialId)) {
+        res.status(409).json({ code: 'NotConnected' })
+        return
+      }
       const settings = await workspaceConfig(workspace)
       context.settings = settings
       const session = entry.data.wahaSession
@@ -626,33 +952,55 @@ export function createApp (
         if (typeof group !== 'string' || !groups.some((item) => item.id === group)) return undefined
         if (!write) {
           const messages = await api.historyMessages(session, group, 1, Math.floor(Date.now() / 1000), 0, 50)
-          if (employee !== undefined && employee !== res.locals.actor) await receiver?.auditAccess(workspace, res.locals.actor, 'WhatsApp group supervision', group)
+          if (employee !== undefined && employee !== res.locals.actor) {
+            await receiver?.auditAccess(workspace, res.locals.actor, 'WhatsApp group supervision', group)
+          }
           const display = (entry.data?.wahaGroupMessageDisplay ?? []) as GroupMessageDisplay[]
-          return { messages: messages.map((message) => ({
-            id: message.id, timestamp: Number(message.timestamp), fromMe: message.fromMe === true,
-            sender: String(message.pushName ?? message.participant ?? message.author ?? message.from ?? '').slice(0, 160),
-            body: typeof message.body === 'string' ? message.body.slice(0, 4000) : '', hasMedia: message.hasMedia === true,
-            ...readWahaDisplay(message), ...display.find((row) => row.group === group && row.id === message.id)?.display
-          })) }
+          return {
+            messages: messages.map((message) => ({
+              id: message.id,
+              timestamp: Number(message.timestamp),
+              fromMe: message.fromMe === true,
+              sender: String(message.pushName ?? message.participant ?? message.author ?? message.from ?? '').slice(
+                0,
+                160
+              ),
+              body: typeof message.body === 'string' ? message.body.slice(0, 4000) : '',
+              hasMedia: message.hasMedia === true,
+              ...readWahaDisplay(message),
+              ...display.find((row) => row.group === group && row.id === message.id)?.display
+            }))
+          }
         }
         if (typeof text === 'string' && text.trim().length > 0 && text.length <= 4096) {
           return { id: await api.send(session, group, text.trim()) }
         }
         return undefined
       })
-      if (value === undefined) { res.sendStatus(400); return }
+      if (value === undefined) {
+        res.sendStatus(400)
+        return
+      }
       res.json(value)
-    })().catch((err) => { sendWahaFailure(res, 'POST /api/groups', err, context.settings) })
+    })().catch((err) => {
+      sendWahaFailure(res, 'POST /api/groups', err, context.settings)
+    })
   })
 
   app.post('/api/group-media', (req, res) => {
     void (async () => {
       const { group, id, employee } = req.body ?? {}
-      if (typeof group !== 'string' || typeof id !== 'string' || id === '' || id.length > 512) { res.sendStatus(400); return }
+      if (typeof group !== 'string' || typeof id !== 'string' || id === '' || id.length > 512) {
+        res.sendStatus(400)
+        return
+      }
       const entry = await groupSession(res, employee)
       const workspace = res.locals.workspace as WorkspaceUuid
       // No connected WhatsApp session (the status must be WORKING): say so instead of a bare 403.
-      if (entry == null || entry.data?.wahaSession !== sessionName(workspace, entry.socialId)) { res.status(409).json({ code: 'NotConnected' }); return }
+      if (entry == null || entry.data?.wahaSession !== sessionName(workspace, entry.socialId)) {
+        res.status(409).json({ code: 'NotConnected' })
+        return
+      }
       const endpoint = await getTransactorEndpoint(res.locals.token, 'internal', 5000)
       const client = await createClient(endpoint, res.locals.token, undefined, 5000)
       try {
@@ -671,11 +1019,19 @@ export function createApp (
         const remote = await api.messageMedia(session, group, id)
         return await new WahaMedia(scoped, request).save(session, id, remote)
       })
-      if (!result) { res.sendStatus(404); return }
+      if (!result) {
+        res.sendStatus(404)
+        return
+      }
       const file = await media.read(session, id)
-      if (file === undefined) { res.sendStatus(404); return }
+      if (file === undefined) {
+        res.sendStatus(404)
+        return
+      }
       const details = await media.details(session, id)
-      if (employee !== undefined && employee !== res.locals.actor) await receiver?.auditAccess(workspace, res.locals.actor, 'WhatsApp group attachment supervision', group)
+      if (employee !== undefined && employee !== res.locals.actor) {
+        await receiver?.auditAccess(workspace, res.locals.actor, 'WhatsApp group attachment supervision', group)
+      }
       res.setHeader('X-WA-Name', encodeURIComponent(details.name))
       res.setHeader('X-WA-Mime', details.mime)
       res.setHeader('X-Content-Type-Options', 'nosniff')
@@ -692,7 +1048,11 @@ export function createApp (
     const session = integration?.data?.wahaSession
     const settings = await workspaceConfig(res.locals.workspace)
     context.settings = settings
-    if (!settings.wahaUrl || !settings.wahaApiKey || !settings.wahaWebhookSecret) {
+    if (
+      (settings.wahaUrl ?? '') === '' ||
+      (settings.wahaApiKey ?? '') === '' ||
+      (settings.wahaWebhookSecret ?? '') === ''
+    ) {
       return { provider: 'waha', connected: false, status: 'UNCONFIGURED' }
     }
     if (typeof session !== 'string' || session !== sessionName(res.locals.workspace, res.locals.socialId)) {
@@ -701,10 +1061,16 @@ export function createApp (
     const waha = new WahaClient(settings, request)
     const { status, phone } = await refreshWaha(session, waha)
     return {
-      provider: 'waha', connected: status === 'WORKING' && !!phone,
-      status, historyState: integration?.data?.wahaHistoryState, historyCount: integration?.data?.wahaHistoryCount,
-      mediaLimitMb: settings.mediaLimitMb ?? 20, phoneNumberId: phone, displayPhone: phone === undefined ? undefined : '•••• ' + phone.slice(-4),
-      screenshotAvailable: withQr && canScreenshot(status) ? supports(await wahaEngine(waha, session), 'screenshot') : undefined,
+      provider: 'waha',
+      connected: status === 'WORKING' && (phone ?? '') !== '',
+      status,
+      historyState: integration?.data?.wahaHistoryState,
+      historyCount: integration?.data?.wahaHistoryCount,
+      mediaLimitMb: settings.mediaLimitMb ?? 20,
+      phoneNumberId: phone,
+      displayPhone: phone === undefined ? undefined : '•••• ' + phone.slice(-4),
+      screenshotAvailable:
+        withQr && canScreenshot(status) ? supports(await wahaEngine(waha, session), 'screenshot') : undefined,
       qr: withQr && status === 'SCAN_QR_CODE' ? await waha.qr(session) : undefined
     }
   }
@@ -712,20 +1078,36 @@ export function createApp (
   app.post('/api/media', (req, res) => {
     void (async () => {
       const { id, employee, channel } = req.body ?? {}
-      if (typeof id !== 'string' || id.length === 0 || id.length > 512) { res.sendStatus(400); return }
+      if (typeof id !== 'string' || id.length === 0 || id.length > 512) {
+        res.sendStatus(400)
+        return
+      }
       const workspace = res.locals.workspace as WorkspaceUuid
       let session = sessionName(workspace, res.locals.socialId)
       let owner = res.locals.actor as AccountUuid
       let linked
       if (employee !== undefined) {
-        if (typeof employee !== 'string' || typeof channel !== 'string' || receiver === undefined ||
-          !await supervisorAllowed(res)) { res.sendStatus(403); return }
+        if (
+          typeof employee !== 'string' ||
+          typeof channel !== 'string' ||
+          receiver === undefined ||
+          !(await supervisorAllowed(res))
+        ) {
+          res.sendStatus(403)
+          return
+        }
         const rows = await receiver.supervisionMessages(workspace, employee as AccountUuid, channel as Ref<Channel>)
-        if (!rows.some((row) => row.mediaId === id)) { res.sendStatus(404); return }
+        if (!rows.some((row) => row.mediaId === id)) {
+          res.sendStatus(404)
+          return
+        }
         const candidates = (await store.list()).filter((item) => item.workspaceUuid === workspace)
         const checks = await Promise.all(candidates.map(async (item) => await receiver.ownsIntegration(item, employee)))
         const entry = candidates[checks.findIndex(Boolean)]
-        if (entry === undefined) { res.sendStatus(404); return }
+        if (entry === undefined) {
+          res.sendStatus(404)
+          return
+        }
         owner = employee as AccountUuid
         linked = entry
         session = sessionName(workspace, entry.socialId)
@@ -734,84 +1116,153 @@ export function createApp (
       let file = await media.read(session, id)
       if (file === undefined && waha !== undefined && receiver !== undefined) {
         const phone = await receiver.mediaPhone(workspace, owner, id)
-        const entry = linked ?? await store.get(workspace, res.locals.socialId)
-        if (phone !== undefined && entry?.data?.wahaSession === session && await receiver.ownsIntegration(entry, owner)) {
+        const entry = linked ?? (await store.get(workspace, res.locals.socialId))
+        if (
+          phone !== undefined &&
+          entry?.data?.wahaSession === session &&
+          (await receiver.ownsIntegration(entry, owner))
+        ) {
           const chat = phone.endsWith('@lid') ? phone : phone + '@c.us'
           const settings = await workspaceConfig(workspace)
-          const imported = await store.wahaRequest(entry, settings, request, async (scoped) => {
-            const remote = await new WahaClient(scoped, request).messageMedia(session, chat, id)
-            return await new WahaMedia(scoped, request).save(session, id, remote)
-          }).catch(() => false)
+          const imported = await store
+            .wahaRequest(entry, settings, request, async (scoped) => {
+              const remote = await new WahaClient(scoped, request).messageMedia(session, chat, id)
+              return await new WahaMedia(scoped, request).save(session, id, remote)
+            })
+            .catch(() => false)
           if (imported) file = await media.read(session, id)
         }
       }
-      if (file === undefined) { res.sendStatus(404); return }
+      if (file === undefined) {
+        res.sendStatus(404)
+        return
+      }
       const details = await media.details(session, id)
       res.setHeader('X-WA-Name', encodeURIComponent(details.name))
       res.setHeader('X-WA-Mime', details.mime)
       res.setHeader('X-Content-Type-Options', 'nosniff')
       res.attachment('whatsapp-attachment.bin').send(file)
-    })().catch((err) => { logFailure(res.req.method + ' ' + res.req.path, err); res.sendStatus(503) })
+    })().catch((err) => {
+      logFailure(res.req.method + ' ' + res.req.path, err)
+      res.sendStatus(503)
+    })
   })
 
   app.post('/api/send-media', express.raw({ type: 'application/octet-stream', limit: '100mb' }), (req, res) => {
-    if (waha === undefined || receiver === undefined) { res.sendStatus(404); return }
+    if (waha === undefined || receiver === undefined) {
+      res.sendStatus(404)
+      return
+    }
     void (async () => {
       const workspace = res.locals.workspace as WorkspaceUuid
       const integration = await store.get(workspace, res.locals.socialId)
       const session = sessionName(workspace, res.locals.socialId)
       const ownPhone = integration?.data?.wahaPhone
-      if (integration?.data?.wahaSession !== session || integration.data?.wahaStatus !== 'WORKING' ||
-        typeof ownPhone !== 'string' || !await receiver.ownsIntegration(integration, res.locals.actor)) {
+      if (
+        integration?.data?.wahaSession !== session ||
+        integration.data?.wahaStatus !== 'WORKING' ||
+        typeof ownPhone !== 'string' ||
+        !(await receiver.ownsIntegration(integration, res.locals.actor))
+      ) {
         res.sendStatus(403)
         return
       }
       const settings = await workspaceConfig(workspace)
-      if (!Buffer.isBuffer(req.body) || req.body.length === 0) { res.sendStatus(400); return }
-      if (req.body.length > (settings.mediaLimitMb ?? 20) * 1024 * 1024) { res.sendStatus(413); return }
+      if (!Buffer.isBuffer(req.body) || req.body.length === 0) {
+        res.sendStatus(400)
+        return
+      }
+      if (req.body.length > (settings.mediaLimitMb ?? 20) * 1024 * 1024) {
+        res.sendStatus(413)
+        return
+      }
       const channel = req.get('X-WA-Channel')
-      if (channel === undefined || channel.length > 512) { res.sendStatus(400); return }
+      if (channel === undefined || channel.length > 512) {
+        res.sendStatus(400)
+        return
+      }
       const group = /^[0-9-]{5,40}@g\.us$/.test(channel)
       const phone = group ? channel : await receiver.attachmentRecipient(workspace, channel as Ref<Channel>)
-      if (phone === undefined || phone === ownPhone) { res.sendStatus(400); return }
+      if (phone === undefined || phone === ownPhone) {
+        res.sendStatus(400)
+        return
+      }
       const endpoint = await getTransactorEndpoint(res.locals.token, 'internal', 5000)
       const user = await createClient(endpoint, res.locals.token, undefined, 5000)
       try {
         const result = await user.domainRequest('whatsapp-media' as OperationDomain, {})
-        if (result.value !== true) { res.sendStatus(403); return }
+        if (result.value !== true) {
+          res.sendStatus(403)
+          return
+        }
       } finally {
         await user.close()
       }
       const mime = req.get('X-WA-Mime') ?? 'application/octet-stream'
-      if (!/^[a-z0-9.+-]+\/[a-z0-9.+-]+$/i.test(mime)) { res.sendStatus(400); return }
+      if (!/^[a-z0-9.+-]+\/[a-z0-9.+-]+$/i.test(mime)) {
+        res.sendStatus(400)
+        return
+      }
       const filename = decodeURIComponent(req.get('X-WA-Name') ?? 'attachment').slice(0, 160)
       const caption = decodeURIComponent(req.get('X-WA-Caption') ?? '').slice(0, 4096)
-      const id = await store.wahaRequest(integration, settings, request,
-        async (scoped) => {
-          const api = new WahaClient(scoped, request)
-          if (group && !(await api.groups(session)).some((entry) => entry.id === phone)) return undefined
-          return await withinNewChatQuota(new WahaClient(settings, request), api, session, group ? phone : phone + '@c.us',
-            async () => await api.sendMedia(session, phone, req.body, mime, filename, caption))
-        })
-      if (id === undefined) { res.sendStatus(403); return }
-      if (group) { res.json({ sent: true }); return }
-      const stored = await media.write(session, id, req.body, { mimetype: mime, filename }).then(() => true).catch(() => false)
+      const id = await store.wahaRequest(integration, settings, request, async (scoped) => {
+        const api = new WahaClient(scoped, request)
+        if (group && !(await api.groups(session)).some((entry) => entry.id === phone)) return undefined
+        return await withinNewChatQuota(
+          new WahaClient(settings, request),
+          api,
+          session,
+          group ? phone : phone + '@c.us',
+          async () => await api.sendMedia(session, phone, req.body, mime, filename, caption)
+        )
+      })
+      if (id === undefined) {
+        res.sendStatus(403)
+        return
+      }
+      if (group) {
+        res.json({ sent: true })
+        return
+      }
+      const stored = await media
+        .write(session, id, req.body, { mimetype: mime, filename })
+        .then(() => true)
+        .catch(() => false)
       await receiver.receive(await receiver.getClient(workspace), integration, {
-        session, outgoing: true, phoneNumberId: ownPhone, phone, wamid: id, name: phone,
-        timestamp: Date.now(), content: caption || mediaPlaceholder(mime), mediaAvailable: stored
+        session,
+        outgoing: true,
+        phoneNumberId: ownPhone,
+        phone,
+        wamid: id,
+        name: phone,
+        timestamp: Date.now(),
+        content: caption !== '' ? caption : mediaPlaceholder(mime),
+        mediaAvailable: stored
       })
       res.json({ sent: true })
-    })().catch((err) => err instanceof FeatureError ? res.status(err.status).json({ code: err.code }) : res.status(503).json({ code: 'Failed' }))
+    })().catch((err) =>
+      err instanceof FeatureError
+        ? res.status(err.status).json({ code: err.code })
+        : res.status(503).json({ code: 'Failed' })
+    )
   })
 
   app.post('/api/history/retry', (_req, res) => {
     void (async () => {
       const connection = await store.get(res.locals.workspace, res.locals.socialId)
-      if (connection?.data?.wahaSession !== sessionName(res.locals.workspace, res.locals.socialId) ||
-        connection.data?.wahaStatus !== 'WORKING') { res.sendStatus(409); return }
+      if (
+        connection?.data?.wahaSession !== sessionName(res.locals.workspace, res.locals.socialId) ||
+        connection.data?.wahaStatus !== 'WORKING'
+      ) {
+        res.sendStatus(409)
+        return
+      }
       onWorking?.()
       res.json({ scheduled: true })
-    })().catch((err) => { logFailure(res.req.method + ' ' + res.req.path, err); res.sendStatus(503) })
+    })().catch((err) => {
+      logFailure(res.req.method + ' ' + res.req.path, err)
+      res.sendStatus(503)
+    })
   })
 
   const pairingRate = new Pacing()
@@ -819,15 +1270,27 @@ export function createApp (
     const context: { settings?: Config } = {}
     void (async () => {
       if (waha === undefined || receiver === undefined) return denied()
-      if (typeof req.body !== 'object' || req.body == null || Object.keys(req.body).some((key) => key !== 'phone')) return denied()
+      if (typeof req.body !== 'object' || req.body == null || Object.keys(req.body).some((key) => key !== 'phone')) {
+        return denied()
+      }
       const phone = phoneNumber(req.body.phone)
       const workspace = res.locals.workspace as WorkspaceUuid
       const session = sessionName(workspace, res.locals.socialId)
       const entry = await store.get(workspace, res.locals.socialId)
-      if (entry?.data?.wahaSession !== session || !await receiver.ownsIntegration(entry, res.locals.actor)) return denied()
-      const client = await createClient(await getTransactorEndpoint(res.locals.token, 'internal', 5000), res.locals.token, undefined, 5000)
-      try { if ((await client.domainRequest('whatsapp-media' as OperationDomain, {})).value !== true) return denied() }
-      finally { await client.close() }
+      if (entry?.data?.wahaSession !== session || !(await receiver.ownsIntegration(entry, res.locals.actor))) {
+        return denied()
+      }
+      const client = await createClient(
+        await getTransactorEndpoint(res.locals.token, 'internal', 5000),
+        res.locals.token,
+        undefined,
+        5000
+      )
+      try {
+        if ((await client.domainRequest('whatsapp-media' as OperationDomain, {})).value !== true) return denied()
+      } finally {
+        await client.close()
+      }
       const settings = await workspaceConfig(workspace)
       context.settings = settings
       const admin = new WahaClient(settings, request)
@@ -835,46 +1298,83 @@ export function createApp (
       // Reserve the rate slot before any WAHA write, so repeated requests cannot create keys; a failed key
       // request gives the slot back so it does not block a retry.
       pairingRate.reserve(session, 30000)
-      const scoped = await admin.createSessionKey(session, true)
-        .catch((err: unknown) => { pairingRate.release(session); throw err })
+      const scoped = await admin.createSessionKey(session, true).catch((err: unknown) => {
+        pairingRate.release(session)
+        throw err
+      })
       try {
         const code = await new WahaClient({ ...settings, wahaApiKey: scoped.key }, request).pairCode(session, phone)
         res.json({ code })
-      } finally { await admin.removeSessionKey(scoped.id).catch((err) => { logFailure('POST /api/pair-code key cleanup', err) }) }
-    })().catch((err) => { sendWahaFailure(res, 'POST /api/pair-code', err, context.settings) })
+      } finally {
+        await admin.removeSessionKey(scoped.id).catch((err) => {
+          logFailure('POST /api/pair-code key cleanup', err)
+        })
+      }
+    })().catch((err) => {
+      sendWahaFailure(res, 'POST /api/pair-code', err, context.settings)
+    })
   })
 
   const screenshotRate = new Pacing()
   app.get('/api/waha-screenshot', (req, res) => {
     const context: { settings?: Config } = {}
     void (async () => {
-      if (!waha || !receiver || Object.keys(req.query).length > 0) return denied()
+      if (waha == null || receiver == null || Object.keys(req.query).length > 0) return denied()
       const workspace = res.locals.workspace as WorkspaceUuid
       const entry = await store.get(workspace, res.locals.socialId)
       const session = sessionName(workspace, res.locals.socialId)
-      if (entry?.data?.wahaSession !== session || !await receiver.ownsIntegration(entry, res.locals.actor)) return denied()
-      const client = await createClient(await getTransactorEndpoint(res.locals.token, 'internal', 5000), res.locals.token, undefined, 5000)
-      try { if ((await client.domainRequest('whatsapp-media' as OperationDomain, { read: true })).value !== true) return denied() }
-      finally { await client.close() }
+      if (entry?.data?.wahaSession !== session || !(await receiver.ownsIntegration(entry, res.locals.actor))) {
+        return denied()
+      }
+      const client = await createClient(
+        await getTransactorEndpoint(res.locals.token, 'internal', 5000),
+        res.locals.token,
+        undefined,
+        5000
+      )
+      try {
+        if ((await client.domainRequest('whatsapp-media' as OperationDomain, { read: true })).value !== true) {
+          return denied()
+        }
+      } finally {
+        await client.close()
+      }
       const settings = await workspaceConfig(workspace)
       context.settings = settings
       const api = new WahaClient(settings, request)
       if (!canScreenshot((await api.status(session))?.status)) return denied()
       if (!supports(await wahaEngine(api, session), 'screenshot')) return unsupported()
       screenshotRate.reserve(session, 10_000)
-      const image = await withWahaControlKey(settings, request, session, async (scoped) => await scoped.screenshot(session))
+      const image = await withWahaControlKey(
+        settings,
+        request,
+        session,
+        async (scoped) => await scoped.screenshot(session)
+      )
       if (!canScreenshot((await api.status(session))?.status)) return denied()
-      await receiver.auditAccess(workspace, res.locals.actor, 'viewed own WhatsApp session screenshot · •••• ' + String(entry.data?.wahaPhone ?? '').slice(-4))
+      await receiver.auditAccess(
+        workspace,
+        res.locals.actor,
+        'viewed own WhatsApp session screenshot · •••• ' + String(entry.data?.wahaPhone ?? '').slice(-4)
+      )
       res.json({ image })
-    })().catch((err) => { sendWahaFailure(res, 'GET /api/waha-screenshot', err, context.settings) })
+    })().catch((err) => {
+      sendWahaFailure(res, 'GET /api/waha-screenshot', err, context.settings)
+    })
   })
 
   app.get('/api/qr', (_req, res) => {
-    if (waha === undefined) { res.sendStatus(404); return }
+    if (waha === undefined) {
+      res.sendStatus(404)
+      return
+    }
     // Only the authenticated user's integration can be loaded. The API accepts no session selector.
     const context: { settings?: Config } = {}
-    void wahaState(res, true, context).then((state) => res.json(state))
-      .catch((err) => { sendWahaFailure(res, 'GET /api/qr', err, context.settings) })
+    void wahaState(res, true, context)
+      .then((state) => res.json(state))
+      .catch((err) => {
+        sendWahaFailure(res, 'GET /api/qr', err, context.settings)
+      })
   })
   app.get('/api/key', (_req, res) => {
     res.json(encryption.createChallenge(res.locals.owner))
@@ -882,8 +1382,11 @@ export function createApp (
   app.get('/api/connection', (_req, res) => {
     if (waha !== undefined) {
       const context: { settings?: Config } = {}
-      void wahaState(res, false, context).then((state) => res.json(state))
-        .catch((err) => { sendWahaFailure(res, 'GET /api/connection', err, context.settings) })
+      void wahaState(res, false, context)
+        .then((state) => res.json(state))
+        .catch((err) => {
+          sendWahaFailure(res, 'GET /api/connection', err, context.settings)
+        })
       return
     }
     void store
@@ -914,24 +1417,33 @@ export function createApp (
       .then(async (entries) => {
         const summaries = await Promise.all(
           entries
-            .filter((entry) => entry.workspaceUuid === res.locals.workspace &&
-              (waha === undefined ? entry.data?.phoneNumberId !== undefined : entry.data?.wahaSession !== undefined))
-            .map(async (entry) => waha !== undefined ? {
-              person: entry.socialId,
-              provider: 'waha',
-              displayPhone: entry.data?.wahaDisplayPhone,
-              connectedOn: entry.data?.wahaConnectedOn,
-              status: entry.data?.wahaStatus
-            } : ({
-              person: entry.socialId,
-              phoneNumberId: entry.data?.phoneNumberId,
-              connectedOn: entry.data?.connectedOn,
-              displayPhone: entry.data?.displayPhone,
-              ...(await meta.status({
-                workspace: res.locals.workspace, socialId: entry.socialId,
-                phoneNumberId: entry.data?.phoneNumberId, token: await store.accessToken(entry)
-              }))
-            }))
+            .filter(
+              (entry) =>
+                entry.workspaceUuid === res.locals.workspace &&
+                (waha === undefined ? entry.data?.phoneNumberId !== undefined : entry.data?.wahaSession !== undefined)
+            )
+            .map(async (entry) =>
+              waha !== undefined
+                ? {
+                    person: entry.socialId,
+                    provider: 'waha',
+                    displayPhone: entry.data?.wahaDisplayPhone,
+                    connectedOn: entry.data?.wahaConnectedOn,
+                    status: entry.data?.wahaStatus
+                  }
+                : {
+                    person: entry.socialId,
+                    phoneNumberId: entry.data?.phoneNumberId,
+                    connectedOn: entry.data?.connectedOn,
+                    displayPhone: entry.data?.displayPhone,
+                    ...(await meta.status({
+                      workspace: res.locals.workspace,
+                      socialId: entry.socialId,
+                      phoneNumberId: entry.data?.phoneNumberId,
+                      token: await store.accessToken(entry)
+                    }))
+                  }
+            )
         )
         res.json(summaries)
       })
@@ -941,7 +1453,10 @@ export function createApp (
       })
   })
   app.get('/api/templates', (_req, res) => {
-    if (waha !== undefined) { res.json({ templates: [] }); return }
+    if (waha !== undefined) {
+      res.json({ templates: [] })
+      return
+    }
     void (async () => {
       const integration = await store.get(res.locals.workspace, res.locals.socialId)
       const wabaId = integration?.data?.wabaId
@@ -972,9 +1487,20 @@ export function createApp (
         try {
           const settings = await workspaceConfig(res.locals.workspace)
           context.settings = settings
-          if (!settings.wahaUrl || !settings.wahaApiKey || !settings.wahaWebhookSecret) {
-            console.error('whatsapp POST /api/connection refused: WAHA is not configured (address set: ' + String(Boolean(settings.wahaUrl)) +
-              ', key set: ' + String(Boolean(settings.wahaApiKey)) + ', webhook secret set: ' + String(Boolean(settings.wahaWebhookSecret)) + ')')
+          if (
+            (settings.wahaUrl ?? '') === '' ||
+            (settings.wahaApiKey ?? '') === '' ||
+            (settings.wahaWebhookSecret ?? '') === ''
+          ) {
+            console.error(
+              'whatsapp POST /api/connection refused: WAHA is not configured (address set: ' +
+                String(Boolean(settings.wahaUrl)) +
+                ', key set: ' +
+                String(Boolean(settings.wahaApiKey)) +
+                ', webhook secret set: ' +
+                String(Boolean(settings.wahaWebhookSecret)) +
+                ')'
+            )
             res.status(503).json({ code: 'Unavailable' })
             return
           }
@@ -1002,8 +1528,11 @@ export function createApp (
       }
       try {
         const integration = await meta.bind({
-          workspace: res.locals.workspace, socialId: res.locals.socialId,
-          phoneNumberId: req.body.phoneNumberId, wabaId: req.body.wabaId, token
+          workspace: res.locals.workspace,
+          socialId: res.locals.socialId,
+          phoneNumberId: req.body.phoneNumberId,
+          wabaId: req.body.wabaId,
+          token
         })
         res.json({ connected: true, phoneNumberId: integration.data?.phoneNumberId, wabaId: integration.data?.wabaId })
       } catch (err) {
@@ -1023,20 +1552,27 @@ export function createApp (
         if (connection !== undefined && session === sessionName(res.locals.workspace, res.locals.socialId)) {
           // WAHA cleanup is best effort: a broken WAHA link (unreachable, key rejected, session gone)
           // must never block unlinking. A short timeout keeps the answer within the page's wait.
-          const settings = await workspaceConfig(res.locals.workspace)
-            .catch((err) => { logFailure('DELETE /api/connection settings', err); return undefined })
+          const settings = await workspaceConfig(res.locals.workspace).catch((err) => {
+            logFailure('DELETE /api/connection settings', err)
+            return undefined
+          })
           if (settings !== undefined) {
             const admin = new WahaClient({ ...settings, wahaTimeoutMs: 4000 }, request)
-            await store.revokeWahaKey(connection, admin)
-              .catch((err) => { logFailure('DELETE /api/connection WAHA key revoke', err, settings) })
+            await store.revokeWahaKey(connection, admin).catch((err) => {
+              logFailure('DELETE /api/connection WAHA key revoke', err, settings)
+            })
             // Logout and delete get 5 s each: with the 4 s revoke this stays inside the page's 15 s wait.
-            await new WahaClient({ ...settings, wahaTimeoutMs: 5000 }, request).disconnect(session)
-              .catch((err) => { logFailure('DELETE /api/connection WAHA logout', err, settings) })
+            await new WahaClient({ ...settings, wahaTimeoutMs: 5000 }, request).disconnect(session).catch((err) => {
+              logFailure('DELETE /api/connection WAHA logout', err, settings)
+            })
           }
         }
         await store.disconnectWaha(res.locals.workspace, res.locals.socialId)
         res.json({ connected: false })
-      })().catch((err) => { logFailure(res.req.method + ' ' + res.req.path, err); res.status(503).json({ code: 'Failed' }) })
+      })().catch((err) => {
+        logFailure(res.req.method + ' ' + res.req.path, err)
+        res.status(503).json({ code: 'Failed' })
+      })
       return
     }
     void meta

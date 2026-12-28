@@ -42,7 +42,14 @@ export function planIssue (rows: ShortageRow[], materials: Material[]): IssuePla
     }
     const candidates = matches.get(row.code) ?? []
     if (candidates.length !== 1 || (counts.get(row.code) ?? 0) > 1) {
-      skipped.push({ row, reasons: [candidates.length === 0 ? 'Material not found in stock' : 'Material code appears more than once; cannot tell which material to issue'] })
+      skipped.push({
+        row,
+        reasons: [
+          candidates.length === 0
+            ? 'Material not found in stock'
+            : 'Material code appears more than once; cannot tell which material to issue'
+        ]
+      })
       continue
     }
     const material = candidates[0]
@@ -59,7 +66,9 @@ export function planIssue (rows: ShortageRow[], materials: Material[]): IssuePla
     const movement = planMovement(material.stock, 'out', quantity)
     if ('error' in movement) {
       const reasons =
-        movement.error === 'Insufficient' ? ['Not enough stock; calculate again'] : ['Invalid issue quantity; it must be above 0 with at most 3 decimal places']
+        movement.error === 'Insufficient'
+          ? ['Not enough stock; calculate again']
+          : ['Invalid issue quantity; it must be above 0 with at most 3 decimal places']
       skipped.push({ row, reasons })
       continue
     }

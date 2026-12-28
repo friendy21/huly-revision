@@ -65,10 +65,11 @@ function olderThan (version: string, minimum: number[]): boolean {
 
 /** One startup line naming the WAHA in use and whether it accepts the configured key (never the key). */
 async function checkWaha (): Promise<void> {
-  if (config.provider !== 'waha' || !config.wahaUrl || !config.wahaApiKey) return
+  const { provider, wahaUrl, wahaApiKey } = config
+  if (provider !== 'waha' || wahaUrl === undefined || wahaUrl === '' || (wahaApiKey ?? '') === '') return
   let host: string
   try {
-    host = new URL(config.wahaUrl).host
+    host = new URL(wahaUrl).host
   } catch {
     console.error('whatsapp: WHATSAPP_WAHA_URL is not a valid URL')
     return
@@ -76,15 +77,23 @@ async function checkWaha (): Promise<void> {
   try {
     const { version, engine, tier } = await new WahaClient({ ...config, wahaTimeoutMs: 5000 }).serverVersion()
     const details = [tier, engine].filter((value) => value !== undefined).join('/')
-    console.log(`whatsapp: WAHA ${version ?? '(unknown version)'}${details === '' ? '' : ' ' + details} at ${host}, key accepted`)
+    console.log(
+      `whatsapp: WAHA ${version ?? '(unknown version)'}${details === '' ? '' : ' ' + details} at ${host}, key accepted`
+    )
     if (version !== undefined && olderThan(version, minimumWaha)) {
-      console.warn(`whatsapp: WAHA ${version} is older than ${minimumWaha.join('.')}; per-session names and keys need ${minimumWaha.join('.')} or later`)
+      console.warn(
+        `whatsapp: WAHA ${version} is older than ${minimumWaha.join('.')}; per-session names and keys need ${minimumWaha.join('.')} or later`
+      )
     }
   } catch (err) {
-    const cause = err instanceof WahaKeyRejected ? 'key rejected HTTP ' + String(err.status ?? '401/403')
-      : err instanceof WahaUnreachable ? err.reason
-        : err instanceof WahaHttpError ? err.message.replace(/^WAHA /, '')
-          : 'check failed: ' + (err instanceof Error ? err.name : 'unknown error')
+    const cause =
+      err instanceof WahaKeyRejected
+        ? 'key rejected HTTP ' + String(err.status ?? '401/403')
+        : err instanceof WahaUnreachable
+          ? err.reason
+          : err instanceof WahaHttpError
+            ? err.message.replace(/^WAHA /, '')
+            : 'check failed: ' + (err instanceof Error ? err.name : 'unknown error')
     console.error(`whatsapp: WAHA at ${host} ${cause}`)
   }
 }
@@ -116,7 +125,19 @@ async function main (): Promise<void> {
   outgoing.start()
   const history = new WahaHistory(config, store, receiver)
   history.start()
-  const server = createApp(config, store, inbox, fetch, async (entry) => await receiver.notifyDisconnected(entry), receiver, () => history.wake()).listen(config.port, () => {
+  const server = createApp(
+    config,
+    store,
+    inbox,
+    fetch,
+    async (entry) => {
+      await receiver.notifyDisconnected(entry)
+    },
+    receiver,
+    () => {
+      history.wake()
+    }
+  ).listen(config.port, () => {
     console.log('WhatsApp service started', { port: config.port })
   })
   const shutdown = (): void => {

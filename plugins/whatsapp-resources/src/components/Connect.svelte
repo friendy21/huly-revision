@@ -16,14 +16,20 @@
 -->
 <script lang="ts">
   import WahaControls from './WahaControls.svelte'
-  import { WorkSurface } from '@hcengineering/ui'
+  import { WorkSurface, Button, Label, languageStore } from '@hcengineering/ui'
   import { createEventDispatcher, onDestroy } from 'svelte'
-  import { Button, Label, languageStore } from '@hcengineering/ui'
   import type { IntlString } from '@hcengineering/platform'
   import type { Integration } from '@hcengineering/account-client'
   import whatsapp from '@hcengineering/whatsapp'
   import {
-    request, ConnectionError, describeFailure, getConnection, getWahaQr, saveConnection, startWahaConnection, type ConnectionState
+    request,
+    ConnectionError,
+    describeFailure,
+    getConnection,
+    getWahaQr,
+    saveConnection,
+    startWahaConnection,
+    type ConnectionState
   } from '../api'
 
   export let standalone = false
@@ -58,7 +64,8 @@
     waits.clear()
   })
 
-  const failureLabel = (err: unknown): IntlString => err instanceof ConnectionError ? err.label : whatsapp.string.Failed
+  const failureLabel = (err: unknown): IntlString =>
+    err instanceof ConnectionError ? err.label : whatsapp.string.Failed
 
   async function sleep (ms: number): Promise<void> {
     await new Promise<void>((resolve) => {
@@ -105,7 +112,11 @@
       if (failures === 1) console.warn('WhatsApp pairing check failed:', describeFailure(err))
       delay = Math.min(1000 * 2 ** failures, 15000)
     } finally {
-      if (!disposed && loop === run && delay !== undefined) timer = setTimeout(() => { void poll(loop) }, delay)
+      if (!disposed && loop === run && delay !== undefined) {
+        timer = setTimeout(() => {
+          void poll(loop)
+        }, delay)
+      }
     }
   }
 
@@ -118,7 +129,7 @@
   let pairCode = ''
   let pairFailure = false
   let pairReason: IntlString | undefined
-  $: L = (zh: string, en: string): string => $languageStore === 'zh' ? zh : en
+  $: L = (zh: string, en: string): string => ($languageStore === 'zh' ? zh : en)
   $: if (state?.connected || state?.screenshotAvailable === undefined) {
     screenshot = undefined
     screenshotFailure = false
@@ -126,21 +137,28 @@
 
   async function viewScreenshot (): Promise<void> {
     if (screenshotBusy || state?.connected || state?.screenshotAvailable !== true || screenshotUnsupported) return
-    if (screenshot !== undefined) { screenshot = undefined; return }
+    if (screenshot !== undefined) {
+      screenshot = undefined
+      return
+    }
     screenshotFailure = false
     screenshotBusy = true
-    try { screenshot = (await request<{ image: string }>('waha-screenshot')).image }
-    catch (err) {
+    try {
+      screenshot = (await request<{ image: string }>('waha-screenshot')).image
+    } catch (err) {
       if (err instanceof ConnectionError && err.code === 'Unsupported') screenshotUnsupported = true
       else screenshotFailure = true
-    } finally { screenshotBusy = false }
+    } finally {
+      screenshotBusy = false
+    }
   }
 
   // A new session needs a few seconds before WAHA accepts a pairing code: wait (at most 20 s) for the QR stage.
   async function waitForQrStage (): Promise<void> {
     const deadline = Date.now() + 20000
-    while (!disposed && Date.now() < deadline && state?.status !== 'SCAN_QR_CODE' && state?.connected !== true &&
-      !['FAILED', 'STOPPED', 'CONFLICT'].includes(state?.status ?? '')) {
+    while (Date.now() < deadline) {
+      if (disposed || state?.connected === true) return
+      if (['SCAN_QR_CODE', 'FAILED', 'STOPPED', 'CONFLICT'].includes(state?.status ?? '')) return
       await sleep(1000)
     }
   }
@@ -180,7 +198,9 @@
       console.warn('WhatsApp pairing code failed:', describeFailure(err))
       // Starting failed after polling was stopped: keep following a session that is still pairing.
       if (stopped && !disposed && state?.provider === 'waha' && pairing.includes(state.status ?? '')) startPolling()
-    } finally { busy = false }
+    } finally {
+      busy = false
+    }
   }
 
   // Without an answer the provider is unknown. When it is or may be WAHA, the pairing controls stay,
@@ -236,7 +256,10 @@
           error = failureLabel(err)
           console.warn('WhatsApp pairing start failed:', describeFailure(err))
           // The session may have started although the answer failed or timed out: keep checking.
-          if (!(err instanceof ConnectionError) || (err.label !== whatsapp.string.Forbidden && !finalStartCodes.includes(err.code ?? ''))) {
+          if (
+            !(err instanceof ConnectionError) ||
+            (err.label !== whatsapp.string.Forbidden && !finalStartCodes.includes(err.code ?? ''))
+          ) {
             startPolling()
           }
           return
@@ -260,132 +283,206 @@
 </script>
 
 <WorkSurface>
-<WahaControls>
-<form class="whatsapp-connect" on:submit|preventDefault={save}>
-  <h2><Label label={whatsapp.string.Whatsapp} /></h2>
-  <p><Label label={whatsapp.string.SupervisionBindingHint} /></p>
-  {#if state?.provider === 'waha'}
-    <p><Label label={whatsapp.string.WahaRisk} /></p>
-    {#if state.connected}
-      <p><Label label={whatsapp.string.Connected} /> {state.displayPhone ?? ''}</p>
-    {:else if state.status === 'UNCONFIGURED'}
-      <p role="status"><Label label={whatsapp.string.Unavailable} /></p>
-    {:else if state.status === 'CONFLICT'}
-      <p role="alert"><Label label={whatsapp.string.Conflict} /></p>
-    {:else if state.status === 'PASSKEY_REQUIRED' || state.status === 'PASSKEY_CONFIRMATION_REQUIRED'}
-      <p role="status">{L('请在手机上确认这次连接。确认后这里会自动更新。', 'Confirm the link on your phone. This page updates by itself once you confirm.')}</p>
-    {:else if state.qr}
-      <p><Label label={whatsapp.string.WahaScan} /></p>
-      <img class="waha-qr" alt="" src={'data:image/png;base64,' + state.qr} />
-    {:else if state.status === 'STARTING' || state.status === 'SCAN_QR_CODE'}
-      <p role="status"><Label label={whatsapp.string.WahaWaiting} /></p>
-    {:else if state.status}
-      <p role="status"><Label label={whatsapp.string.WahaDisconnected} /></p>
-    {/if}
-    {#if standalone && !state.connected && state.screenshotAvailable !== undefined}
-      <button type="button" class="work-surface-button" disabled={screenshotBusy || screenshotUnsupported || !state.screenshotAvailable}
-        title={screenshotUnsupported || !state.screenshotAvailable ? L('当前 WhatsApp 服务不支持', 'Unavailable on this WhatsApp service') : undefined}
-        aria-expanded={screenshot !== undefined} on:click={viewScreenshot}>
-        {screenshot === undefined ? L('看 WhatsApp 那边的画面', 'View the WhatsApp session screen') : L('隐藏画面', 'Hide the screen')}
-      </button>
-      {#if screenshot}<img class="session-screen" src={screenshot} alt={L('自己的 WhatsApp 会话画面', 'Your WhatsApp session screen')} />{/if}
-      {#if screenshotFailure}<p class="error" role="status">{L('暂时看不到画面，请稍后再试。', 'Could not view the screen. Try again later.')}</p>{/if}
-    {/if}
-    {#if standalone && !state.connected && state.status !== 'UNCONFIGURED'}
-      <button class="work-surface-button" type="button" aria-expanded={pair} on:click={() => { pair = !pair; pairCode = '' }}>{L('用验证码配对', 'Pair with a code')}</button>
-      {#if pair}
-        <label>{L('手机号（含国家区号）', 'Phone number with country code')}<input class="waha-field" type="tel" bind:value={number} /></label>
-        <button class="work-surface-button" type="button" disabled={busy || !number.trim()} on:click={requestCode}>{L('取得验证码', 'Get pairing code')}</button>
-        {#if pairCode}
-          <p role="status"><strong class="pair-code">{pairCode.slice(0, 4)}-{pairCode.slice(4)}</strong> {L('手机打开「已连接的设备」→「用电话号码连接」，输入此码。', 'Open Linked devices → Link with phone number on your phone and enter this code.')}</p>
+  <WahaControls>
+    <form class="whatsapp-connect" on:submit|preventDefault={save}>
+      <h2><Label label={whatsapp.string.Whatsapp} /></h2>
+      <p><Label label={whatsapp.string.SupervisionBindingHint} /></p>
+      {#if state?.provider === 'waha'}
+        <p><Label label={whatsapp.string.WahaRisk} /></p>
+        {#if state.connected}
+          <p><Label label={whatsapp.string.Connected} /> {state.displayPhone ?? ''}</p>
+        {:else if state.status === 'UNCONFIGURED'}
+          <p role="status"><Label label={whatsapp.string.Unavailable} /></p>
+        {:else if state.status === 'CONFLICT'}
+          <p role="alert"><Label label={whatsapp.string.Conflict} /></p>
+        {:else if state.status === 'PASSKEY_REQUIRED' || state.status === 'PASSKEY_CONFIRMATION_REQUIRED'}
+          <p role="status">
+            {L(
+              '请在手机上确认这次连接。确认后这里会自动更新。',
+              'Confirm the link on your phone. This page updates by itself once you confirm.'
+            )}
+          </p>
+        {:else if state.qr}
+          <p><Label label={whatsapp.string.WahaScan} /></p>
+          <img class="waha-qr" alt="" src={'data:image/png;base64,' + state.qr} />
+        {:else if state.status === 'STARTING' || state.status === 'SCAN_QR_CODE'}
+          <p role="status"><Label label={whatsapp.string.WahaWaiting} /></p>
+        {:else if state.status}
+          <p role="status"><Label label={whatsapp.string.WahaDisconnected} /></p>
         {/if}
-        {#if pairFailure}
-          <p role="alert">{L('暂时取不到验证码，请等候后重试或用二维码。', 'Could not get a code. Wait and retry or use the QR code.')}
-            {#if pairReason !== undefined}<Label label={pairReason} />{/if}</p>
+        {#if standalone && !state.connected && state.screenshotAvailable !== undefined}
+          <button
+            type="button"
+            class="work-surface-button"
+            disabled={screenshotBusy || screenshotUnsupported || !state.screenshotAvailable}
+            title={screenshotUnsupported || !state.screenshotAvailable
+              ? L('当前 WhatsApp 服务不支持', 'Unavailable on this WhatsApp service')
+              : undefined}
+            aria-expanded={screenshot !== undefined}
+            on:click={viewScreenshot}
+          >
+            {screenshot === undefined
+              ? L('看 WhatsApp 那边的画面', 'View the WhatsApp session screen')
+              : L('隐藏画面', 'Hide the screen')}
+          </button>
+          {#if screenshot}<img
+              class="session-screen"
+              src={screenshot}
+              alt={L('自己的 WhatsApp 会话画面', 'Your WhatsApp session screen')}
+            />{/if}
+          {#if screenshotFailure}<p class="error" role="status">
+              {L('暂时看不到画面，请稍后再试。', 'Could not view the screen. Try again later.')}
+            </p>{/if}
         {/if}
+        {#if standalone && !state.connected && state.status !== 'UNCONFIGURED'}
+          <button
+            class="work-surface-button"
+            type="button"
+            aria-expanded={pair}
+            on:click={() => {
+              pair = !pair
+              pairCode = ''
+            }}>{L('用验证码配对', 'Pair with a code')}</button
+          >
+          {#if pair}
+            <label
+              >{L('手机号（含国家区号）', 'Phone number with country code')}<input
+                class="waha-field"
+                type="tel"
+                bind:value={number}
+              /></label
+            >
+            <button class="work-surface-button" type="button" disabled={busy || !number.trim()} on:click={requestCode}
+              >{L('取得验证码', 'Get pairing code')}</button
+            >
+            {#if pairCode}
+              <p role="status">
+                <strong class="pair-code">{pairCode.slice(0, 4)}-{pairCode.slice(4)}</strong>
+                {L(
+                  '手机打开「已连接的设备」→「用电话号码连接」，输入此码。',
+                  'Open Linked devices → Link with phone number on your phone and enter this code.'
+                )}
+              </p>
+            {/if}
+            {#if pairFailure}
+              <p role="alert">
+                {L(
+                  '暂时取不到验证码，请等候后重试或用二维码。',
+                  'Could not get a code. Wait and retry or use the QR code.'
+                )}
+                {#if pairReason !== undefined}<Label label={pairReason} />{/if}
+              </p>
+            {/if}
+          {/if}
+        {/if}
+        {#if error !== undefined}<p class="error" role="alert"><Label label={error} /></p>{/if}
+        <div class="buttons">
+          {#if checkFailed}
+            <Button disabled={busy} on:click={retry}><span slot="content">{L('重试', 'Retry')}</span></Button>
+          {/if}
+          <Button
+            label={state.connected ? whatsapp.string.Save : whatsapp.string.Cancel}
+            on:click={() => dispatch('close', { connected: state?.connected })}
+          />
+          {#if !state.connected && state.status !== 'UNCONFIGURED'}
+            <Button
+              label={state.status === 'FAILED' ? whatsapp.string.WahaRefreshQr : whatsapp.string.Connect}
+              kind="primary"
+              disabled={busy}
+              on:click={save}
+            />
+          {/if}
+        </div>
+      {:else if state !== undefined}
+        <label>
+          <span><Label label={whatsapp.string.PhoneNumberId} /></span>
+          <input
+            class="waha-field"
+            name="phoneNumberId"
+            bind:value={phoneNumberId}
+            inputmode="numeric"
+            pattern="[0-9]+"
+            required
+            disabled={busy || error === whatsapp.string.Unavailable || connected}
+          />
+        </label>
+        <label>
+          <span><Label label={whatsapp.string.WabaId} /></span>
+          <input
+            class="waha-field"
+            name="wabaId"
+            bind:value={wabaId}
+            inputmode="numeric"
+            pattern="[0-9]+"
+            required
+            disabled={busy || error === whatsapp.string.Unavailable || connected}
+          />
+        </label>
+        <label>
+          <span><Label label={whatsapp.string.AccessToken} /></span>
+          <input
+            class="waha-field"
+            name="accessToken"
+            type="password"
+            bind:value={token}
+            autocomplete="off"
+            spellcheck="false"
+            required={!connected}
+            disabled={busy}
+          />
+        </label>
+        {#if connected}<small><Label label={whatsapp.string.TokenHint} /></small>{/if}
+        {#if webhook !== ''}
+          <label>
+            <span><Label label={whatsapp.string.Webhook} /></span>
+            <input class="waha-field" aria-label="Webhook" value={webhook} readonly />
+          </label>
+        {/if}
+        {#if error !== undefined}<p class="error" role="alert"><Label label={error} /></p>{/if}
+        <div class="buttons">
+          <Button label={whatsapp.string.Cancel} disabled={busy} on:click={() => dispatch('close')} />
+          <Button
+            label={connected ? whatsapp.string.Save : whatsapp.string.Connect}
+            kind="primary"
+            loading={busy}
+            disabled={busy ||
+              error === whatsapp.string.Unavailable ||
+              !/^[0-9]+$/.test(phoneNumberId) ||
+              !/^[0-9]+$/.test(wabaId) ||
+              (!connected && token.trim() === '')}
+            on:click={save}
+          />
+        </div>
+      {:else if error !== undefined}
+        <p role="alert"><Label label={error} /></p>
+        <div class="buttons">
+          <Button disabled={busy} on:click={retry}><span slot="content">{L('重试', 'Retry')}</span></Button>
+          <Button label={whatsapp.string.Cancel} on:click={() => dispatch('close')} />
+        </div>
       {/if}
-    {/if}
-    {#if error !== undefined}<p class="error" role="alert"><Label label={error} /></p>{/if}
-    <div class="buttons">
-      {#if checkFailed}
-        <Button disabled={busy} on:click={retry}><span slot="content">{L('重试', 'Retry')}</span></Button>
-      {/if}
-      <Button label={state.connected ? whatsapp.string.Save : whatsapp.string.Cancel} on:click={() => dispatch('close', { connected: state?.connected })} />
-      {#if !state.connected && state.status !== 'UNCONFIGURED'}
-        <Button label={state.status === 'FAILED' ? whatsapp.string.WahaRefreshQr : whatsapp.string.Connect} kind="primary" disabled={busy} on:click={save} />
-      {/if}
-    </div>
-  {:else if state !== undefined}
-  <label>
-    <span><Label label={whatsapp.string.PhoneNumberId} /></span>
-    <input class="waha-field"
-      name="phoneNumberId"
-      bind:value={phoneNumberId}
-      inputmode="numeric"
-      pattern="[0-9]+"
-      required
-      disabled={busy || error === whatsapp.string.Unavailable || connected}
-    />
-  </label>
-  <label>
-    <span><Label label={whatsapp.string.WabaId} /></span>
-    <input class="waha-field"
-      name="wabaId"
-      bind:value={wabaId}
-      inputmode="numeric"
-      pattern="[0-9]+"
-      required
-      disabled={busy || error === whatsapp.string.Unavailable || connected}
-    />
-  </label>
-  <label>
-    <span><Label label={whatsapp.string.AccessToken} /></span>
-    <input class="waha-field"
-      name="accessToken"
-      type="password"
-      bind:value={token}
-      autocomplete="off"
-      spellcheck="false"
-      required={!connected}
-      disabled={busy}
-    />
-  </label>
-  {#if connected}<small><Label label={whatsapp.string.TokenHint} /></small>{/if}
-  {#if webhook !== ''}
-    <label>
-      <span><Label label={whatsapp.string.Webhook} /></span>
-      <input class="waha-field" aria-label="Webhook" value={webhook} readonly />
-    </label>
-  {/if}
-  {#if error !== undefined}<p class="error" role="alert"><Label label={error} /></p>{/if}
-  <div class="buttons">
-    <Button label={whatsapp.string.Cancel} disabled={busy} on:click={() => dispatch('close')} />
-    <Button
-      label={connected ? whatsapp.string.Save : whatsapp.string.Connect}
-      kind="primary"
-      loading={busy}
-      disabled={busy || error === whatsapp.string.Unavailable ||
-        !/^[0-9]+$/.test(phoneNumberId) ||
-        !/^[0-9]+$/.test(wabaId) ||
-        (!connected && token.trim() === '')}
-      on:click={save}
-    />
-  </div>
-  {:else if error !== undefined}
-    <p role="alert"><Label label={error} /></p>
-    <div class="buttons">
-      <Button disabled={busy} on:click={retry}><span slot="content">{L('重试', 'Retry')}</span></Button>
-      <Button label={whatsapp.string.Cancel} on:click={() => dispatch('close')} />
-    </div>
-  {/if}
-</form>
-</WahaControls>
+    </form>
+  </WahaControls>
 </WorkSurface>
 
 <style>
-  .pair-code { display: block; margin-block: .6rem; font-size: 1.8rem; letter-spacing: .14em; color: var(--theme-heading); }
-  .session-screen { display: block; max-width: 100%; max-height: 24rem; object-fit: contain; margin-top: .6rem; }
-  .waha-qr { width: min(16rem, 100%); height: auto; }
+  .pair-code {
+    display: block;
+    margin-block: 0.6rem;
+    font-size: 1.8rem;
+    letter-spacing: 0.14em;
+    color: var(--theme-heading);
+  }
+  .session-screen {
+    display: block;
+    max-width: 100%;
+    max-height: 24rem;
+    object-fit: contain;
+    margin-top: 0.6rem;
+  }
+  .waha-qr {
+    width: min(16rem, 100%);
+    height: auto;
+  }
   .whatsapp-connect {
     width: min(28rem, 90vw);
     padding: 1.5rem;

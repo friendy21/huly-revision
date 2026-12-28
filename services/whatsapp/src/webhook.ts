@@ -115,7 +115,10 @@ export function parseWebhook (payload: unknown): WebhookBatch {
           wamid: status.id,
           status: status.status,
           errorCode: status.errors?.[0]?.code !== undefined ? String(status.errors[0].code) : undefined,
-          errorMessage: status.status === 'failed' ? 'The message could not be sent. Check the account configuration or try again later.' : undefined
+          errorMessage:
+            status.status === 'failed'
+              ? 'The message could not be sent. Check the account configuration or try again later.'
+              : undefined
         })
       }
     }

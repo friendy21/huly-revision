@@ -707,8 +707,7 @@ export interface AddSessionActive {
 }
 
 export type GetWorkspaceResponse =
-  | { upgrade: true, progress?: number }
-  | { error: any, terminate?: boolean, specialError?: 'archived' | 'migration' }
+  { upgrade: true, progress?: number } | { error: any, terminate?: boolean, specialError?: 'archived' | 'migration' }
 
 export type AddSessionResponse = AddSessionActive | GetWorkspaceResponse
 
@@ -740,6 +739,8 @@ export interface SessionManager {
   close: (ctx: MeasureContext, ws: ConnectionSocket, workspaceId: WorkspaceUuid) => Promise<void>
 
   forceClose: (wsId: WorkspaceUuid, ignoreSocket?: ConnectionSocket) => Promise<void>
+  /** Auraplex: closes every connection of one person, e.g. after a password reset. */
+  closeAccountSessions: (ctx: MeasureContext, account: AccountUuid) => Promise<number>
 
   forceMaintenance: (ctx: MeasureContext, workspaceId: WorkspaceUuid) => Promise<void>
 

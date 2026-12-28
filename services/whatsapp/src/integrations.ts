@@ -15,7 +15,13 @@
 
 import type { AccountClient, Integration, IntegrationKey } from '@hcengineering/account-client'
 import { whatsappIntegrationKind } from '@hcengineering/whatsapp'
-import { type WhatsappHours, type WhatsappReply, type IntegrationKind, type PersonId, type WorkspaceUuid } from '@hcengineering/core'
+import {
+  type WhatsappHours,
+  type WhatsappReply,
+  type IntegrationKind,
+  type PersonId,
+  type WorkspaceUuid
+} from '@hcengineering/core'
 import { sessionName, WahaClient, WahaKeyRejected } from './waha'
 import type { Config } from './config'
 import { changeSettings, type ServiceSettings } from './serviceSettings'
@@ -52,11 +58,14 @@ export class ConnectionStore {
 
   async serviceSettings (workspace: WorkspaceUuid, section = 'settings'): Promise<ServiceSettings> {
     const record = await this.account.getIntegrationSecret({ ...this.settingsKey(workspace), key: section })
-    return record == null ? {} : JSON.parse(record.secret) as ServiceSettings
+    return record == null ? {} : (JSON.parse(record.secret) as ServiceSettings)
   }
 
   async saveServiceSettings (
-    workspace: WorkspaceUuid, patch: unknown, members: Set<string>, section = 'settings'
+    workspace: WorkspaceUuid,
+    patch: unknown,
+    members: Set<string>,
+    section = 'settings'
   ): Promise<{ value: ServiceSettings, fields: string[] }> {
     return await this.serialize(async () => {
       const integration = this.settingsKey(workspace)
@@ -79,15 +88,18 @@ export class ConnectionStore {
   }
 
   async saveAutomationSetting (
-    workspace: WorkspaceUuid, setting: { hours: WhatsappHours } | { actor: string, reply: WhatsappReply }
+    workspace: WorkspaceUuid,
+    setting: { hours: WhatsappHours } | { actor: string, reply: WhatsappReply }
   ): Promise<void> {
     await this.serialize(async () => {
       // Account service access remains scoped to the existing Whatsapp-only settings record.
       const id = { ...this.settingsKey(workspace), key: 'settings' }
       const record = await this.account.getIntegrationSecret(id)
       const current: ServiceSettings = record == null ? {} : JSON.parse(record.secret)
-      const value = 'hours' in setting ? { ...current, waHours: setting.hours }
-        : { ...current, waReplies: { ...current.waReplies, [setting.actor]: setting.reply } }
+      const value =
+        'hours' in setting
+          ? { ...current, waHours: setting.hours }
+          : { ...current, waReplies: { ...current.waReplies, [setting.actor]: setting.reply } }
       const data = { ...id, secret: JSON.stringify(value) }
       if (record == null) await this.account.addIntegrationSecret(data)
       else await this.account.updateIntegrationSecret(data)
@@ -171,16 +183,22 @@ export class ConnectionStore {
   // Auraplex: retain Meta credentials when a WAHA session is added to an existing integration.
   // Auraplex: only server-side integration secrets contain scoped WAHA credentials.
   private async scopedWahaKey (
-    entry: Integration, admin: WahaClient, rejected?: string
+    entry: Integration,
+    admin: WahaClient,
+    rejected?: string
   ): Promise<{ id: string, key: string }> {
     return await this.serialize(async () => {
       if (entry.workspaceUuid == null) throw new Error('No connection workspace')
       const latest = await this.get(entry.workspaceUuid, entry.socialId)
-      if (latest?.data?.wahaSession !== sessionName(entry.workspaceUuid, entry.socialId) ||
-        latest.data?.wahaStatus !== 'WORKING') throw new Error('WAHA session is not connected')
+      if (
+        latest?.data?.wahaSession !== sessionName(entry.workspaceUuid, entry.socialId) ||
+        latest.data?.wahaStatus !== 'WORKING'
+      ) {
+        throw new Error('WAHA session is not connected')
+      }
       const secretKey = { ...this.key(entry), key: 'waha-session-key' }
       const saved = await this.account.getIntegrationSecret(secretKey)
-      const previous = saved == null ? undefined : JSON.parse(saved.secret) as { id: string, key: string }
+      const previous = saved == null ? undefined : (JSON.parse(saved.secret) as { id: string, key: string })
       if (previous !== undefined && previous.key !== rejected) return previous
       const generated = await admin.createSessionKey(latest.data.wahaSession)
       try {
@@ -196,8 +214,11 @@ export class ConnectionStore {
     })
   }
 
-  async wahaRequest<T> (
-    entry: Integration, config: Config, request: typeof fetch, call: (scoped: Config) => Promise<T>
+  async wahaRequest<T>(
+    entry: Integration,
+    config: Config,
+    request: typeof fetch,
+    call: (scoped: Config) => Promise<T>
   ): Promise<T> {
     const admin = new WahaClient(config, request)
     const current = await this.scopedWahaKey(entry, admin)
@@ -222,13 +243,19 @@ export class ConnectionStore {
     }
   }
 
-  async setWahaChatFlag (entry: Integration, key: 'wahaArchived' | 'wahaUnread', channel: string, value: boolean): Promise<void> {
+  async setWahaChatFlag (
+    entry: Integration,
+    key: 'wahaArchived' | 'wahaUnread',
+    channel: string,
+    value: boolean
+  ): Promise<void> {
     await this.serialize(async () => {
       if (entry.workspaceUuid == null) return
       const latest = await this.get(entry.workspaceUuid, entry.socialId)
       if (latest == null || latest.data?.wahaSession !== entry.data?.wahaSession) return
       const flags = { ...(latest.data?.[key] ?? {}) }
       if (value) flags[channel] = true
+      // eslint-disable-next-line @typescript-eslint/no-dynamic-delete
       else delete flags[channel]
       await this.account.updateIntegration({ ...latest, data: { ...latest.data, [key]: flags } })
     })
@@ -238,7 +265,10 @@ export class ConnectionStore {
     await this.mutateWahaData(entry, () => data)
   }
 
-  async mutateWahaData (entry: Integration, mutate: (data: Record<string, any>) => Record<string, unknown> | undefined): Promise<void> {
+  async mutateWahaData (
+    entry: Integration,
+    mutate: (data: Record<string, any>) => Record<string, unknown> | undefined
+  ): Promise<void> {
     await this.serialize(async () => {
       if (entry.workspaceUuid == null) return
       const latest = await this.get(entry.workspaceUuid, entry.socialId)
@@ -256,8 +286,13 @@ export class ConnectionStore {
     await this.serialize(async () => {
       const existing = await this.get(workspaceUuid, socialId)
       if (existing?.data?.wahaSession === session && existing.data.wahaStatus !== 'CONFLICT') return
-      const record = { ...existing, workspaceUuid, socialId, kind: whatsappIntegrationKind,
-        data: { ...existing?.data, wahaSession: session, wahaStatus: 'STARTING' } }
+      const record = {
+        ...existing,
+        workspaceUuid,
+        socialId,
+        kind: whatsappIntegrationKind,
+        data: { ...existing?.data, wahaSession: session, wahaStatus: 'STARTING' }
+      }
       if (existing === undefined) await this.account.createIntegration(record)
       else await this.account.updateIntegration(record)
     })
@@ -267,25 +302,46 @@ export class ConnectionStore {
    * Records the WAHA status. `forgetPhone` (WAHA no longer has the session) drops the stored own
    * number, so a stale record neither reserves that number nor blocks a new pairing.
    */
-  async updateWaha (session: string, status: string, phone?: string, forgetPhone = false): Promise<Integration | undefined> {
+  async updateWaha (
+    session: string,
+    status: string,
+    phone?: string,
+    forgetPhone = false
+  ): Promise<Integration | undefined> {
     return await this.serialize(async () => {
       const entries = await this.list()
       const entry = entries.find((item) => item.data?.wahaSession === session)
       if (entry === undefined) return undefined
-      if (phone !== undefined && entries.some((other) => other !== entry &&
-        (other.data?.wahaPhone === phone || (other.data?.displayPhone ?? '').replace(/[^0-9]/g, '') === phone))) {
+      if (
+        phone !== undefined &&
+        entries.some(
+          (other) =>
+            other !== entry &&
+            (other.data?.wahaPhone === phone || (other.data?.displayPhone ?? '').replace(/[^0-9]/g, '') === phone)
+        )
+      ) {
         const data = { ...entry.data, wahaStatus: 'CONFLICT', wahaPhone: '' }
         await this.account.updateIntegration({ ...entry, data })
         throw new Error('Conflict')
       }
-      const forget = forgetPhone && phone === undefined && (entry.data?.wahaPhone !== undefined || entry.data?.wahaDisplayPhone !== undefined)
-      if (!forget && entry.data?.wahaStatus === status && (phone === undefined || entry.data?.wahaPhone === phone)) return entry
-      const data: Record<string, any> = { ...entry.data, wahaStatus: status,
-        ...(phone === undefined ? {} : {
-          wahaPhone: phone,
-          wahaDisplayPhone: '•••• ' + phone.slice(-4),
-          wahaConnectedOn: entry.data?.wahaStatus === 'WORKING' ? entry.data?.wahaConnectedOn : Date.now()
-        }) }
+      const forget =
+        forgetPhone &&
+        phone === undefined &&
+        (entry.data?.wahaPhone !== undefined || entry.data?.wahaDisplayPhone !== undefined)
+      if (!forget && entry.data?.wahaStatus === status && (phone === undefined || entry.data?.wahaPhone === phone)) {
+        return entry
+      }
+      const data: Record<string, any> = {
+        ...entry.data,
+        wahaStatus: status,
+        ...(phone === undefined
+          ? {}
+          : {
+              wahaPhone: phone,
+              wahaDisplayPhone: '•••• ' + phone.slice(-4),
+              wahaConnectedOn: entry.data?.wahaStatus === 'WORKING' ? entry.data?.wahaConnectedOn : Date.now()
+            })
+      }
       if (forget) {
         delete data.wahaPhone
         delete data.wahaDisplayPhone
@@ -305,7 +361,23 @@ export class ConnectionStore {
         return
       }
       const data = { ...entry.data }
-      for (const field of ['wahaSession', 'wahaStatus', 'wahaPhone', 'wahaDisplayPhone', 'wahaConnectedOn', 'wahaArchived', 'wahaUnread', 'wahaLabelsEnabled', 'wahaPolls', 'wahaGroupMessageDisplay', 'wahaBlocked', 'wahaStickers']) delete data[field]
+      for (const field of [
+        'wahaSession',
+        'wahaStatus',
+        'wahaPhone',
+        'wahaDisplayPhone',
+        'wahaConnectedOn',
+        'wahaArchived',
+        'wahaUnread',
+        'wahaLabelsEnabled',
+        'wahaPolls',
+        'wahaGroupMessageDisplay',
+        'wahaBlocked',
+        'wahaStickers'
+      ]) {
+        // eslint-disable-next-line @typescript-eslint/no-dynamic-delete
+        delete data[field]
+      }
       await this.account.updateIntegration({ ...entry, data })
     })
   }

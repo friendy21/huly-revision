@@ -4,6 +4,7 @@
     "UnknownError": "Unknown error: {message}",
     "InvalidId": "Invalid Id: {id}",
     "BadRequest": "Bad request",
+    "AccountMismatch": "Your sign-in changed and this old page can no longer save. Press F5 to reload.",
     "Forbidden": "Forbidden",
     "Conflict": "Conflict",
     "ExpiredLink": "This invite link is expired",

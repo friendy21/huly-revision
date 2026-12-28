@@ -4,7 +4,7 @@
 import attachment, { type Photo } from '@hcengineering/attachment'
 import core, { type Ref, type TxOperations } from '@hcengineering/core'
 import materials, { type Material } from '@hcengineering/materials'
-import { uploadFile } from '@hcengineering/presentation'
+import { compressPicture, referencePicture, uploadFile } from '@hcengineering/presentation'
 import { extractStockImage } from './photoImport'
 import { tt } from './tr'
 
@@ -20,7 +20,7 @@ export async function saveImportedPhoto (
   if ((await client.findAll(attachment.class.Photo, query, { limit: 1 })).length > 0) return false
   const bytes = new Uint8Array(image.bytes.length)
   bytes.set(image.bytes)
-  const file = new File([bytes.buffer], image.name, { type: image.type })
+  const file = await compressPicture(new File([bytes.buffer], image.name, { type: image.type }), referencePicture)
   const { uuid, metadata } = await uploadWithRetry(file)
   const ops = client.apply('materials-stock')
   ops.match(materials.class.Material, { _id: material })
@@ -28,7 +28,7 @@ export async function saveImportedPhoto (
   await ops.addCollection(attachment.class.Photo, core.space.Workspace, material, materials.class.Material, 'photos', {
     name: image.name,
     file: uuid,
-    type: image.type,
+    type: file.type,
     size: file.size,
     lastModified: file.lastModified,
     metadata

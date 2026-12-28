@@ -23,13 +23,7 @@ export interface StockImportRow {
   invalidMinimumCell?: boolean
 }
 export type StockImportIssue =
-  | 'invalidCode'
-  | 'missingCode'
-  | 'missingName'
-  | 'duplicateCode'
-  | 'blankStock'
-  | 'invalidStock'
-  | 'invalidMinimum'
+  'invalidCode' | 'missingCode' | 'missingName' | 'duplicateCode' | 'blankStock' | 'invalidStock' | 'invalidMinimum'
 
 /** Problem rows are excluded until the user resolves them. No duplicate quantities are combined. */
 export function previewStockRows (
@@ -93,7 +87,11 @@ export function importFieldChanges (
     ['Level', existing.level, row.level ?? '']
   ]
   if (row.minimumPresent !== false) {
-    pairs.push(['Minimum stock', existing.minimumStock, row.minimum.trim() === '' ? undefined : parseQuantity(row.minimum)])
+    pairs.push([
+      'Minimum stock',
+      existing.minimumStock,
+      row.minimum.trim() === '' ? undefined : parseQuantity(row.minimum)
+    ])
   }
   return pairs
     .filter(([, oldValue, newValue]) => (oldValue ?? '') !== (newValue ?? ''))

@@ -16,9 +16,18 @@ export interface BoardPlace {
   days?: number
 }
 
+/** Paid in full, or a part payment was accepted as enough to go on. */
+export function paymentCleared (order: Pick<Order, 'paidOn' | 'paymentReleased'>): boolean {
+  return order.paidOn !== undefined || order.paymentReleased === true
+}
+
 /** Stages after sales wait for payment unless the flow says otherwise (same default as the server). */
-export function stageWaitsForPayment (order: Pick<Order, 'paidOn'>, stage: OrderStage, index: number): boolean {
-  return order.paidOn === undefined && (stage.waitForPayment ?? index === 1)
+export function stageWaitsForPayment (
+  order: Pick<Order, 'paidOn' | 'paymentReleased'>,
+  stage: OrderStage,
+  index: number
+): boolean {
+  return !paymentCleared(order) && (stage.waitForPayment ?? index === 1)
 }
 
 /** Where the order goes on the board, or undefined when it is finished or cancelled. */

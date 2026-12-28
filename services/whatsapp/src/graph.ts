@@ -30,12 +30,33 @@ export class SendError extends Error {
 }
 
 export function graphError (code: string): SendError {
-  if (code === '190') return new SendError(code, 'The access token is invalid or expired. Ask an administrator to reconfigure the connection.')
-  if (code === '131047') return new SendError(code, 'The 24-hour reply window has passed. Use an approved template message.')
-  if (code === '10' || code === '200') return new SendError(code, 'The account is not allowed to send messages. Ask an administrator to check the configuration.')
-  if (code === '132000') return new SendError(code, 'The template has the wrong number of variables. Check them and send again.')
-  if (code === '132001') return new SendError(code, 'The template or this language version was not found. Check in Meta Business Manager that the template is approved.')
-  if (code === '132015' || code === '132016') return new SendError(code, 'This template is paused or disabled. Choose another template.')
+  if (code === '190') {
+    return new SendError(
+      code,
+      'The access token is invalid or expired. Ask an administrator to reconfigure the connection.'
+    )
+  }
+  if (code === '131047') {
+    return new SendError(code, 'The 24-hour reply window has passed. Use an approved template message.')
+  }
+  if (code === '10' || code === '200') {
+    return new SendError(
+      code,
+      'The account is not allowed to send messages. Ask an administrator to check the configuration.'
+    )
+  }
+  if (code === '132000') {
+    return new SendError(code, 'The template has the wrong number of variables. Check them and send again.')
+  }
+  if (code === '132001') {
+    return new SendError(
+      code,
+      'The template or this language version was not found. Check in Meta Business Manager that the template is approved.'
+    )
+  }
+  if (code === '132015' || code === '132016') {
+    return new SendError(code, 'This template is paused or disabled. Choose another template.')
+  }
   if (code === '130429' || code === '131048') return new SendError(code, 'Too many messages sent. Try again later.')
   return new SendError(code, 'The message could not be sent. Check the account configuration or try again later.')
 }
@@ -73,7 +94,10 @@ async function postMessage (
   } catch (err) {
     if (err instanceof SendError) throw err
     // A timeout can occur after the provider accepted the message. Do not auto-resend.
-    throw new SendError('DELIVERY_UNKNOWN', 'The send result could not be confirmed. Check whether the customer received the message before sending it again.')
+    throw new SendError(
+      'DELIVERY_UNKNOWN',
+      'The send result could not be confirmed. Check whether the customer received the message before sending it again.'
+    )
   }
 }
 
@@ -150,7 +174,9 @@ export async function getPhoneStatus (
   phoneNumberId: unknown,
   request: typeof fetch
 ): Promise<{ status: 'valid' | 'invalid' | 'unknown', displayPhone?: string }> {
-  if (token === undefined || typeof phoneNumberId !== 'string' || !/^\d+$/.test(phoneNumberId)) { return { status: 'invalid' } }
+  if (token === undefined || typeof phoneNumberId !== 'string' || !/^\d+$/.test(phoneNumberId)) {
+    return { status: 'invalid' }
+  }
   try {
     const res = await request(graphBase(config) + '/' + phoneNumberId + '?fields=display_phone_number', {
       headers: { Authorization: 'Bearer ' + token },
@@ -215,7 +241,9 @@ type MetaStatus = Awaited<ReturnType<typeof getPhoneStatus>>
 // Auraplex: keep the original Graph operations behind the same lifecycle interface as WAHA.
 export class MetaProvider implements WhatsAppProvider<MetaConnection, MetaBind, MetaStatus, Integration> {
   constructor (
-    private readonly config: Config, private readonly store: ConnectionStore, private readonly request: typeof fetch = fetch
+    private readonly config: Config,
+    private readonly store: ConnectionStore,
+    private readonly request: typeof fetch = fetch
   ) {}
 
   async status (connection: MetaConnection): Promise<MetaStatus> {
@@ -224,7 +252,13 @@ export class MetaProvider implements WhatsAppProvider<MetaConnection, MetaBind, 
 
   async bind (input: MetaBind): Promise<Integration> {
     const { workspace, socialId, phoneNumberId, wabaId, token } = input
-    return await this.store.connect(workspace, socialId, { phoneNumberId, wabaId }, token, (await this.status(input)).displayPhone)
+    return await this.store.connect(
+      workspace,
+      socialId,
+      { phoneNumberId, wabaId },
+      token,
+      (await this.status(input)).displayPhone
+    )
   }
 
   async disconnect (connection: MetaConnection): Promise<void> {

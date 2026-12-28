@@ -7,7 +7,7 @@ import attachment from '@hcengineering/attachment'
 import type { Material } from '@hcengineering/materials'
 import { uploadFile } from '@hcengineering/presentation'
 import { saveImportedPhoto, uploadRetryDelays } from '../saveImportedPhoto'
-jest.mock('@hcengineering/presentation', () => ({ uploadFile: jest.fn() }))
+jest.mock('@hcengineering/presentation', () => ({ uploadFile: jest.fn(), compressPicture: async (file: File) => file }))
 const id = 'fixture' as Ref<Material>
 beforeEach(() => jest.clearAllMocks())
 const archive = zipSync({ 'xl/media/a.png': new Uint8Array([1, 2, 3]) })

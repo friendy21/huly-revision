@@ -42,8 +42,14 @@ export class ConnectionError extends Error {
    * `code` is the service's error code (or Timeout / Network when no answer came), `status` the HTTP status.
    * Neither ever holds a secret, so both are safe to log.
    */
-  constructor (readonly label: IntlString, readonly code?: string, readonly status?: number) {
-    super('WhatsApp connection failed' + (code !== undefined ? ': ' + code : status !== undefined ? ': HTTP ' + status : ''))
+  constructor (
+    readonly label: IntlString,
+    readonly code?: string,
+    readonly status?: number
+  ) {
+    super(
+      'WhatsApp connection failed' + (code !== undefined ? ': ' + code : status !== undefined ? ': HTTP ' + status : '')
+    )
   }
 }
 
@@ -88,7 +94,10 @@ export async function request<T> (path: string, method = 'GET', body?: object, t
   } catch (err) {
     // No answer at all (timeout, network, proxy reset): the service did not answer, which is not a configuration problem.
     const name = (err as { name?: unknown } | null)?.name
-    throw new ConnectionError(whatsapp.string.ServiceUnreachable, name === 'TimeoutError' || name === 'AbortError' ? 'Timeout' : 'Network')
+    throw new ConnectionError(
+      whatsapp.string.ServiceUnreachable,
+      name === 'TimeoutError' || name === 'AbortError' ? 'Timeout' : 'Network'
+    )
   }
   // Read the JSON body first: a 503 may name a WAHA problem, and only the rest of them mean "not configured".
   let result: unknown
@@ -121,7 +130,9 @@ export async function request<T> (path: string, method = 'GET', body?: object, t
 /** Short, secret-free description of a failure for the browser console. */
 export function describeFailure (err: unknown): string {
   if (err instanceof ConnectionError) {
-    return [err.code, err.status !== undefined ? 'HTTP ' + err.status : undefined].filter((part) => part !== undefined).join(' ') || 'unknown'
+    const parts = [err.code, err.status !== undefined ? 'HTTP ' + err.status : undefined]
+    const text = parts.filter((part) => part !== undefined).join(' ')
+    return text === '' ? 'unknown' : text
   }
   return err instanceof Error ? err.name + ': ' + err.message : String(err)
 }
@@ -192,16 +203,29 @@ export async function getWahaQr (): Promise<ConnectionState> {
   return await request<ConnectionState>('qr')
 }
 
-export async function readWahaAttachment (id: string, scope?: { employee: string, channel: string } | { group: string, employee?: string }): Promise<{
-  blob: Blob, mime: string, name: string
-}> {
+export async function readWahaAttachment (
+  id: string,
+  scope?: { employee: string, channel: string } | { group: string, employee?: string }
+): Promise<{
+    blob: Blob
+    mime: string
+    name: string
+  }> {
   const base = getMetadata(whatsapp.metadata.WhatsappURL)
-  if (!base) throw new ConnectionError(whatsapp.string.Unavailable)
-  const result = await fetch(base.replace(/\/$/, '') + (scope !== undefined && 'group' in scope ? '/api/group-media' : '/api/media'), {
-    method: 'POST',
-    headers: { Authorization: 'Bearer ' + (getMetadata(presentation.metadata.Token) ?? ''), 'Content-Type': 'application/json' },
-    body: JSON.stringify({ id, ...scope }), cache: 'no-store', signal: AbortSignal.timeout(15000)
-  })
+  if (base === undefined || base === '') throw new ConnectionError(whatsapp.string.Unavailable)
+  const result = await fetch(
+    base.replace(/\/$/, '') + (scope !== undefined && 'group' in scope ? '/api/group-media' : '/api/media'),
+    {
+      method: 'POST',
+      headers: {
+        Authorization: 'Bearer ' + (getMetadata(presentation.metadata.Token) ?? ''),
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify({ id, ...scope }),
+      cache: 'no-store',
+      signal: AbortSignal.timeout(15000)
+    }
+  )
   if (!result.ok) throw new ConnectionError(whatsapp.string.Failed)
   const mime = result.headers.get('X-WA-Mime') ?? 'application/octet-stream'
   return {
@@ -213,13 +237,16 @@ export async function readWahaAttachment (id: string, scope?: { employee: string
 
 export async function sendWahaAttachment (channel: string, file: File, caption: string): Promise<void> {
   const base = getMetadata(whatsapp.metadata.WhatsappURL)
-  if (!base) throw new ConnectionError(whatsapp.string.Unavailable)
+  if (base === undefined || base === '') throw new ConnectionError(whatsapp.string.Unavailable)
   const result = await fetch(base.replace(/\/$/, '') + '/api/send-media', {
-    method: 'POST', body: file,
+    method: 'POST',
+    body: file,
     headers: {
       Authorization: 'Bearer ' + (getMetadata(presentation.metadata.Token) ?? ''),
-      'Content-Type': 'application/octet-stream', 'X-WA-Channel': channel,
-      'X-WA-Name': encodeURIComponent(file.name), 'X-WA-Mime': file.type || 'application/octet-stream',
+      'Content-Type': 'application/octet-stream',
+      'X-WA-Channel': channel,
+      'X-WA-Name': encodeURIComponent(file.name),
+      'X-WA-Mime': file.type !== '' ? file.type : 'application/octet-stream',
       'X-WA-Caption': encodeURIComponent(caption.slice(0, 1000))
     },
     signal: AbortSignal.timeout(45000)

@@ -36,22 +36,24 @@
 
   // Auraplex: keep checking while WAHA waits for the scan, so the card turns "connected" by itself.
   const load = (): void => {
-    void getConnection().then((result) => {
-      if (disposed) return
-      state = result
-      failure = undefined
-      failures = 0
-      if (result.provider === 'waha' && (pairing.includes(result.status ?? '') || result.connected)) {
-        timer = setTimeout(load, result.connected ? 10000 : 3000)
-      }
-    }).catch((error) => {
-      if (disposed) return
-      failure = error instanceof ConnectionError ? error.label : whatsapp.string.Failed
-      failures++
-      if (failures === 1) console.warn('WhatsApp connection check failed:', describeFailure(error))
-      // One failure is not final: check again with a growing pause (5 s, 10 s, 20 s, then every 30 s).
-      timer = setTimeout(load, Math.min(5000 * 2 ** (failures - 1), 30000))
-    })
+    void getConnection()
+      .then((result) => {
+        if (disposed) return
+        state = result
+        failure = undefined
+        failures = 0
+        if (result.provider === 'waha' && (pairing.includes(result.status ?? '') || result.connected)) {
+          timer = setTimeout(load, result.connected ? 10000 : 3000)
+        }
+      })
+      .catch((error) => {
+        if (disposed) return
+        failure = error instanceof ConnectionError ? error.label : whatsapp.string.Failed
+        failures++
+        if (failures === 1) console.warn('WhatsApp connection check failed:', describeFailure(error))
+        // One failure is not final: check again with a growing pause (5 s, 10 s, 20 s, then every 30 s).
+        timer = setTimeout(load, Math.min(5000 * 2 ** (failures - 1), 30000))
+      })
   }
 
   onMount(load)
@@ -65,24 +67,39 @@
   {#if failure !== undefined}
     <p role="status"><Label label={failure} /></p>
   {:else if state?.provider === 'waha'}
-    <p>WAHA · <Label label={state.connected ? whatsapp.string.Connected
-      : pairing.includes(state.status ?? '') ? whatsapp.string.WahaWaiting
-      : state.status === 'UNCONFIGURED' ? whatsapp.string.Unavailable : whatsapp.string.WahaDisconnected} />
+    <p>
+      WAHA · <Label
+        label={state.connected
+          ? whatsapp.string.Connected
+          : pairing.includes(state.status ?? '')
+            ? whatsapp.string.WahaWaiting
+            : state.status === 'UNCONFIGURED'
+              ? whatsapp.string.Unavailable
+              : whatsapp.string.WahaDisconnected}
+      />
       {state.displayPhone ?? ''}
-      {#if state.historyState === 'running'}<Label label={whatsapp.string.HistoryRunning} params={{ count: state.historyCount ?? 0 }} />{/if}
+      {#if state.historyState === 'running'}<Label
+          label={whatsapp.string.HistoryRunning}
+          params={{ count: state.historyCount ?? 0 }}
+        />{/if}
       {#if state.historyState === 'failed'}
         <Label label={whatsapp.string.HistoryFailed} />
-        <Button label={whatsapp.string.RetryHistory} on:click={() => {
-          retryError = false
-          void request('history/retry', 'POST', {}).catch(() => { retryError = true })
-        }} />
+        <Button
+          label={whatsapp.string.RetryHistory}
+          on:click={() => {
+            retryError = false
+            void request('history/retry', 'POST', {}).catch(() => {
+              retryError = true
+            })
+          }}
+        />
       {/if}
       {#if retryError}<Label label={whatsapp.string.Failed} />{/if}
     </p>
   {:else if state !== undefined || meta}
-  <p><Label label={whatsapp.string.PhoneNumberId} /> — {integration.data?.phoneNumberId}</p>
-  <p><Label label={whatsapp.string.WabaId} /> — {integration.data?.wabaId}</p>
-  <p><Label label={whatsapp.string.TokenStored} /></p>
+    <p><Label label={whatsapp.string.PhoneNumberId} /> — {integration.data?.phoneNumberId}</p>
+    <p><Label label={whatsapp.string.WabaId} /> — {integration.data?.wabaId}</p>
+    <p><Label label={whatsapp.string.TokenStored} /></p>
   {:else}
     <p role="status"><Label label={whatsapp.string.WorkspaceLoading} /></p>
   {/if}

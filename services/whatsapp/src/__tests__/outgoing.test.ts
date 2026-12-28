@@ -127,7 +127,10 @@ it('claims once under duplicate queue events and sends formatted channel numbers
   expect(f.request).toHaveBeenCalledTimes(1)
   const [url, init] = f.request.mock.calls[0] as unknown as [string, RequestInit]
   expect(url).toBe('http://localhost:8097/mock/100001/messages')
-  expect(JSON.parse(String(init.body))).toMatchObject({ to: '6588880001', text: { body: 'Hello, the product is in stock' } })
+  expect(JSON.parse(String(init.body))).toMatchObject({
+    to: '6588880001',
+    text: { body: 'Hello, the product is in stock' }
+  })
   expect(init.headers).toMatchObject({ Authorization: 'Bearer test-secret' })
   expect(f.message).toMatchObject({ status: 'sent', wamid: 'wamid.reply' })
 })
@@ -289,19 +292,29 @@ it('logs why a WAHA send is unavailable without the text, the number or the key'
   const wahaRequest = jest.fn(async () => {
     throw new TypeError('fetch failed', { cause: new Error('connect ECONNREFUSED 192.0.2.1:3200') })
   })
-  f.store.get = async (_workspace: string, person: string) => person === 'owner-social'
-    ? { socialId: 'owner-social', data: { wahaPhone: '100001', wahaSession: sessionName(workspace, 'owner-social'), wahaStatus: 'WORKING' } }
-    : undefined
+  f.store.get = async (_workspace: string, person: string) =>
+    person === 'owner-social'
+      ? {
+          socialId: 'owner-social',
+          data: { wahaPhone: '100001', wahaSession: sessionName(workspace, 'owner-social'), wahaStatus: 'WORKING' }
+        }
+      : undefined
   f.store.serviceSettings = async () => ({})
   f.store.wahaRequest = wahaRequest
-  const sender = new OutgoingService(f.store as ConnectionStore, { getClient: async () => f.client },
-    { ...config, provider: 'waha', wahaUrl: 'http://192.0.2.1:3200', wahaApiKey: 'test-secret' }, f.request as unknown as typeof fetch)
+  const sender = new OutgoingService(
+    f.store as ConnectionStore,
+    { getClient: async () => f.client },
+    { ...config, provider: 'waha', wahaUrl: 'http://192.0.2.1:3200', wahaApiKey: 'test-secret' },
+    f.request as unknown as typeof fetch
+  )
   try {
     await sender.handle(workspace, f.message._id)
     expect(wahaRequest).toHaveBeenCalledTimes(1)
     expect(f.message).toMatchObject({ status: 'failed', errorCode: 'SERVICE_UNAVAILABLE' })
     const logged = error.mock.calls.map((call) => String(call[0])).join('\n')
-    expect(logged).toContain('whatsapp send of message msg in workspace workspace failed: TypeError: fetch failed (connect ECONNREFUSED 192.0.2.1:3200)')
+    expect(logged).toContain(
+      'whatsapp send of message msg in workspace workspace failed: TypeError: fetch failed (connect ECONNREFUSED 192.0.2.1:3200)'
+    )
     expect(logged).not.toContain('test-secret')
     expect(logged).not.toContain('6588880001')
     expect(logged).not.toContain(f.message.content)

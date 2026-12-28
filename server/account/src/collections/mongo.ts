@@ -38,6 +38,7 @@ import { UUID } from 'mongodb'
 import type {
   Account,
   AccountDB,
+  JoinRequest,
   AccountEvent,
   AccountAggregatedInfo,
   DbCollection,
@@ -77,8 +78,10 @@ function getFilteredQuery<T> (query: Query<T>): Query<T> {
   }, {})
 }
 
-export class MongoDbCollection<T extends Record<string, any>, K extends keyof T | undefined = undefined>
-implements DbCollection<T> {
+export class MongoDbCollection<
+  T extends Record<string, any>,
+  K extends keyof T | undefined = undefined
+> implements DbCollection<T> {
   constructor (
     readonly name: string,
     readonly db: Db,
@@ -394,6 +397,7 @@ interface MigrationInfo {
 }
 
 export class MongoAccountDB implements AccountDB {
+  joinRequest: MongoDbCollection<JoinRequest>
   migration: MongoDbCollection<MigrationInfo, 'key'>
   person: MongoDbCollection<Person, 'uuid'>
   socialId: SocialIdMongoDbCollection
@@ -415,6 +419,7 @@ export class MongoAccountDB implements AccountDB {
   apiToken: MongoDbCollection<ApiToken, 'id'>
 
   constructor (readonly db: Db) {
+    this.joinRequest = new MongoDbCollection<JoinRequest>('join_requests', db)
     this.migration = new MongoDbCollection<MigrationInfo, 'key'>('migration', db, 'key')
     this.person = new MongoDbCollection<Person, 'uuid'>('person', db, 'uuid')
     this.socialId = new SocialIdMongoDbCollection(db)
@@ -442,6 +447,12 @@ export class MongoAccountDB implements AccountDB {
       await this.migrate(migration)
     }
 
+    await this.joinRequest.ensureIndices([
+      {
+        key: { accountUuid: 1, workspaceUuid: 1 },
+        options: { unique: true, name: 'join_requests_pk' }
+      }
+    ])
     await this.account.ensureIndices([
       {
         key: { uuid: 1 },
@@ -604,6 +615,61 @@ export class MongoAccountDB implements AccountDB {
         }
       }
     }
+  }
+
+  async submitJoinRequest (request: JoinRequest, cutoff: number): Promise<void> {
+    const { accountUuid, workspaceUuid } = request
+    const key = { accountUuid, workspaceUuid }
+    const rows = this.joinRequest.collection
+    await rows.updateOne(
+      key,
+      [
+        {
+          $replaceWith: {
+            $cond: [
+              {
+                $or: [
+                  { $eq: [{ $type: '$status' }, 'missing'] },
+                  { $eq: ['$status', 'approved'] },
+                  { $and: [{ $eq: ['$status', 'rejected'] }, { $lte: ['$decidedOn', cutoff] }] }
+                ]
+              },
+              { $literal: request },
+              '$$ROOT'
+            ]
+          }
+        }
+      ],
+      { upsert: true }
+    )
+  }
+
+  async decideJoinRequest (
+    accountUuid: AccountUuid,
+    workspaceUuid: WorkspaceUuid,
+    actor: AccountUuid,
+    status: 'approved' | 'rejected',
+    role?: AccountRole
+  ): Promise<boolean> {
+    // No transaction: a standalone mongod has none. This one update decides who wins; the membership follows it.
+    const key = { accountUuid, workspaceUuid }
+    const requests = this.joinRequest.collection
+    const decision = { status, decidedBy: actor, decidedOn: Date.now() }
+    const result = await requests.updateOne({ ...key, status: 'pending' }, { $set: decision })
+    if (result.modifiedCount === 0) return false
+    if (status === 'approved' && role !== undefined) {
+      try {
+        await this.workspaceMembers.collection.updateOne(key, { $setOnInsert: { ...key, role } }, { upsert: true })
+      } catch (err) {
+        // Not a member after all: the request waits again.
+        await requests.updateOne(
+          { ...key, ...decision },
+          { $set: { status: 'pending' }, $unset: { decidedBy: '', decidedOn: '' } }
+        )
+        throw err
+      }
+    }
+    return true
   }
 
   async assignWorkspace (accountId: AccountUuid, workspaceId: WorkspaceUuid, role: AccountRole): Promise<void> {

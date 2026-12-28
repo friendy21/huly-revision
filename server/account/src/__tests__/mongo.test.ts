@@ -737,6 +737,7 @@ describe('MongoAccountDB', () => {
 
     // Override the getters to return our mocks
     Object.defineProperties(accountDb, {
+      joinRequest: { value: { ensureIndices: jest.fn() } },
       account: { get: () => mockAccount },
       socialId: { get: () => mockSocialId },
       workspace: { get: () => mockWorkspace },

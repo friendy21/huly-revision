@@ -5,8 +5,8 @@ import { tt } from './tr'
 
 function worksheetText (cells: Record<string, { text: string, type: string }>): string {
   return Object.keys(cells)
-    .sort((a, b) => a.length === b.length ? a.localeCompare(b) : a.length - b.length)
-    .map((column) => cells[column].type === 'e' ? '' : cells[column].text)
+    .sort((a, b) => (a.length === b.length ? a.localeCompare(b) : a.length - b.length))
+    .map((column) => (cells[column].type === 'e' ? '' : cells[column].text))
     .join('\t')
 }
 
@@ -27,9 +27,9 @@ async function pdfRows (file: File): Promise<PriceSource[]> {
       const page = await pdf.getPage(number)
       try {
         const content = await page.getTextContent()
-        const blocks = content.items.flatMap((item) => 'str' in item
-          ? [{ text: item.str, x: item.transform[4], y: item.transform[5] }]
-          : [])
+        const blocks = content.items.flatMap((item) =>
+          'str' in item ? [{ text: item.str, x: item.transform[4], y: item.transform[5] }] : []
+        )
         const lines = pdfPriceLines(blocks)
         lines.forEach((text, index) => rows.push({ file: file.name, section: number, row: index + 1, text }))
       } finally {
@@ -51,11 +51,20 @@ export async function readPriceFile (file: File): Promise<PriceSource[]> {
     case 'pdf':
       return await pdfRows(file)
     case 'xlsx':
-      return readWorkbookRows(new Uint8Array(await file.arrayBuffer())).flatMap(({ name, rows }) => rows.map(({ number, cells }) => ({
-        file: file.name, section: name, row: number, text: worksheetText(cells)
-      })))
+      return readWorkbookRows(new Uint8Array(await file.arrayBuffer())).flatMap(({ name, rows }) =>
+        rows.map(({ number, cells }) => ({
+          file: file.name,
+          section: name,
+          row: number,
+          text: worksheetText(cells)
+        }))
+      )
     case 'csv':
-      return csvPriceRows(await file.text()).map((cells, index) => ({ file: file.name, row: index + 1, text: cells.join('\t') }))
+      return csvPriceRows(await file.text()).map((cells, index) => ({
+        file: file.name,
+        row: index + 1,
+        text: cells.join('\t')
+      }))
     default:
       throw new Error(tt('请选择 PDF、Excel 或 CSV 文件'))
   }
